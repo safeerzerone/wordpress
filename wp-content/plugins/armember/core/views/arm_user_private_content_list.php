@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $arm_common_lite;
 $filter_search = (!empty($_POST['search'])) ? sanitize_text_field($_POST['search']) : '';//phpcs:ignore
 ?>
@@ -46,21 +48,21 @@ function arm_user_private_grid_filter_grid(){
 
 function arm_load_private_content_list_grid(is_filtered){
 
-	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-	var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('entries','ARMember')); //phpcs:ignore?>';
+	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+	var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('entries','ARMember')); //phpcs:ignore ?>';
     var __ARM_to = ' - ';
-    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-    var __ARM_Entries = ' <?php echo addslashes(esc_html__('entries','ARMember')); //phpcs:ignore?>';
+    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Entries = ' <?php echo addslashes(esc_html__('entries','ARMember')); //phpcs:ignore ?>';
     var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember'));//phpcs:ignore ?> ';
-    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No user private content found.','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore?>';
+    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No user private content found.','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore ?>';
 
 	var nonce = jQuery('input[name="arm_wp_nonce"]').val();
 
 	var search_term = jQuery('.arm_datatable_searchbox #armmanagemembers_search').val();
     var db_search_term = (typeof search_term !== 'undefined' && search_term !== '') ? search_term : '';
 	
-	var ajax_url = '<?php echo admin_url("admin-ajax.php"); //phpcs:ignore?>';
+	var ajax_url = '<?php echo admin_url("admin-ajax.php"); //phpcs:ignore ?>';
 	var table = jQuery('#armember_datatable').dataTable({
 		"sDom": '<"H"Cfr>t<"footer"ipl>',
 		"sPaginationType": "four_button",
@@ -188,12 +190,12 @@ $user_meta_table = $wpdb->usermeta;
 <div class="wrap arm_page arm_private_content_main_wrapper">
 
 	<div class="content_wrapper arm_private_content_wrapper arm_position_relative" id="content_wrapper" >
-		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
 		<div class="page_title">
 			<?php esc_html_e('Manage Userwise Private Content','ARMember');?>
 			
 		<div class="arm_add_new_item_box">
-			<a class="greensavebtn arm_add_user_private_content" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.png"><span><?php esc_html_e('Add Private Content', 'ARMember') ?></span></a>
+			<a class="greensavebtn arm_add_user_private_content" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add Private Content', 'ARMember') ?></span></a>
 		</div>		
 		</div>
 		<div class="armclear"></div>
@@ -271,7 +273,7 @@ $user_meta_table = $wpdb->usermeta;
 		<div class="page_title arm_defualt_private_content_title" style="display:none;">
 			<?php esc_html_e('Default Private Content','ARMember');?>		
 			<div class="armclear"></div>
-			<span class="arm-note-message --alert arm_margin_top_10 arm_margin_bottom_10 arm_display_block"><?php printf( esc_html__('NOTE : If private content is not set for specific user and user is not in above list than default private content will be displayed to the user.','ARMember'),'&lt;','&gt;'); //phpcs:ignore?></span>
+			<span class="arm-note-message --alert arm_margin_top_10 arm_margin_bottom_10 arm_display_block"><?php printf( esc_html__('NOTE : If private content is not set for specific user and user is not in above list than default private content will be displayed to the user.','ARMember'),'&lt;','&gt;'); //phpcs:ignore ?></span>
 		</div>
 
 		<form action="javascript:void(0)" name="default_private_content_form" id="default_private_content_form" style="display:none;">
@@ -303,14 +305,14 @@ $user_meta_table = $wpdb->usermeta;
 	                            <span class="armCopyText" >[arm_user_private_content]</span>
 	                            <span class="arm_click_to_copy_text arm_padding_top_8" data-code="[arm_user_private_content]"><?php esc_html_e("Click to Copy", "ARMember"); ?></span>
 	                            <span class="arm_copied_text">
-	                                <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/copied_ok.png'; //phpcs:ignore?>">
+	                                <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/copied_ok.png'; //phpcs:ignore ?>">
 	                                <?php esc_html_e("Code Copied", "ARMember"); ?>
 	                            </span>
 	                        </span>  
 	                    </div>
 					</td>
 					<td class="arm_padding_top_0 arm_vertical_align_top arm_default_content_btn">
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_defualt_private_content" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" style="position:absolute;top:20px;left:79%"/>
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_defualt_private_content" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" style="position:absolute;top:20px;left:79%"/>
 						<button class="arm_save_btn arm_margin_0" value="" id="arm_default_private_content_save" name="arm_default_private_content_save" type="submit"><?php esc_html_e('Save', 'ARMember') ?></button>
 					</td>
 				</tr>			

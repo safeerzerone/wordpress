@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wp, $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_members_class, $arm_subscription_plans, $arm_payment_gateways, $arm_transaction, $arm_pay_per_post_feature;
 
 $all_members = $arm_members_class->arm_get_all_members_without_administrator(0,1);
@@ -10,8 +11,8 @@ $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ?
 
 $current_time = current_time('mysql');
 $before_week = strtotime('-6 days', strtotime($current_time));
-$before_week = date('Y-m-d 00:00:00', $before_week);
-$current_date = date('Y-m-d 23:59:00', strtotime($current_time));
+$before_week = date('Y-m-d 00:00:00', $before_week); //phpcs:ignore
+$current_date = date('Y-m-d 23:59:00', strtotime($current_time)); //phpcs:ignore
 
 $recent_query_payment = $wpdb->prepare("SELECT SUM(arm_amount) recent_amount FROM ".$ARMember->tbl_arm_payment_log." WHERE (arm_transaction_status=%s || arm_transaction_status=%s) AND arm_payment_date >= %s AND arm_payment_date <= %s AND arm_is_post_payment = %d AND arm_is_gift_payment = %d",'success','1',$before_week,$current_date,0,0); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
 
@@ -41,6 +42,12 @@ if(!empty($all_global_settings)) {
     $recent_payment = ('sufix' == $place) ? $recent_payment." ".$currency : $currency." ".$recent_payment;
 }
 
+/* Payment tiles output; add-ons can change it. Conditions are the same as the queries above. */
+$arm_total_payment_where = $wpdb->prepare("(arm_transaction_status=%s || arm_transaction_status=%s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d",'success','1',0,0);
+$arm_recent_payment_where = $wpdb->prepare("(arm_transaction_status=%s || arm_transaction_status=%s) AND arm_payment_date >= %s AND arm_payment_date <= %s AND arm_is_post_payment = %d AND arm_is_gift_payment = %d",'success','1',$before_week,$current_date,0,0);
+$arm_total_payment_html = apply_filters('arm_report_dashboard_payment_html', esc_html($total_payment), 'total', $arm_total_payment_where);
+$arm_recent_payment_html = apply_filters('arm_report_dashboard_payment_html', esc_html($recent_payment), 'recent', $arm_recent_payment_where);
+
 global $arm_members_activity;
 $setact = 0;
 global $check_sorting;
@@ -55,7 +62,7 @@ $setact = $arm_members_activity->$check_sorting();
             $admin_css_url = admin_url('admin.php?page=arm_manage_license');
             $nonce = wp_create_nonce('arm_wp_nonce');
             ?>
-            <div class="armember_notice_warning armember_licence_notice_warning">ARMember License is not activated. Please activate license from <a href="<?php echo esc_url($admin_css_url); ?>">here</a><span class="armember_close_licence_notice_icon" id="armember_close_licence_notice_icon" data-nonce="<?php echo $nonce;?>" data-type="armember" title="<?php esc_html_e('Dismiss for 7 days', 'ARMember'); ?>"></span></div>
+            <div class="armember_notice_warning armember_licence_notice_warning">ARMember License is not activated. Please activate license from <a href="<?php echo esc_url($admin_css_url); ?>">here</a><span class="armember_close_licence_notice_icon" id="armember_close_licence_notice_icon" data-nonce="<?php echo esc_attr($nonce);?>" data-type="armember" title="<?php esc_html_e('Dismiss for 7 days', 'ARMember'); ?>"></span></div>
     <?php }
     } ?>
 	<div class="content_wrapper arm_report_analytics_content" id="content_wrapper">
@@ -72,7 +79,7 @@ $setact = $arm_members_activity->$check_sorting();
                         <div class="arm_member_summary_label"><?php esc_html_e('Total Members', 'ARMember');?></div>
                         <div class="arm_member_summary_count">
                             <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>/arm_total_members_icon.svg" alt="<?php esc_html_e('Total Members', 'ARMember');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>/arm_total_members_icon.svg" alt="<?php esc_html_e('Total Members', 'ARMember');?>">
                             </div>
                             <div class="arm_member_summary_count"><?php echo esc_html($total_members);?></div>
                         </div>
@@ -80,10 +87,10 @@ $setact = $arm_members_activity->$check_sorting();
                 </a>
                 <a href="<?php echo esc_url( admin_url('admin.php?page='.$arm_slugs->report_analytics.'&action=member_report') );?>" class="welcome-icon">
                     <div class="arm_active_members arm_member_summary">
-                        <div class="arm_member_summary_label"><?php echo sprintf(esc_html__('Recent Members %slast week%s', 'ARMember'),'(',')'); //phpcs:ignore?></div>
+                        <div class="arm_member_summary_label"><?php echo sprintf(esc_html__('Recent Members %slast week%s', 'ARMember'),'(',')'); //phpcs:ignore ?></div>
                         <div class="arm_member_summary_count">
                             <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>/arm_recent_members_icon.svg" alt="<?php esc_html_e('Recent Members', 'ARMember');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>/arm_recent_members_icon.svg" alt="<?php esc_html_e('Recent Members', 'ARMember');?>">
                             </div>
                             <div class="arm_member_summary_count"><?php echo esc_html($recent_members);?></div>
                         </div>                   
@@ -94,20 +101,20 @@ $setact = $arm_members_activity->$check_sorting();
                         <div class="arm_member_summary_label"><?php esc_html_e('Total Payments', 'ARMember');?></div>
                         <div class="arm_member_summary_count">
                             <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>/arm_total_payments_icon.svg" alt="<?php esc_html_e('Total Payments', 'ARMember');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>/arm_total_payments_icon.svg" alt="<?php esc_html_e('Total Payments', 'ARMember');?>">
                             </div>
-                            <div class="arm_member_summary_count"><?php echo esc_html($total_payment);?></div>
+                            <div class="arm_member_summary_count"><?php echo wp_kses_post($arm_total_payment_html);?></div>
                         </div>
                     </div>
                 </a>
                 <a href="<?php echo esc_url(admin_url('admin.php?page='.$arm_slugs->report_analytics.'&action=payment_report') );?>" class="welcome-icon">
                     <div class="arm_membership_plans arm_member_summary">
-                        <div class="arm_member_summary_label"><?php echo sprintf(esc_html__('Recent Payments %slast week%s', 'ARMember'),'(',')'); //phpcs:ignore?></div>
+                        <div class="arm_member_summary_label"><?php echo sprintf(esc_html__('Recent Payments %slast week%s', 'ARMember'),'(',')'); //phpcs:ignore ?></div>
                         <div class="arm_member_summary_count">
                         <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>/arm_recent_payments_icon.svg" alt="<?php echo sprintf(esc_html__('Recent Payments %slast week%s', 'ARMember'),'(',')');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>/arm_recent_payments_icon.svg" alt="<?php echo sprintf(esc_html__('Recent Payments %slast week%s', 'ARMember'),'(',')');?>">
                             </div>
-                            <div class="arm_member_summary_count"><?php echo esc_html($recent_payment);?></div>
+                            <div class="arm_member_summary_count"><?php echo wp_kses_post($arm_recent_payment_html);?></div>
                         </div>
                     </div>
                 </a>
@@ -123,10 +130,10 @@ $setact = $arm_members_activity->$check_sorting();
                         $graph_type = 'line';
                         $is_export_to_csv = false;
                         $is_pagination = false;
-                        $recent_month =  date('m', strtotime($current_time));
-                        $recent_year =  date('Y', strtotime($current_time));
+                        $recent_month =  date('m', strtotime($current_time)); //phpcs:ignore
+                        $recent_year =  date('Y', strtotime($current_time)); //phpcs:ignore
         
-                        if(empty($_REQUEST))
+                        if(empty($_REQUEST)) //phpcs:ignore
                         {
                             $_REQUEST = array();
                         }
@@ -134,8 +141,8 @@ $setact = $arm_members_activity->$check_sorting();
                         $_REQUEST['graph_type'] ='line';
                         $_REQUEST['plan_type'] = 'members';
                         $_REQUEST['plan_id'] = '';
-                        $_REQUEST['year_filter'] = date('Y', strtotime($current_time));
-                        $_REQUEST['month_filter'] = date('m', strtotime($current_time));
+                        $_REQUEST['year_filter'] = date('Y', strtotime($current_time)); //phpcs:ignore
+                        $_REQUEST['month_filter'] = date('m', strtotime($current_time)); //phpcs:ignore
                         $_REQUEST['date_filter'] = '';
                         $_REQUEST['gateway_filter'] =''; 
                         $_REQUEST['current_page'] = 1;
@@ -168,7 +175,7 @@ $setact = $arm_members_activity->$check_sorting();
                         $is_export_to_csv = false;
                         $is_pagination = false;
         
-                        if(empty($_REQUEST))
+                        if(empty($_REQUEST)) //phpcs:ignore
                         {
                             $_REQUEST = array();
                         }
@@ -231,8 +238,8 @@ $setact = $arm_members_activity->$check_sorting();
                                         <td width="30%"><a href="javascript:void(0)" class="arm_openpreview_popup" data-id="<?php echo esc_attr($recent_member->ID);?>" data-arm_hide_edit='1'><?php echo esc_html($recent_member->user_login);?></a></td>
                                         <td width="40%"><?php echo esc_html($recent_member->user_email);?></td>
                                         <td width="30%"><?php 
-                                        $plan_ids = get_user_meta($recent_member->ID, 'arm_user_plan_ids', true);
-                                        $paid_post_ids = get_user_meta($recent_member->ID, 'arm_user_post_ids', true);
+                                        $plan_ids = arm_get_user_meta($recent_member->ID, 'arm_user_plan_ids', true);
+                                        $paid_post_ids = arm_get_user_meta($recent_member->ID, 'arm_user_post_ids', true);
                                         if(!empty($paid_post_ids))
                                         {
                                             foreach($plan_ids as $key => $val)
@@ -243,7 +250,7 @@ $setact = $arm_members_activity->$check_sorting();
                                                 }
                                             }
                                         }
-                                        $arm_gift_ids = get_user_meta($recent_member->ID, 'arm_user_gift_ids', true);
+                                        $arm_gift_ids = arm_get_user_meta($recent_member->ID, 'arm_user_gift_ids', true);
                                         if(!empty($arm_gift_ids))
                                         {
                                             foreach($plan_ids as $arm_plan_key => $arm_plan_val)
@@ -255,13 +262,13 @@ $setact = $arm_members_activity->$check_sorting();
                                             }
                                         }
                                         $plan_name = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($plan_ids);
-                                        echo (!empty($plan_name)) ? esc_html(stripslashes($plan_name)) : '<span class="arm_empty">--</span>';
+                                        echo (!empty($plan_name)) ? esc_html(wp_unslash($plan_name)) : '<span class="arm_empty">--</span>';
                                         ?></td>
                                     </tr>
                                 <?php endforeach;
                             }else {
                                 ?>
-                                <tr><td colspan="3" class="center"><?php esc_html_e('There is no any recent members found.', 'ARMember');?></td></tr>
+                                <tr><td colspan="3" class="center"><?php esc_html_e('No recent members were found.', 'ARMember');?></td></tr>
                                 <?php
                             }
                                 ?>
@@ -338,12 +345,12 @@ $setact = $arm_members_activity->$check_sorting();
                                             break;
                                     }
                                     ?></td>
-                                    <td width="20%"><?php echo $arm_transaction->arm_get_transaction_status_text($arm_transaction_status); //phpcs:ignore?></td>
+                                    <td width="20%"><?php echo $arm_transaction->arm_get_transaction_status_text($arm_transaction_status); //phpcs:ignore ?></td>
                                 </tr>
                             <?php endforeach;
                             }else {
                             ?>
-                                <tr><td colspan="4" class="center"><?php esc_html_e('There is no any recent transactions found.', 'ARMember');?></td></tr>
+                                <tr><td colspan="4" class="center"><?php esc_html_e('No recent transactions were found.', 'ARMember');?></td></tr>
                                 <?php
                             }
                             ?>

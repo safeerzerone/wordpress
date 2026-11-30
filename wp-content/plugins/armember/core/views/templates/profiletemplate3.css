@@ -32,21 +32,17 @@
     color: #565765;
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_picture_block{
-    border-radius: 16px;
-    -webkit-border-radius: 16px;
-    -moz-border-radius: 16px;
-    -o-border-radius: 16px;
-    margin: 30px auto auto auto;
-    height:220px;
     display: block;
     box-sizing: border-box;
+    width: 100%;
+    height: 320px;
     background-repeat: no-repeat;
     position: relative;
     text-align:left;
-    width: calc(100% - 60px);
     background-size: cover !important;
     background-position: center center;
-    padding-bottom: 0;
+    padding-bottom: 40px;
+    border-bottom: 5px solid;
 }
 .arm_template_wrapper_profiletemplate3.mobile .arm_profile_picture_block{
     margin: auto;
@@ -78,16 +74,18 @@
     display: inline-block !important;
     text-align: center;
     vertical-align: top;
-    max-width: 142px;
-    width: 142px;
-    max-height: 142px;
-    height:142px;
-    border: 6px solid #FFFFFF;
+    width: 140px;
+    max-height: 140px;
+    border: 5px #f1b136 solid;
     border-radius: 20px;
     -webkit-border-radius: 20px;
     -moz-border-radius: 20px;
     -o-border-radius: 20px;
     margin: 0;
+    position: absolute;
+    bottom: -10%;
+    left: 60px;
+    height: 140px;
 
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_picture_block .arm_user_avatar img{
@@ -111,6 +109,7 @@
     font-size: 24px;
     font-weight: bold;
     color: #33334c;
+    width: 100%;
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_name_link a{color: #33334c;}
 .arm_template_wrapper_profiletemplate3 .arm_user_last_login_time{
@@ -292,27 +291,25 @@
     top:6px;
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_picture_block_inner {
-    position: absolute;
-    top: 115px;
+    width: 100%;
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_header_info {
-    display: flex;
+    width: 100%;
+    display: inline-block;
+    vertical-align: top;
+    padding: 20px;
+    text-align: center;
 }
-.arm_template_wrapper_profiletemplate3 .arm_profile_header_info .arm_user_avatar{
-    margin-left: 40px;
-}
-.arm_template_wrapper_profiletemplate3 .arm_profile_header_info .arm_profile_header_info_left{
-    margin-left: 40px;
-}
+
 .arm_template_wrapper_profiletemplate3 .arm_profile_header_info .arm_profile_header_info_left .arm_user_badges_detail {
     margin-top: 9px;
 }
-.arm_template_wrapper_profiletemplate3 .arm_profile_header_info .social_profile_fields.arm_profile_header_info_right
-{
-    margin-top: 36px;
-    margin-right: 35px;
-    text-align: right;
+.arm_template_wrapper_profiletemplate3 .arm_profile_header_info .social_profile_fields.arm_profile_header_info_right{
+    margin-top: 24px;
+    width: 100%;
+    text-align: center;
 }
+
 
 .arm_template_wrapper_profiletemplate3 .arm_profile_field_before_content_wrapper,
 .arm_template_wrapper_profiletemplate3 .arm_profile_field_after_content_wrapper{
@@ -331,7 +328,7 @@
     position: relative;
     left: 220px;
     margin: 0;
-    top: -25px;
+    top: 24px;
     text-align: left;
 }
 .arm_template_wrapper_profiletemplate3.tab .arm_profile_detail_text{
@@ -341,11 +338,8 @@
     height:280px;
     background-position: top center !important;
 }
-.arm_template_wrapper_profiletemplate3.mobile .arm_profile_detail_text{
-    margin-top: 265px;
-}
 .arm_template_wrapper_profiletemplate3.mobile .social_profile_fields.arm_profile_header_info_right {
-    text-align: left;
+    text-align: center;
     margin-top: 10px;
 }
 .arm_template_wrapper_profiletemplate3.mobile .arm_profile_header_info .arm_profile_header_info_left {
@@ -388,13 +382,14 @@
     text-align: left;
     margin-top: 60px;
 }
-.arm_template_wrapper_profiletemplate3 .arm_profile_detail_tbl {
-    display: table;
-    width: 100%;
-}
+
 .arm_template_wrapper_profiletemplate3 .arm_profile_detail_tbl .arm_profile_detail_row {
     display: table-row;
     column-count: 2;
+}
+.arm_template_wrapper_profiletemplate3 .arm_profile_detail_tbl {
+    display: table;
+    width: 100%;
 }
 .arm_template_wrapper_profiletemplate3 .arm_profile_detail_tbl .arm_profile_detail_body {
     display: table-row-group;
@@ -413,7 +408,7 @@
     border-bottom: none;
 }
 .arm_template_wrapper_profiletemplate3.mobile .arm_profile_picture_block{
-    height:200px;
+    height:300px;
     width: 100%;
     margin: auto;
     background-size: cover !important;
@@ -557,8 +552,7 @@
     }
     .arm_template_wrapper_profiletemplate3 .arm_profile_header_info .social_profile_fields.arm_profile_header_info_right {
         margin-top: 6px;
-        text-align: left;
-        margin-left: 10px;
+        width: 100%;
     }
     .arm_template_wrapper_profiletemplate3 .arm_profile_detail_text {
         padding: 15px 30px 15px 30px;

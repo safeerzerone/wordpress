@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_drip_rules')) {
 
@@ -43,12 +44,136 @@ if (!class_exists('ARM_drip_rules')) {
             add_filter('arm_notification_add_message_types', array($this, 'arm_notification_add_message_types_func'));
 
             add_action('wp_ajax_arm_get_drip_rule_members_data', array($this, 'arm_get_drip_rule_members_data_func'));
+            add_action('wp_ajax_get_drip_rule_expand_grid', array($this, 'arm_get_drip_rule_expand_grid_func'));
         }
 
+
+        function arm_get_drip_rule_expand_grid_func() {
+            global $wpdb, $ARMember, $arm_global_settings, $arm_capabilities_global, $arm_subscription_plans;
+
+            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_drip_rules'],'1',1);
+            
+            $rule_id = intval($_POST['rule_id']); //phpcs:ignore
+
+            $grid_columns = array();
+            if ( ! empty( $_REQUEST['exclude_headers'] ) ) { //phpcs:ignore
+                $keys   = explode( ',', sanitize_text_field( $_REQUEST['exclude_headers'] ) ); //phpcs:ignore
+                $labels = explode( '|~|ARM|~|', sanitize_text_field( $_REQUEST['header_label'] ) ); //phpcs:ignore
+                $grid_columns = array_combine( $keys, $labels );
+            }
+
+            $date_format = $arm_global_settings->arm_get_wp_date_format();
+
+            $rule = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ARMember->tbl_arm_drip_rules} WHERE arm_rule_id = %d", $rule_id ), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
+            if (!empty($rule)) {
+
+                // Plans
+                $plans_title = '--';
+                if (!empty($rule['arm_rule_plans'])) {
+                    $plan_ids = explode(',', $rule['arm_rule_plans']);
+                    $plans_title = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($plan_ids);
+                    $plans_title = !empty($plans_title) ? stripslashes_deep($plans_title) : '--';
+                }
+
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'
+                    . esc_html__('Drip Rule Details','ARMember') .
+                    '</div>';
+                $return .= '<table class="form-table">';
+
+                foreach($grid_columns as $key => $label){
+
+                    $value = '--';
+
+                    if($key === 'arm_rule_id'){
+                        $value = esc_html($rule['arm_rule_id']);
+                    }
+                    elseif($key === 'arm_item_type'){
+                        $value = esc_html($rule['arm_item_type']);
+                    }
+                    elseif($key === 'arm_item_id'){
+                        $value = !empty($rule['arm_item_id']) ? esc_html(get_the_title($rule['arm_item_id'])) : '--';
+                    }
+                    elseif ($key === 'arm_page_post_name') {
+
+                        $item_title = '-';
+
+                        if ($rule['arm_item_type'] !== 'custom_content') {
+
+                            if (!empty($rule['arm_item_id'])) {
+
+                                if ($rule['arm_item_type'] === 'reply') {
+                                    $item_title = get_the_title($rule['arm_item_id']) .
+                                        " (<i>#".$rule['arm_item_id']."</i>)";
+                                } else {
+                                    $item_title = get_the_title($rule['arm_item_id']);
+                                }
+
+                            } else {
+                                $item_title = esc_html__('All Contents', 'ARMember');
+                            }
+                        }
+
+                        $value = $item_title;
+                    }
+
+                    elseif($key === 'arm_rule_type'){
+                        $value = esc_html($rule['arm_rule_type']);
+                    }
+                    elseif($key === 'arm_rule_plans'){
+                        $value = esc_html($plans_title);
+                    }
+                    elseif ($key === 'arm_rule_shortcode') {
+
+                        $value = '-';
+
+                        if ($rule['arm_item_type'] === 'custom_content') {
+
+                            $shortCode  = "[arm_drip_content id='{$rule_id}']";
+                            $shortCode .= esc_html__('Put Your Drip Content Here.', 'ARMember');
+                            $shortCode .= "[arm_drip_else]";
+                            $shortCode .= esc_html__('Put Your Restricted Content Message Here.', 'ARMember');
+                            $shortCode .= "[/arm_drip_content]";
+
+                            $value = '<div class="arm_shortcode_text arm_form_shortcode_box arm_drip_shortcode_box">
+                                <span class="armCopyText">'.esc_html($shortCode).'</span>
+                                <span class="arm_click_to_copy_text" data-code="'.esc_attr($shortCode).'">'.esc_html__('Click to copy', 'ARMember').'</span>
+                                <span class="arm_copied_text"><img src="'.MEMBERSHIPLITE_IMAGES_URL.'/copied_ok.png" alt="ok"/>'.esc_html__('Code Copied', 'ARMember').'</span>
+                            </div>';
+                        }
+                    }
+                    elseif($key === 'arm_created_date'){
+                        $value = !empty($rule['arm_created_date'])
+                            ? date_i18n($date_format, strtotime($rule['arm_created_date']))
+                            : '-';
+                    }
+                    $return .= '<tr class="form-field arm_detail_expand_container_child_row">
+                        <th class="arm-form-table-label">'.$label.'</th>
+                        <td class="arm-form-table-content">'.$value.'</td>
+                    </tr>';
+                }
+
+                $return .= '</table></div></div></div>';
+
+            } else {
+
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'
+                    . esc_html__('Drip rule details not found','ARMember') .
+                    '</div>';
+                $return .= '</div></div></div>';
+            }
+
+            echo $return; //phpcs:ignore
+            wp_die();
+        }
+        
         function arm_add_restriction_drip_rule_section($content, $redirection_settings){
             global $arm_global_settings;
             $redirection_settings = get_option( 'arm_redirection_settings' );
-            $redirection_settings = maybe_unserialize( $redirection_settings );
+            $redirection_settings = arm_maybe_unserialize( $redirection_settings );
             $arm_default_redirection_rules = ( isset( $redirection_settings['default_access_rules'] ) && ! empty( $redirection_settings['default_access_rules'] ) ) ? $redirection_settings['default_access_rules'] : array();
             $arm_logged_in_type        = ( isset( $arm_default_redirection_rules['drip']['type'] ) && ! empty( $arm_default_redirection_rules['drip']['type'] ) ) ? $arm_default_redirection_rules['drip']['type'] : 'home';
             $arm_driped_redirect_to = ( isset( $arm_default_redirection_rules['drip']['redirect_to'] ) && ! empty( $arm_default_redirection_rules['drip']['redirect_to'] ) ) ? $arm_default_redirection_rules['drip']['redirect_to'] : 0;
@@ -98,7 +223,7 @@ if (!class_exists('ARM_drip_rules')) {
             global $wpdb, $ARMember, $arm_capabilities_global, $arm_global_settings;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:verifying nonce
             
-            @set_time_limit(0);
+            @set_time_limit(0); //phpcs:ignore --Reason: set_time_limit is used to avoid timeout issue while processing large data
             $ARMember->arm_session_start();
             $arm_global_settings->arm_set_ini_for_importing_users();
             $updated = 0;
@@ -154,10 +279,10 @@ if (!class_exists('ARM_drip_rules')) {
                                 $is_drip_exist = $wpdb->get_row( $wpdb->prepare("SELECT arm_dripped_id FROM `". $ARMember->tbl_arm_dripped_contents ."` WHERE `arm_user_id` = %d AND `arm_rule_id` = %d",$user_id,$drip_rule_id) ,ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                                 if(empty($is_drip_exist))
                                 {
-                                    $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime));
+                                    $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime)); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                                 }
                             }
-                            $_SESSION['arm_completed_member']++;
+                            $_SESSION['arm_completed_member']++; //phpcs:ignore
                             @session_write_close();
                             $ARMember->arm_session_start(true);   
                         }
@@ -175,22 +300,22 @@ if (!class_exists('ARM_drip_rules')) {
                             $is_drip_exist = $wpdb->get_row( $wpdb->prepare("SELECT arm_dripped_id FROM `". $ARMember->tbl_arm_dripped_contents ."` WHERE `arm_user_id` = %d AND `arm_rule_id` = %d",$user_id,$drip_rule_id),ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                             if(empty($is_drip_exist))
                             {
-                                $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime));
+                                $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime)); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                                 $updated = 1;
                             }
                         }
-                        $_SESSION['arm_completed_member']++;
+                        $_SESSION['arm_completed_member']++; //phpcs:ignore
                         $wpdb->flush();
                         @session_write_close();
                         $ARMember->arm_session_start(true);
                     }
                 }              
             }
-            if($_SESSION['arm_completed_member'] >= $total_drips)
+            if($_SESSION['arm_completed_member'] >= $total_drips) //phpcs:ignore
             {
-                $response = array("type"=>"success","msg"=>esc_html__('Dripped Content Sync Successfully','ARMember'));
+                $response = array("type"=>"success","msg"=>esc_html__('Dripped Content Synced Successfully','ARMember'));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
             
         }
@@ -202,9 +327,9 @@ if (!class_exists('ARM_drip_rules')) {
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'],"1",1);
             // $total_drips = isset($_REQUEST['total_drips']) ? (int) $_REQUEST['total_drips'] : 0;
             // $completed_drips = isset($_SESSION['arm_completed_dripped']) ? (int) $_SESSION['arm_completed_dripped'] : 0;
-            $imported_member = isset($_SESSION['arm_completed_member'])? (int) $_SESSION['arm_completed_member'] : 0;
-            $total_drip_member = isset($_SESSION['arm_total_drips']) ? $_SESSION['arm_total_drips'] : 0;
-            $response = array();
+            $imported_member = isset($_SESSION['arm_completed_member'])? (int) $_SESSION['arm_completed_member'] : 0; //phpcs:ignore
+            $total_drip_member = isset($_SESSION['arm_total_drips']) ? $_SESSION['arm_total_drips'] : 0; //phpcs:ignore
+            $response = array(); //phpcs:ignore
             $response['total_drips'] = $total_drip_member;
             // $response['completed_drips'] = $completed_drips;
             $response['completed_member'] = $imported_member;
@@ -241,7 +366,7 @@ if (!class_exists('ARM_drip_rules')) {
             }
             @session_write_close();
             $ARMember->arm_session_start(true);
-            echo arm_pattern_json_encode(stripslashes_deep($response));
+            echo arm_pattern_json_encode(stripslashes_deep($response)); //phpcs:ignore
             die();
         }
 
@@ -285,7 +410,7 @@ if (!class_exists('ARM_drip_rules')) {
                 {
                     $post_drip_rule = $wpdb->get_row($wpdb->prepare("SELECT `arm_rule_id`, `arm_item_id`, `arm_item_type`, `arm_rule_type`, `arm_rule_options`, `arm_rule_plans` FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE ".$user_where." AND `arm_rule_status`=%d",1), ARRAY_A);//phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                     $post_drip_rule['arm_rule_status'] = $postRule['rule_status'] = 1;
-                    $post_drip_rule['arm_rule_options'] = (!empty($postRule['arm_rule_options'])) ? maybe_unserialize($postRule['arm_rule_options']) : array();
+                    $post_drip_rule['arm_rule_options'] = (!empty($postRule['arm_rule_options'])) ? arm_maybe_unserialize($postRule['arm_rule_options']) : array();
                     if (!empty($post_drip_rule)) {
                         $is_dripped = $this->arm_is_dripped($post_drip_rule, $user_id, $user_plan_id); 
                         $allowed = ($is_dripped) ? false : true;
@@ -294,7 +419,7 @@ if (!class_exists('ARM_drip_rules')) {
                             $is_drip_exist = $wpdb->get_row( $wpdb->prepare("SELECT arm_dripped_id FROM `". $ARMember->tbl_arm_dripped_contents ."` WHERE `arm_user_id = %d AND `arm_rule_id` = %d",$user_id,$drip_rule_id));//phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             if(empty($is_drip_exist))
                             {
-                                $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime));
+                                $wpdb->insert($ARMember->tbl_arm_dripped_contents, array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime)); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                             }
                         }
                     }
@@ -310,7 +435,7 @@ if (!class_exists('ARM_drip_rules')) {
                             $is_drip_exist = $wpdb->get_row( $wpdb->prepare("SELECT arm_dripped_id FROM `". $ARMember->tbl_arm_dripped_contents ."` WHERE `arm_user_id = %d AND `arm_rule_id` = %d",$user_id,$drip_rule_id) );//phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             if(empty($is_drip_exist))
                             {
-                                $wpdb->insert($ARMember->tbl_arm_dripped_contents,array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime));
+                                $wpdb->insert($ARMember->tbl_arm_dripped_contents,array('arm_user_id'=>$user_id,'arm_rule_id'=>$drip_rule_id,'arm_added_date'=>$nowTime)); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                             }
                         }
                     }                    
@@ -321,7 +446,12 @@ if (!class_exists('ARM_drip_rules')) {
         function arm_save_drip_rule_metabox($post_id, $post = array(), $update=false)
         {
             global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_slugs,$arm_capabilities_global;
-            //$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_drip_rules'], '1');
+            if ( ! current_user_can( $arm_capabilities_global['arm_manage_drip_rules'] ) && ! current_user_can( 'arm_content_access_rules_metabox' ) ) {
+                return;
+            }
+            if ( ! empty( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+                return;
+            }
             if( empty( $_POST ) || ( !empty( $_POST['action'] ) && $_POST['action']=='inline-save') ){ //phpcs:ignore
                 return;
             }
@@ -331,7 +461,7 @@ if (!class_exists('ARM_drip_rules')) {
             if($item_type == 'revision'){
                 return;
             }
-            $dripped_contents = !empty($_POST['arm_drip']) ? $_POST['arm_drip'] : array();
+            $dripped_contents = !empty($_POST['arm_drip']) ? $_POST['arm_drip'] : array(); //phpcs:ignore
             if(!empty($dripped_contents))
             {               
                 foreach($dripped_contents as $dripped_content)
@@ -361,7 +491,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     'arm_rule_plans' => $rule_plans,
                                     'arm_rule_status' => $rule_status,
                                 );
-                                $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData,array('arm_rule_id'=>$rule_id));
+                                $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData,array('arm_rule_id'=>$rule_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             }
                             else
                             {
@@ -374,7 +504,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     'arm_rule_status' => $rule_status,
                                     'arm_created_date' => current_time('mysql'),
                                 );
-                                $wpdb->insert($ARMember->tbl_arm_drip_rules, $ruleData);
+                                $wpdb->insert($ARMember->tbl_arm_drip_rules, $ruleData); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             }
                             $check_exists_post_meta = $wpdb->get_results( $wpdb->prepare("SELECT COUNT(*) as total FROM `".$wpdb->prefix."postmeta` WHERE post_id = %d AND meta_key = %s AND meta_value = %d",$item_ids,'arm_access_plan','0'));//phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             if( $check_exists_post_meta[0]->total == 0 ){
@@ -392,7 +522,7 @@ if (!class_exists('ARM_drip_rules')) {
                         $is_exist = count($userDripRule);
                         if($rule_id > 0)
                         {
-                            $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData,array('arm_rule_id'=>$rule_id));
+                            $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData,array('arm_rule_id'=>$rule_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                         }
                         if($is_exist > 0)
                         {
@@ -432,7 +562,7 @@ if (!class_exists('ARM_drip_rules')) {
                 wp_enqueue_style('arm_lite_post_metabox_css', MEMBERSHIPLITE_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
             }
             wp_enqueue_style('arm_post_metaboxes_css', MEMBERSHIP_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
-            wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION);
+            wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION, false);
 
             $post_id = isset( $post_obj->ID ) ? intval($post_obj->ID) : '';
             $all_plans = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');
@@ -494,7 +624,7 @@ if (!class_exists('ARM_drip_rules')) {
             
             $is_drip_enabled = !empty($dripped_data['arm_rule_status']) ? $dripped_data['arm_rule_status'] : '';
             $get_drip_options = !empty($dripped_data['arm_rule_options']) ? $dripped_data['arm_rule_options'] : array();
-            $arm_current_drip_opts = maybe_unserialize($get_drip_options);
+            $arm_current_drip_opts = arm_maybe_unserialize($get_drip_options);
             $arm_drip_rule_type = !empty($dripped_data['arm_rule_type']) ? $dripped_data['arm_rule_type'] : 'instant';
             $arm_drip_rule_plans = !empty($dripped_data['arm_rule_plans']) ? $dripped_data['arm_rule_plans'] : '';
             $arm_drip_rule_plans = explode(',',$arm_drip_rule_plans);            
@@ -551,8 +681,16 @@ if (!class_exists('ARM_drip_rules')) {
                 default:
                     break;
             }
-            $arm_drip_start_date = !empty($arm_current_drip_opts['from_date'])?$arm_current_drip_opts['from_date']:date('m/d/Y');
+            $arm_drip_start_date = !empty($arm_current_drip_opts['from_date'])?$arm_current_drip_opts['from_date']:date('m/d/Y', current_time('timestamp')); //phpcs:ignore
             $arm_drip_end_date= !empty($arm_current_drip_opts['to_date'])?$arm_current_drip_opts['to_date']:'';
+
+            if(!empty($arm_drip_start_date)){
+                $arm_drip_start_date  = date('Y-m-d', strtotime($arm_drip_start_date));
+            }
+            if(!empty($arm_drip_end_date)){
+                $arm_drip_end_date   = date('Y-m-d', strtotime($arm_drip_end_date)) ;
+            }
+
             $drip_enabled='';
             $hidden_section = 'hidden_section';
             $enabled = 0;
@@ -565,20 +703,20 @@ if (!class_exists('ARM_drip_rules')) {
             $arm_drip_html = '
                 <input type="hidden" value="'.esc_attr($drip_rule_id).'" name="arm_drip['.$drip_rule_id.'][rule_id]">
                 <div class="arm_drip_rule_container">
-                    <div class="arm_drip_rule_row arm_drip_rule_no_margin">
-                        <div class="arm_drip_rule_row_left">Enable Drip Rule</div>
-                        <div class="arm_drip_rule_row_right">
+                    <div class="arm_drip_rule_row arm_drip_rule_no_margin arm_enable_drip_rule_switch_row">
+                        <div class="arm_drip_rule_row_left arm_width_auto arm_enable_drip_rule_switch_row_left">
                             <input type="hidden" value="'.esc_attr($enabled).'" name="arm_drip['.$drip_rule_id.'][arm_enable_drip_rule_hidden]" id="arm_enable_drip_rule_hidden_'.$drip_rule_id.'">
-                            <div class="armswitch armswitchbig">
+                            <div class="armswitch armswitchbig arm_enable_drip_rule_switch">
                                 <input type="checkbox" value="1" '.checked($is_drip_enabled, '1', false) .' class="armswitch_input arm_enable_drip_rule" name="arm_drip['.$drip_rule_id.'][arm_enable_drip_rule]" id="arm_enable_drip_rule_'.$drip_rule_id.'" data-drip_id = "'.$drip_rule_id.'">
                                 <label for="arm_enable_drip_rule_'.$drip_rule_id.'" class="armswitch_label"></label>
                                 <div class="armclear"></div>
                             </div>
                         </div>
+                        <div class="arm_drip_rule_row_right">'. esc_html__('Enable Drip Rule', 'ARMember').'</div>
                     </div>
 					<div class="arm_table_label_on_top arm_drip_metabox '.esc_attr($hidden_section).' arm_drip_rule_row arm_drip_rule_'.$drip_rule_id.'">
                         <div class="arm_drip_rule_row_left">'. esc_html__('Membership Plans', 'ARMember').'</div>
-                        <div class="arm_required_wrapper arm_drip_rule_row_right">
+                        <div class="arm_required_wrapper arm_drip_rule_row_right arm_drip_rule_plan_row">
                             <select id="arm_drip_rule_plans arm_drip_rule_plans_'.$drip_rule_id.'" class="arm_chosen_selectbox arm_width_500" data-msg-required="'. esc_attr__('Please select at least one plan.', 'ARMember').'" name="arm_drip['.$drip_rule_id.'][rule_plans][]" data-placeholder="'. esc_attr__('Select Plan(s)..', 'ARMember').'" multiple="multiple" >
                             ';
                             if (!empty($all_plans)){
@@ -588,7 +726,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $plan_selected='selected';
                                     }
-                                    $arm_drip_html .= '<option class="arm_message_selectbox_op" value="'. esc_attr($plan['arm_subscription_plan_id']).'" '.$plan_selected.'>'. stripslashes($plan['arm_subscription_plan_name']).'</option>';
+                                    $arm_drip_html .= '<option class="arm_message_selectbox_op" value="'. esc_attr($plan['arm_subscription_plan_id']).'" '.$plan_selected.'>'. wp_unslash($plan['arm_subscription_plan_name']).'</option>';
                                 }
                             }else{
                                 $arm_drip_html .= '<option value="">'. esc_html__('No Subscription Plans Available', 'ARMember').'</option>';
@@ -612,11 +750,11 @@ if (!class_exists('ARM_drip_rules')) {
                             </dl>
                         </div>
                     </div>
-                    <div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_type_options_instant '.esc_attr($arm_drip_exp_inst).' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_instant">
-                        <div class="arm_enable_expiration_metabox">
-                            <div class = "arm_drip_rule_row_left"> '. esc_html__('Enable Expiration', 'ARMember').'</div>
-                            <div class = "arm_drip_rule_row_right">
+                    <div class="arm_drip_rule_row arm_drip_type_options_wrapper '.esc_attr($hidden_section).' arm_drip_type_options_instant '.esc_attr($arm_drip_exp_inst).' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_instant">
+                        <div class="arm_enable_expiration_metabox arm_margin_top_32">
+                            <div class="arm_drip_rule_row_right">
                                 <input class="arm_drip_expiration_drip_type_immediate arm_icheckbox" type="checkbox" id="arm_drip_expiration_immediate_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][rule_expire_immediate]" value="1" '.$arm_drip_exp_imm.'>
+                                <label for="arm_drip_expiration_drip_type_immediate" class="arm_padding_left_10 arm_font_size_16 arm-black-600 ">'. esc_html__('Enable Expiration', 'ARMember').'</label>
                             </div>
                         </div>';
                         if(!empty($arm_drip_exp_imm))
@@ -624,46 +762,56 @@ if (!class_exists('ARM_drip_rules')) {
                             $arm_drip_exp_instant = '';
                         }
                         $arm_drip_html .= '<div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_expire_after_immediate '.esc_attr($arm_drip_exp_instant).' arm_drip_rule_'.$drip_rule_id.'">
-                            <div class = "arm_drip_rule_row_left "> '. esc_html__('Hide After', 'ARMember').'</div>
-                            <div class = "arm_required_wrapper arm_drip_rule_row_right">
-                                <input type="number" id="arm_drip_type_exp_imm_'.$drip_rule_id.'" class="arm_drip_rule_text" name="arm_drip['.$drip_rule_id.'][rule_options][expire_immediate_days]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
-                                <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_immediate_duration]" id="arm_drip_type_exp_dmy_imm" value="'.esc_attr($arm_drip_exp_duration_type).'">
-                                <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
-                                    <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                    <dd>
-                                        <ul data-id="arm_drip_type_exp_dmy_imm_'.$drip_rule_id.'">
-                                            <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
-                                            <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
-                                            <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
-                                        </ul>
-                                    </dd>
-                                </dl>
-                                <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
-                                <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration_immediate_time]" id="arm_drip_type_exp_time_imm_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
-                                <dl class="arm_selectbox column_level_dd arm_drip_type_time">
-                                    <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                    <dd>
-                                        <ul data-id="arm_drip_type_exp_time_imm_'.$drip_rule_id.'">';
-                                        for($i=0; $i<24 ; $i++)
-                                        {
-                                            $arm_drip_html .= '<li data-label="'.sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
-                                        }
-                                        $arm_drip_html .= '</ul>
-                                    </dd>
-                                </dl>
+                            <div class="arm_drip_rule_row_right arm_margin_bottom_24">
+                                <span class="arm_drip_rule_expiration_info_text">'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
                             </div>
                             <div class="armclear"></div>
-                            <div class = "arm_drip_rule_row_left"></div>
-                            <div class = "arm_drip_rule_row_right">
-                                <span>'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
+                            <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Hide After', 'ARMember').'</div>
+                                    <input type="number" id="arm_drip_type_exp_imm_'.$drip_rule_id.'" class="arm_drip_rule_text" name="arm_drip['.$drip_rule_id.'][rule_options][expire_immediate_days]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                                </div>
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                    <div class="arm_drip_rule_duration_field">
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_immediate_duration]" id="arm_drip_type_exp_dmy_imm_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_type).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_exp_dmy_imm_'.$drip_rule_id.'">
+                                                    <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
+                                                </ul>
+                                            </dd>
+                                        </dl>
+                                        <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration_immediate_time]" id="arm_drip_type_exp_time_imm_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_type_time">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_exp_time_imm_'.$drip_rule_id.'">';
+                                                for($i=0; $i<24 ; $i++)
+                                                {
+                                                    $arm_drip_html .= '<li data-label="'.sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
+                                                }
+                                                $arm_drip_html .= '</ul>
+                                            </dd>
+                                        </dl>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_type_options_days '.$arm_drip_days.' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_days">
-                        <div class = "arm_drip_rule_row_left"> '. esc_html__('Show After', 'ARMember').'</div>
-                        <div class = "arm_required_wrapper arm_drip_rule_row_right"> 
-                                <div class="arm_drip_type_options_container">
-                                    <input type="number" class="arm_drip_rule_text" id="arm_drip_type_days_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][days]" min="0" value="'.esc_attr($arm_drip_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                        <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                            <div class="arm_required_wrapper"> 
+                                <div class="arm_drip_rule_duration_label"> '. esc_html__('Show After', 'ARMember').'</div>
+                                <input type="number" class="arm_drip_rule_text" id="arm_drip_type_days_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][days]" min="0" value="'.esc_attr($arm_drip_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                            </div>
+                            <div class="arm_required_wrapper">
+                                <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                <div class="arm_drip_rule_duration_field">
                                     <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][duration]" id="arm_drip_type_dmy_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_duration_type).'">
                                     <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
                                         <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
@@ -675,7 +823,7 @@ if (!class_exists('ARM_drip_rules')) {
                                             </ul>
                                         </dd>
                                     </dl>
-                                    <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
+                                    <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
                                     <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][duration_time]" id="arm_drip_type_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_duration_time).'">
                                     <dl class="arm_selectbox column_level_dd arm_drip_type_time">
                                         <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
@@ -689,11 +837,12 @@ if (!class_exists('ARM_drip_rules')) {
                                         </dd>
                                     </dl>
                                 </div>
+                            </div>
                         </div>
-                        <div class="arm_enable_expiration_metabox">
-                            <div class = "arm_drip_rule_row_left"> '. esc_html__('Enable Expiration', 'ARMember').'</div>
-                            <div class = "arm_drip_rule_row_right">
+                        <div class="arm_enable_expiration_metabox arm_margin_top_32">
+                            <div class="arm_drip_rule_row_right">
                                 <input class="arm_drip_expiration_drip_type_days arm_icheckbox" type="checkbox" id="arm_drip_expiration_days_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][rule_expire_days]" value="1" '.$is_arm_exp_days.'>
+                                <label for="arm_drip_expiration_drip_type_days" class="arm_padding_left_10 arm_font_size_16 arm-black-600 ">'. esc_html__('Enable Expiration', 'ARMember').'</label>
                             </div>
                         </div>';
                         if(!empty($is_arm_exp_days))
@@ -701,46 +850,56 @@ if (!class_exists('ARM_drip_rules')) {
                             $arm_drip_exp_days = '';
                         }
                         $arm_drip_html .= '<div class="arm_drip_expire_after_days '.esc_attr($arm_drip_exp_days).' arm_drip_expire_rules">
-                            <div class = "arm_drip_rule_row_left "> '. esc_html__('Hide After', 'ARMember').'</div>
-                            <div class = "arm_required_wrapper arm_drip_rule_row_right">
-                                <input type="number" id="arm_drip_type_exp_days" class="arm_drip_rule_text_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][expire_days]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
-                                <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration]" id="arm_drip_type_exp_dmy_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_type).'">
-                                <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
-                                    <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                    <dd>
-                                        <ul data-id="arm_drip_type_exp_dmy_'.$drip_rule_id.'">
-                                            <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
-                                            <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
-                                            <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
-                                        </ul>
-                                    </dd>
-                                </dl>
-                                <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
-                                <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration_time]" id="arm_drip_type_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
-                                <dl class="arm_selectbox column_level_dd arm_drip_type_time">
-                                    <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                    <dd>
-                                        <ul data-id="arm_drip_type_exp_time_'.$drip_rule_id.'">';
-                                        for($i=0; $i<24 ; $i++)
-                                        {
-                                            $arm_drip_html .= '<li data-label="'.sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
-                                        }
-                                        $arm_drip_html .= '</ul>
-                                    </dd>
-                                </dl>
+                            <div class="arm_drip_rule_row_right arm_margin_bottom_24">
+                                <span class="arm_drip_rule_expiration_info_text">'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
                             </div>
                             <div class="armclear"></div>
-                            <div class = "arm_drip_rule_row_left"></div>
-                            <div class = "arm_drip_rule_row_right">
-                            <span>'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
+                            <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Hide After', 'ARMember').'</div>
+                                    <input type="number" id="arm_drip_type_exp_days" class="arm_drip_rule_text arm_drip_rule_text_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][expire_days]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                                </div>
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                    <div class="arm_drip_rule_duration_field">
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration]" id="arm_drip_type_exp_dmy_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_type).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_exp_dmy_'.$drip_rule_id.'">
+                                                    <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
+                                                </ul>
+                                            </dd>
+                                        </dl>
+                                        <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][expire_duration_time]" id="arm_drip_type_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_type_time">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_exp_time_'.$drip_rule_id.'">';
+                                                for($i=0; $i<24 ; $i++)
+                                                {
+                                                    $arm_drip_html .= '<li data-label="'.sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
+                                                }
+                                                $arm_drip_html .= '</ul>
+                                            </dd>
+                                        </dl>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_type_options_post_publish '.esc_attr($arm_drip_post_publish).' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_post_publish">
-                            <div class="arm_drip_rule_row_left">'. esc_html__('Show After', 'ARMember').'</div>
-                            <div class="arm_required_wrapper arm_drip_rule_row_right">
-                                <div class="arm_drip_type_options_container">
-                                    <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_publish_add_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish]" min="0" value="'.esc_attr($arm_drip_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                        <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                            <div class="arm_required_wrapper">
+                                <div class="arm_drip_rule_duration_label"> '. esc_html__('Show After', 'ARMember').'</div>
+                                <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_publish_add_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish]" min="0" value="'.esc_attr($arm_drip_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                            </div>
+                            <div class="arm_required_wrapper">
+                                <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                <div class="arm_drip_rule_duration_field">
                                     <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_duration]" value="'.esc_attr($arm_drip_duration_type).'" id="arm_drip_type_dmy_'.$drip_rule_id.'">
                                     <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
                                         <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
@@ -752,7 +911,7 @@ if (!class_exists('ARM_drip_rules')) {
                                             </ul>
                                         </dd>
                                     </dl>
-                                    <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
+                                    <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
                                     <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_duration_time]" id="arm_drip_type_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_duration_time).'">
                                     <dl class="arm_selectbox column_level_dd arm_drip_type_time">
                                         <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
@@ -767,10 +926,11 @@ if (!class_exists('ARM_drip_rules')) {
                                     </dl>
                                 </div>
                             </div>
-                        <div class="arm_enable_expiration_metabox">
-                            <div class="arm_drip_rule_row_left">'. esc_html__('Enable Expiration', 'ARMember').'</div>
+                        </div>
+                        <div class="arm_enable_expiration_metabox arm_margin_top_32">
                             <div class="arm_drip_rule_row_right">
                                 <input class="arm_drip_type_expire_post_publish arm_icheckbox" type="checkbox" id="arm_drip_type_expire_post_publish_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][rule_expire_post_publish]" value="1" '.$is_arm_exp_post_publish.'>
+                                <label for="arm_drip_type_expire_post_publish" class="arm_padding_left_10 arm_font_size_16 arm-black-600 ">'. esc_html__('Enable Expiration', 'ARMember').'</label>
                             </div>
                         </div>';
                         if(!empty($is_arm_exp_post_publish))
@@ -778,133 +938,149 @@ if (!class_exists('ARM_drip_rules')) {
                             $arm_drip_exp_post_publish = '';
                         }
                         $arm_drip_html .= '<div class="arm_drip_expire_post_publish '.esc_attr($arm_drip_exp_post_publish).' arm_drip_expire_rules">
-                            <div class="arm_drip_rule_row_left">'. esc_html__('Hide After', 'ARMember').'</div>
-                            <div class="arm_required_wrapper arm_drip_rule_row_right">
-                                <div class="arm_drip_type_options_container">
-                                    <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_publish_add" name="arm_drip['.$drip_rule_id.'][rule_options][exp_post_publish]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_exp_duration]" value="'.esc_attr($arm_drip_exp_duration_type).'" id="arm_drip_exp_dmy_'.$drip_rule_id.'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_exp_dmy_'.$drip_rule_id.'">
-                                                <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
-                                            </ul>
-                                        </dd>
-                                    </dl>
-                                    <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_exp_duration_time]" id="arm_drip_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_type_time">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_exp_time_'.$drip_rule_id.'">';
-                                            for($i=0; $i<24 ; $i++)
-                                            {
-                                                $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00".'" data-value="'.sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
-                                            }
-                                            $arm_drip_html .= '</ul>
-                                        </dd>
-                                    </dl>
-                                </div>
+                            <div class="arm_drip_rule_row_right arm_margin_bottom_24">
+                                <span class="arm_drip_rule_expiration_info_text">'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
                             </div>
                             <div class="armclear"></div>
-                            <div class = "arm_drip_rule_row_left"></div>
-                            <div class = "arm_drip_rule_row_right">
-                            <span>'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
+                            <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Hide After', 'ARMember').'</div>
+                                    <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_publish_add" name="arm_drip['.$drip_rule_id.'][rule_options][exp_post_publish]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                                </div>
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                    <div class="arm_drip_rule_duration_field">
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_exp_duration]" value="'.esc_attr($arm_drip_exp_duration_type).'" id="arm_drip_exp_dmy_'.$drip_rule_id.'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_exp_dmy_'.$drip_rule_id.'">
+                                                    <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
+                                                </ul>
+                                            </dd>
+                                        </dl>
+                                        <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_publish_exp_duration_time]" id="arm_drip_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_type_time">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_exp_time_'.$drip_rule_id.'">';
+                                                for($i=0; $i<24 ; $i++)
+                                                {
+                                                    $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00".'" data-value="'.sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
+                                                }
+                                                $arm_drip_html .= '</ul>
+                                            </dd>
+                                        </dl>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_type_options_post_modify '.esc_attr($arm_drip_post_modify).' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_post_modify">
-                            <div class="arm_drip_rule_row_left">'. esc_html__('Show After', 'ARMember').'</div>
-                            <div class="arm_required_wrapper arm_drip_rule_row_right">
-                                <div class="arm_drip_type_options_container">
+                            <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label"> '. esc_html__('Show After', 'ARMember').'</div>
                                     <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_modify_add_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify]" min="0" value="'.esc_attr($arm_drip_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_duration]" value="'.esc_attr($arm_drip_duration_type).'" id="arm_drip_type_dmy_'.$drip_rule_id.'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_type_dmy">
-                                                <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
-                                            </ul>
-                                        </dd>
-                                    </dl>
-                                    <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_duration_time]" id="arm_drip_type_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_duration_time).'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_type_time">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_type_time_'.$drip_rule_id.'">';
-                                            for($i=0; $i<24 ; $i++)
-                                            {
-                                                $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00".'</li>';
-                                            }
-                                            $arm_drip_html .= '</ul>
-                                        </dd>
-                                    </dl>
+                                </div>
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                    <div class="arm_drip_rule_duration_field">
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_duration]" value="'.esc_attr($arm_drip_duration_type).'" id="arm_drip_type_dmy_'.$drip_rule_id.'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_dmy_'.$drip_rule_id.'">
+                                                    <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
+                                                </ul>
+                                            </dd>
+                                        </dl>
+                                        <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_duration_time]" id="arm_drip_type_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_duration_time).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_type_time">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_type_time_'.$drip_rule_id.'">';
+                                                for($i=0; $i<24 ; $i++)
+                                                {
+                                                    $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00" .'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00".'</li>';
+                                                }
+                                                $arm_drip_html .= '</ul>
+                                            </dd>
+                                        </dl>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="arm_enable_expiration_metabox">
-                                <div class="arm_drip_rule_row_left">'. esc_html__('Enable Expiration', 'ARMember').'</div>
+                            <div class="arm_enable_expiration_metabox arm_margin_top_32">
                                 <div class="arm_drip_rule_row_right">
                                     <input class="arm_drip_type_expire_post_modify arm_icheckbox" type="checkbox" id="arm_drip_type_expire_post_modify_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][rule_expire_post_modify]" value="1" '.$is_arm_exp_post_modify .'>
+                                    <label for="arm_drip_type_expire_post_modify" class="arm_padding_left_10 arm_font_size_16 arm-black-600 ">'. esc_html__('Enable Expiration', 'ARMember').'</label>
                                 </div>
                             </div>';
                         if(!empty($is_arm_exp_post_modify))
                         {
                             $arm_drip_exp_post_modify = '';
                         }
+                        $arm_drip_rule_default_date = date('m/d/Y', current_time('timestamp')); //phpcs:ignore
                         $arm_drip_html .= '<div class="arm_drip_expire_post_modify '.esc_attr($arm_drip_exp_post_modify).' arm_drip_expire_rules">
-                            <div class="arm_drip_rule_row_left">'. esc_html__('Hide After', 'ARMember').'</div>
-                            <div class="arm_required_wrapper arm_drip_rule_row_right">
-                                <div class="arm_drip_type_options_container">
-                                    <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_modify_add_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][exp_post_modify]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_exp_duration]" value="'.esc_attr($arm_drip_exp_duration_type).'" id="arm_drip_exp_dmy_'.$drip_rule_id.'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_exp_dmy_'.$drip_rule_id.'">
-                                                <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
-                                                <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
-                                            </ul>
-                                        </dd>
-                                    </dl>
-                                    <label>'. esc_html__('at', 'ARMember').'&nbsp;</label>
-                                    <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_exp_duration_time]" id="arm_drip_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
-                                    <dl class="arm_selectbox column_level_dd arm_drip_type_time">
-                                        <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
-                                        <dd>
-                                            <ul data-id="arm_drip_exp_time_'.$drip_rule_id.'">';
-                                            for($i=0; $i<24 ; $i++)
-                                            {
-                                                $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00".'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
-                                            }
-                                            $arm_drip_html .= '</ul>
-                                        </dd>
-                                    </dl>
-                                </div>
+                            <div class="arm_drip_rule_row_right arm_margin_bottom_24">
+                                <span class="arm_drip_rule_expiration_info_text">'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
                             </div>
                             <div class="armclear"></div>
-                            <div class = "arm_drip_rule_row_left"></div>
-                            <div class = "arm_drip_rule_row_right">
-                                <span>'.esc_html__("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember').'</span>
+                            <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Hide After', 'ARMember').'</div>
+                                    <input type="number" class="arm_drip_rule_text" id="arm_edit_drip_type_post_modify_add_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][exp_post_modify]" min="0" value="'.esc_attr($arm_drip_exp_duration).'" data-msg-required="'. esc_attr__('Please enter days.', 'ARMember').'" onkeypress="javascript:return ArmNumberValidation(event, this)"/>
+                                </div>
+                                <div class="arm_required_wrapper">
+                                    <div class="arm_drip_rule_duration_label "> '. esc_html__('Duration', 'ARMember').'</div>
+                                    <div class="arm_drip_rule_duration_field">
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_exp_duration]" value="'.esc_attr($arm_drip_exp_duration_type).'" id="arm_drip_exp_dmy_'.$drip_rule_id.'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_duration_type">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_exp_dmy_'.$drip_rule_id.'">
+                                                    <li data-label="'. esc_attr__('Day(s)','ARMember').'" data-value="day">'. esc_html__('Day(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Month(s)','ARMember').'" data-value="month">'. esc_html__('Month(s)','ARMember').'</li>
+                                                    <li data-label="'. esc_attr__('Year(s)','ARMember').'" data-value="year">'. esc_html__('Year(s)','ARMember').'</li>
+                                                </ul>
+                                            </dd>
+                                        </dl>
+                                        <label class="arm_drip_rule_duration_at_label">'. esc_html__('at', 'ARMember').'</label>
+                                        <input type="hidden" name="arm_drip['.$drip_rule_id.'][rule_options][post_modify_exp_duration_time]" id="arm_drip_exp_time_'.$drip_rule_id.'" value="'.esc_attr($arm_drip_exp_duration_time).'">
+                                        <dl class="arm_selectbox column_level_dd arm_drip_type_time">
+                                            <dt><span class="arm_no_auto_complete"></span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+                                            <dd>
+                                                <ul data-id="arm_drip_exp_time_'.$drip_rule_id.'">';
+                                                for($i=0; $i<24 ; $i++)
+                                                {
+                                                    $arm_drip_html .= '<li data-label="'. sprintf("%02d", $i).":00".'" data-value="'. sprintf("%02d", $i).":00" .'">'. sprintf("%02d", $i).":00" .'</li>';
+                                                }
+                                                $arm_drip_html .= '</ul>
+                                            </dd>
+                                        </dl>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="arm_drip_rule_row arm_drip_type_options_wrapper arm_drip_type_options_dates '.esc_attr($arm_drip_dates).' arm_drip_rule_'.$drip_rule_id.'" id="arm_drip_type_options_dates">
-                        <div class="arm_drip_rule_row_left">'. esc_html__('From Date', 'ARMember').'</div>
-                        <div class="arm_required_wrapper arm_drip_rule_row_right">
-                            <input type="text" class="arm_datepicker" autocomplete="off" id="arm_drip_type_date_from_'.$drip_rule_id.'" name="arm_drip['.$drip_rule_id.'][rule_options][from_date]" value="'. esc_attr($arm_drip_start_date).'" data-date_format="m/d/Y" data-default_value="'. date('m/d/Y').'" data-show_timepicker="0" data-msg-required="'. esc_attr__('Please select from date.', 'ARMember') .'"/>
-                        </div>
-                        <div class="arm_drip_rule_row_left arm_date_to_rule">'. esc_html__('To Date', 'ARMember').'<span> ('. esc_html__('optional', 'ARMember').')</span></div>
-                        <div class="arm_drip_rule_row_right">
-                            <input type="text" id="arm_drip_type_date_to_'.$drip_rule_id.'" autocomplete="off" class="arm_datepicker" name="arm_drip['.$drip_rule_id.'][rule_options][to_date]" data-date_format="m/d/Y" data-show_timepicker="0" value="'. esc_attr($arm_drip_end_date) .'"/>
-                        </div>
-                        <div class="arm_drip_rule_row_right arm_drip_date_to_label">
-                            <span>('. esc_html__('Leave blank for never expiring', 'ARMember').')</span>
+                        <div class="arm_drip_rule_row_right arm_drip_rule_duration_row">
+                            <div class="arm_required_wrapper arm_drip_type_date_from">
+                                <div class="arm_drip_rule_duration_label "> '. esc_html__('From Date', 'ARMember').'</div>
+                                <input type="date" class="arm_metabox_datepicker" autocomplete="off" id="arm_drip_type_date_from" name="arm_drip['.$drip_rule_id.'][rule_options][from_date]" value="'. esc_attr($arm_drip_start_date).'" data-date_format="m/d/Y" data-default_value="'. $arm_drip_rule_default_date.'" data-show_timepicker="0" data-msg-required="'. esc_attr__('Please select from date.', 'ARMember') .'"/>
+                            </div>
+                            <div class="arm_required_wrapper arm_drip_type_date_to">
+                                <div class="arm_drip_rule_duration_label arm_date_to_rule"> '. esc_html__('To Date', 'ARMember').'('. esc_html__('optional', 'ARMember').')</div>
+                                <input type="date" id="arm_drip_type_date_to" autocomplete="off" class="arm_metabox_datepicker" name="arm_drip['.$drip_rule_id.'][rule_options][to_date]" data-date_format="m/d/Y" data-show_timepicker="0" value="'. esc_attr($arm_drip_end_date) .'"/>
+                                <div class="arm_required_wrapper arm_drip_date_to_label">
+                                    <span class="arm_drip_never_exp_label">('. esc_html__('Leave blank for never expiring', 'ARMember').')</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -944,7 +1120,7 @@ if (!class_exists('ARM_drip_rules')) {
 
             if( isset( $is_drip_rule_exists->arm_rule_id ) &&  '' != $is_drip_rule_exists->arm_rule_id ){
                 //update_post_meta( $post_id, 'arm_is_paid_post', 0 );
-                $wpdb->delete($ARMember->tbl_arm_drip_rules,array('arm_item_id'=>$post_id));
+                $wpdb->delete($ARMember->tbl_arm_drip_rules,array('arm_item_id'=>$post_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
             }
         }
 
@@ -989,10 +1165,10 @@ if (!class_exists('ARM_drip_rules')) {
 
 
                         $user_id = get_current_user_id();
-                        $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                         $user_plans = apply_filters('arm_assign_plan_data', $user_plans, $user_id);
                         $user_plans = !empty($user_plans) ? $user_plans : array();
-                        $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                        $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                         $suspended_plan_ids = apply_filters('arm_assign_suspended_plan_data', $suspended_plan_ids, $user_id);
                         $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                         if (!empty($user_plans) && is_array($user_plans)) {
@@ -1038,9 +1214,9 @@ if (!class_exists('ARM_drip_rules')) {
             global $wp, $wpdb, $current_user, $arm_errors, $ARMember;
             if ($this->isDripFeature && is_user_logged_in() && !$obj->is_singular) {
                 $user_id = get_current_user_id();
-                $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                 $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array();
-                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                 $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                 if (!empty($current_user_plan) && is_array($current_user_plan)) {
                     foreach ($current_user_plan as $cp) {
@@ -1128,7 +1304,7 @@ if (!class_exists('ARM_drip_rules')) {
                         $restrict_pages = explode(',', $args['exclude']);
                         foreach ($restrict_pages as $key => $pageID) {
                             $user_id = get_current_user_id();
-                            $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             if (!empty($user_plans) && is_array($user_plans)) {
 
 
@@ -1145,7 +1321,7 @@ if (!class_exists('ARM_drip_rules')) {
                                 }
                             }
                         }
-                        $args['exclude'] = implode(',', $restrict_pages);
+                        $args['exclude'] = implode(',', $restrict_pages);  //phpcs:ignore
                     }
                 }
             }
@@ -1167,7 +1343,7 @@ if (!class_exists('ARM_drip_rules')) {
                         $restrict_pages =  $args['post__not_in'];
                         foreach ($restrict_pages as $key => $pageID) {
                             $user_id = get_current_user_id();
-                            $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             if (!empty($user_plans) && is_array($user_plans)) {
 
 
@@ -1183,7 +1359,7 @@ if (!class_exists('ARM_drip_rules')) {
                                 }
                             }
                         }
-                        $args['post__not_in'] = $restrict_pages;
+                        $args['post__not_in'] = $restrict_pages; //phpcs:ignore
                     }
                 }
             }
@@ -1200,7 +1376,7 @@ if (!class_exists('ARM_drip_rules')) {
                 $nowTime = strtotime(current_time('mysql'));
                 $rule_type = isset($post_drip_rule['arm_rule_type']) ? $post_drip_rule['arm_rule_type'] : '';
                 $item_type = isset($post_drip_rule['arm_item_type']) ? $post_drip_rule['arm_item_type'] : '';
-                $rule_options = maybe_unserialize($post_drip_rule['arm_rule_options']);
+                $rule_options = arm_maybe_unserialize($post_drip_rule['arm_rule_options']);
                 $rule_item_id = $post_drip_rule['arm_item_id'];
                 $rule_post_data = array();
                 if (!empty($rule_item_id)) {
@@ -1215,7 +1391,7 @@ if (!class_exists('ARM_drip_rules')) {
                     $rule_post_modify_date = isset($rule_post_data->post_modified) ? $rule_post_data->post_modified : '';
                 }
                 if (!empty($rule_type)) {
-                    $current_time = date('H:i');
+                    $current_time = date('H:i', current_time('timestamp')); //phpcs:ignore
                     switch ($rule_type) {
                         case 'instant':
                             $isDripped = false;
@@ -1228,7 +1404,7 @@ if (!class_exists('ARM_drip_rules')) {
 
                                 $exp_rule_time = !empty($rule_options['expire_duration_immediate_time']) ? $rule_options['expire_duration_immediate_time'] : '00:00';
     
-                                $activity_content = maybe_unserialize($activity_content_serialized['arm_content']);
+                                $activity_content = arm_maybe_unserialize($activity_content_serialized['arm_content']);
     
                                 $startPlanDate = !empty($activity_content_serialized['arm_activity_plan_start_date'])? strtotime($activity_content_serialized['arm_activity_plan_start_date']) : 0;
 
@@ -1244,7 +1420,7 @@ if (!class_exists('ARM_drip_rules')) {
                                 {
                                     $drip_end_day = strtotime('+'.$exp_rule_days.' days',$startPlanDate);
                                 }
-                                $date = date('Y-m-d H:i', $drip_end_day);
+                                $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                 $date_parts = explode(' ', $date);
                                 $date_parts[1] = $exp_rule_time; // 08:00
                                 $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -1273,7 +1449,7 @@ if (!class_exists('ARM_drip_rules')) {
                             else{
                                 $drip_start_day = strtotime('+'.$rule_days.' days',$startPlanDate);
                             }
-                            $date = date('Y-m-d H:i', $drip_start_day);
+                            $date = date('Y-m-d H:i', $drip_start_day); //phpcs:ignore
                             $date_parts = explode(' ', $date);
                             $date_parts[1] = $rule_time; // 08:00
                             $drip_start_date = $date_parts[0].' '. $date_parts[1];
@@ -1296,7 +1472,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$drip_start_day);
                                     }
-                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                     $date_parts = explode(' ', $date);
                                     $date_parts[1] = $exp_rule_time; // 08:00
                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -1366,7 +1542,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$drip_start_day);
                                     }
-                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                     $date_parts = explode(' ', $date);
                                     $date_parts[1] = $exp_rule_time; // 08:00
                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -1433,7 +1609,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$drip_start_day);
                                     }
-                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                     $date_parts = explode(' ', $date);
                                     $date_parts[1] = $exp_rule_time; // 08:00
                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -1448,13 +1624,13 @@ if (!class_exists('ARM_drip_rules')) {
                             $rule_from_date = isset($rule_options['from_date']) ? $rule_options['from_date'] : '';
                             $rule_to_date = isset($rule_options['to_date']) ? $rule_options['to_date'] : '';
                             if (!empty($rule_from_date)) {
-                                $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date));
+                                $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date)); //phpcs:ignore
                                 if ($nowTime > strtotime($rule_from_date)) {
                                     $isDripped = false;
                                 }
                             }
                             if (!empty($rule_to_date)) {
-                                $rule_to_date = date('Y-m-d 23:59:59', strtotime($rule_to_date));
+                                $rule_to_date = date('Y-m-d 23:59:59', strtotime($rule_to_date)); //phpcs:ignore
                                 if ($nowTime > strtotime($rule_to_date)) {
                                     $isDripped = true;
                                 }
@@ -1476,7 +1652,7 @@ if (!class_exists('ARM_drip_rules')) {
 
                         $activity_content_serialized = $wpdb->get_row("SELECT * FROM `" . $ARMember->tbl_arm_activity . "` WHERE `arm_type`='membership' AND `arm_action`= 'new_subscription' AND `arm_user_id`='$user_id' AND `arm_item_id`='$plan_id' ORDER BY `arm_activity_id` DESC",ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name
 
-                        // $activity_content = maybe_unserialize($activity_content_serialized);
+                        // $activity_content = arm_maybe_unserialize($activity_content_serialized);
 
                         $startPlanDate = strtotime($activity_content_serialized['arm_activity_plan_start_date']);
                         $datediff = $nowTime - $startPlanDate;
@@ -1510,7 +1686,7 @@ if (!class_exists('ARM_drip_rules')) {
                     {
                         $activity_content_serialized = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_activity . "` WHERE `arm_type`='membership' AND `arm_action`= 'new_subscription' AND `arm_user_id`=%d AND `arm_item_id`=%d ORDER BY `arm_activity_id` DESC",$user_id,$plan_id),ARRAY_A ); //phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name
                         
-                        // $activity_content = maybe_unserialize($activity_content_serialized);
+                        // $activity_content = arm_maybe_unserialize($activity_content_serialized);
                         
                         $startPlanDate = isset($activity_content_serialized['arm_activity_plan_start_date']) ? strtotime($activity_content_serialized['arm_activity_plan_start_date']) : '';
                         
@@ -1546,10 +1722,10 @@ if (!class_exists('ARM_drip_rules')) {
 
                 $rule_type = isset($post_drip_rule['arm_rule_type']) ? $post_drip_rule['arm_rule_type'] : '';
                 $item_type = isset($post_drip_rule['arm_item_type']) ? $post_drip_rule['arm_item_type'] : '';
-                $rule_options = maybe_unserialize($post_drip_rule['arm_rule_options']);
+                $rule_options = arm_maybe_unserialize($post_drip_rule['arm_rule_options']);
                 $rule_item_id = $post_drip_rule['arm_item_id'];
 
-                // $activity_content = maybe_unserialize($activity_content_serialized['arm_content']);
+                // $activity_content = arm_maybe_unserialize($activity_content_serialized['arm_content']);
 
                 $startPlanDate = isset($activity_content_serialized['arm_activity_plan_start_date']) ? strtotime($activity_content_serialized['arm_activity_plan_start_date']) : '';
                 $nowTime = strtotime(current_time('mysql'));
@@ -1602,9 +1778,9 @@ if (!class_exists('ARM_drip_rules')) {
             }
             if ($this->isDripFeature && is_user_logged_in() && !empty($id) && $id != 0) {
                 $user_id = get_current_user_id();
-                $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                 $user_plans = !empty($user_plans) ? $user_plans : array();
-                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                 $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                 if (!empty($user_plans) && is_array($user_plans)) {
                     foreach ($user_plans as $cp) {
@@ -1625,7 +1801,7 @@ if (!class_exists('ARM_drip_rules')) {
 
                 if (!empty($user_plans) && is_array($user_plans)) {
                     foreach ($user_plans as $user_plan) {
-                        $userDripRule = $wpdb->get_row( $wpdb->prepare("SELECT `arm_rule_id`, `arm_item_id`, `arm_item_type`, `arm_rule_type`, `arm_rule_options`, `arm_rule_plans` FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE `arm_rule_id`=%d AND `arm_item_type`=%s AND `arm_rule_status`=%d AND FIND_IN_SET({$user_plan}, `arm_rule_plans`)",$id,'custom_content','1'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
+                        $userDripRule = $wpdb->get_row( $wpdb->prepare("SELECT `arm_rule_id`, `arm_item_id`, `arm_item_type`, `arm_rule_type`, `arm_rule_options`, `arm_rule_plans` FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE `arm_rule_id`=%d AND `arm_item_type`=%s AND `arm_rule_status`=%d AND FIND_IN_SET(%d, `arm_rule_plans`)",$id,'custom_content','1',$user_plan), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                         if (!empty($userDripRule)) {
                             $is_dripped = $this->arm_is_dripped($userDripRule, $user_id, $user_plan);
                             if (!$is_dripped) {
@@ -1707,7 +1883,7 @@ if (!class_exists('ARM_drip_rules')) {
                 $postRule = $wpdb->get_row( $wpdb->prepare("SELECT `arm_rule_id`, `arm_item_id`, `arm_item_type`, `arm_rule_type`, `arm_rule_options`, `arm_rule_plans` FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE `arm_item_id`=%d AND FIND_IN_SET({$plan_id}, `arm_rule_plans`) AND `arm_rule_status`=%d ORDER BY `arm_rule_id` DESC",$post_id,1) , ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                 if (!empty($postRule)) {
                     $postRule['arm_rule_status'] = $postRule['rule_status'] = 1;
-                    $postRule['arm_rule_options'] = (!empty($postRule['arm_rule_options'])) ? maybe_unserialize($postRule['arm_rule_options']) : array();
+                    $postRule['arm_rule_options'] = (!empty($postRule['arm_rule_options'])) ? arm_maybe_unserialize($postRule['arm_rule_options']) : array();
                     $postRule['rule_options'] = $postRule['arm_rule_options'];
                 }
             }
@@ -1731,7 +1907,7 @@ if (!class_exists('ARM_drip_rules')) {
             if (is_numeric($rule_id) && $rule_id != 0) {
                 $rule_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE `arm_rule_id`=%d",$rule_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                 if (!empty($rule_data)) {
-                    $rule_data['arm_rule_options'] = (!empty($rule_data['arm_rule_options'])) ? maybe_unserialize($rule_data['arm_rule_options']) : array();
+                    $rule_data['arm_rule_options'] = (!empty($rule_data['arm_rule_options'])) ? arm_maybe_unserialize($rule_data['arm_rule_options']) : array();
                     $rule_data['rule_options'] = $rule_data['arm_rule_options'];
                 }
                 return $rule_data;
@@ -1745,7 +1921,7 @@ if (!class_exists('ARM_drip_rules')) {
             if (is_numeric($post_id) && $post_id != 0) {
                 $rule_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_drip_rules . "` WHERE `arm_item_id`=%d AND `arm_rule_status`=%d",$post_id,1), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_dripped_contents is a table name
                 if (!empty($rule_data)) {
-                    $rule_data['arm_rule_options'] = (!empty($rule_data['arm_rule_options'])) ? maybe_unserialize($rule_data['arm_rule_options']) : array();
+                    $rule_data['arm_rule_options'] = (!empty($rule_data['arm_rule_options'])) ? arm_maybe_unserialize($rule_data['arm_rule_options']) : array();
                     $rule_data['rule_options'] = $rule_data['arm_rule_options'];
                 }
                 return $rule_data;
@@ -1761,7 +1937,7 @@ if (!class_exists('ARM_drip_rules')) {
             if (!empty($results)) {
                 foreach ($results as $rule) {
                     $ruleID = $rule['arm_rule_id'];
-                    $rule['arm_rule_options'] = (!empty($rule['arm_rule_options'])) ? maybe_unserialize($rule['arm_rule_options']) : array();
+                    $rule['arm_rule_options'] = (!empty($rule['arm_rule_options'])) ? arm_maybe_unserialize($rule['arm_rule_options']) : array();
                     $rule['rule_options'] = $rule['arm_rule_options'];
                     $rule_data[$ruleID] = $rule;
                 }
@@ -1780,11 +1956,11 @@ if (!class_exists('ARM_drip_rules')) {
                 foreach ($results as $rule) {
                     if ($object_type == OBJECT) {
                         $ruleID = $rule->arm_rule_id;
-                        $rule->arm_rule_options = (!empty($rule->arm_rule_options)) ? maybe_unserialize($rule->arm_rule_options) : array();
+                        $rule->arm_rule_options = (!empty($rule->arm_rule_options)) ? arm_maybe_unserialize($rule->arm_rule_options) : array();
                         $rule->rule_options = $rule->arm_rule_options;
                     } else {
                         $ruleID = $rule['arm_rule_id'];
-                        $rule['arm_rule_options'] = (!empty($rule['arm_rule_options'])) ? maybe_unserialize($rule['arm_rule_options']) : array();
+                        $rule['arm_rule_options'] = (!empty($rule['arm_rule_options'])) ? arm_maybe_unserialize($rule['arm_rule_options']) : array();
                         $rule['rule_options'] = $rule['arm_rule_options'];
                     }
                     $rule_data[$ruleID] = $rule;
@@ -1831,7 +2007,7 @@ if (!class_exists('ARM_drip_rules')) {
                     $rule_post_modify_date = isset($rule_post_data->post_modified) ? $rule_post_data->post_modified : '';
                 }
 
-                $ruleOptions = maybe_unserialize($rule_options);
+                $ruleOptions = arm_maybe_unserialize($rule_options);
                 if (!empty($planIDs)) {
                     $user_arg = array(
                         'meta_query' => array(
@@ -1847,9 +2023,9 @@ if (!class_exists('ARM_drip_rules')) {
                         $planMembers = array();
                         foreach ($resultUM as $um) {
                             $puid = $um->ID; 
-                            $pids = get_user_meta($puid, 'arm_user_plan_ids', true);
+                            $pids = arm_get_user_meta($puid, 'arm_user_plan_ids', true);
                             $pids = !empty($pids) ? $pids : array();
-                            $suspended_plan_ids = get_user_meta($puid, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($puid, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                             if (!empty($pids) && is_array($pids)) {
                                 foreach ($pids as $cp) {
@@ -1878,7 +2054,7 @@ if (!class_exists('ARM_drip_rules')) {
                                         $activity_content_serialized = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_activity . "` WHERE `arm_type`=%s AND `arm_action`= %s AND `arm_user_id`=%d AND `arm_item_id`=%d ORDER BY `arm_activity_id` DESC",'membership','new_subscription',$puid,$pid),ARRAY_A );//phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name 
                                         
                                         
-                                        // $activity_content = maybe_unserialize($activity_content_serialized);
+                                        // $activity_content = arm_maybe_unserialize($activity_content_serialized);
                                         $startPlanDate = strtotime($activity_content_serialized['arm_activity_plan_start_date']);
                                         $subDays = 0;
                                         $rule_time = $ruleOptions['duration_time'];
@@ -1969,8 +2145,8 @@ if (!class_exists('ARM_drip_rules')) {
                             if ($rule_type == 'instant') {
                                 foreach ($planMembers as $user_id => $member) {
                                     $member_plan_start = $member['plan_start'];
-                                    $plan_start_date = date('Y-m-d',$member_plan_start);
-                                    $current_date = date('Y-m-d',$nowTime);
+                                    $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                    $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                     $is_drip_exp = !empty($ruleOptions['rule_expire_immediate']) ? 1 : 0;
                                     $parray = array();
                                     if($is_drip_exp)
@@ -1991,7 +2167,7 @@ if (!class_exists('ARM_drip_rules')) {
                                         {
                                             $drip_end_day = strtotime('+'.$exp_rule_days.' days',$member_plan_start);
                                         }
-                                        $date = date('Y-m-d H:i', $drip_end_day);
+                                        $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                         $date_parts = explode(' ', $date);
                                         $date_parts[1] = $rule_time; // 08:00
                                         $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -2019,8 +2195,8 @@ if (!class_exists('ARM_drip_rules')) {
                                     $member_plan_array = $member['plan_array'];
                                     $member_plan_start = $member['plan_start'];
                                     $member_drip_start = !empty($member['drip_start'])?$member['drip_start']:'';
-                                    $plan_start_date = date('Y-m-d',$member_plan_start);
-                                    $current_date = date('Y-m-d',$nowTime);
+                                    $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                    $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                     $date_dif = date_diff(date_create($plan_start_date),date_create($current_date));
                                     $days = ($date_dif->format('%d') >= 1) ? $date_dif->format('%d') : 0;
                                     $month = $date_dif->format('%m');
@@ -2057,7 +2233,7 @@ if (!class_exists('ARM_drip_rules')) {
                                                     {
                                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$member_drip_start);
                                                     }
-                                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                                     $date_parts = explode(' ', $date);
                                                     $date_parts[1] = $rule_time; // 08:00
                                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -2111,14 +2287,14 @@ if (!class_exists('ARM_drip_rules')) {
                                 $rule_from_date = isset($ruleOptions['from_date']) ? $ruleOptions['from_date'] : '';
                                 $rule_to_date = isset($ruleOptions['to_date']) ? $ruleOptions['to_date'] : '';
                                 if (!empty($rule_from_date)) {
-                                    $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date));
+                                    $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date)); //phpcs:ignore
                                     if ($nowTime > strtotime($rule_from_date)) {
                                        
                                         $ruleMembers = $planMembers;
                                     }
                                 }
                                 if (!empty($rule_to_date)) {
-                                    $rule_to_date = date('Y-m-d 23:59:59', strtotime($rule_to_date));
+                                    $rule_to_date = date('Y-m-d 23:59:59', strtotime($rule_to_date)); //phpcs:ignore
                                     if ($nowTime > strtotime($rule_to_date)) {
 
                                         $ruleMembers = array();
@@ -2191,7 +2367,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$drip_start_day);
                                     }
-                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                     $date_parts = explode(' ', $date);
                                     $date_parts[1] = $rule_time; // 08:00
                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];
@@ -2199,8 +2375,8 @@ if (!class_exists('ARM_drip_rules')) {
                                         foreach ($planMembers as $user_id => $member) {
                                             $member_plan_array = $member['plan_array'];
                                             $member_plan_start = $member['plan_start'];
-                                            $plan_start_date = date('Y-m-d',$member_plan_start);
-                                            $current_date = date('Y-m-d',$nowTime);
+                                            $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                            $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                             $date_dif = date_diff(date_create($plan_start_date),date_create($current_date));
                                             $days = $date_dif->format('%d');
                                             $month = $date_dif->format('%m');
@@ -2232,8 +2408,8 @@ if (!class_exists('ARM_drip_rules')) {
                                         foreach ($planMembers as $user_id => $member) {
                                             $member_plan_array = $member['plan_array'];
                                             $member_plan_start = $member['plan_start'];
-                                            $plan_start_date = date('Y-m-d',$member_plan_start);
-                                            $current_date = date('Y-m-d',$nowTime);
+                                            $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                            $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                             $date_dif = date_diff(date_create($plan_start_date),date_create($current_date));
                                             $days = ($date_dif->format('%d') > 1 && floor($subDays) > 0) ? $date_dif->format('%d') : 0;
                                             $month = $date_dif->format('%m');
@@ -2344,7 +2520,7 @@ if (!class_exists('ARM_drip_rules')) {
                                     {
                                         $drip_end_day = strtotime('+'.$exp_rule_days.' days',$drip_start_day);
                                     } 
-                                    $date = date('Y-m-d H:i', $drip_end_day);
+                                    $date = date('Y-m-d H:i', $drip_end_day); //phpcs:ignore
                                     $date_parts = explode(' ', $date);
                                     $date_parts[1] = $rule_time; // 08:00
                                     $drip_end_day = $date_parts[0].' '. $date_parts[1];                              
@@ -2352,8 +2528,8 @@ if (!class_exists('ARM_drip_rules')) {
                                         foreach ($planMembers as $user_id => $member) {
                                             $member_plan_array = $member['plan_array'];
                                             $member_plan_start = $member['plan_start'];
-                                            $plan_start_date = date('Y-m-d',$member_plan_start);
-                                            $current_date = date('Y-m-d',$nowTime);
+                                            $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                            $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                             $date_dif = date_diff(date_create($plan_start_date),date_create($current_date));
                                             $days = ($date_dif->format('%d') > 1 && floor($subDays) > 0) ? $date_dif->format('%d') : 0;
                                             $month = $date_dif->format('%m');
@@ -2385,8 +2561,8 @@ if (!class_exists('ARM_drip_rules')) {
                                         foreach ($planMembers as $user_id => $member) {
                                             $member_plan_array = $member['plan_array'];
                                             $member_plan_start = $member['plan_start'];
-                                            $plan_start_date = date('Y-m-d',$member_plan_start);
-                                            $current_date = date('Y-m-d',$nowTime);
+                                            $plan_start_date = date('Y-m-d',$member_plan_start); //phpcs:ignore
+                                            $current_date = date('Y-m-d',$nowTime); //phpcs:ignore
                                             $date_dif = date_diff(date_create($plan_start_date),date_create($current_date));
                                             $days = ($date_dif->format('%d') > 1 && floor($subDays) > 0) ? $date_dif->format('%d') : 'Today';
                                             $month = $date_dif->format('%m');
@@ -2442,7 +2618,7 @@ if (!class_exists('ARM_drip_rules')) {
 
                                     $activity_content_serialized = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_activity . "` WHERE `arm_type`=%s AND `arm_action`= %s AND `arm_user_id`=%d AND `arm_item_id`=%s ORDER BY `arm_activity_id` DESC",'membership','new_subscription',$puid,$pid),ARRAY_A ); //phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name
 
-                                    $activity_content = maybe_unserialize($activity_content_serialized);
+                                    $activity_content = arm_maybe_unserialize($activity_content_serialized);
 
                                     
                                     $startPlanDate = strtotime($activity_content_serialized['arm_activity_plan_start_date']);
@@ -2489,7 +2665,7 @@ if (!class_exists('ARM_drip_rules')) {
                 $post_type = $ruleData['arm_item_type'];
                 $rule_type = $ruleData['arm_rule_type'];
                 $planIDs = (!empty($ruleData['arm_rule_plans'])) ? @explode(',', $ruleData['arm_rule_plans']) : array();
-                $ruleOptions = maybe_unserialize($ruleData['arm_rule_options']);
+                $ruleOptions = arm_maybe_unserialize($ruleData['arm_rule_options']);
 
 
                 $rule_post_data = array();
@@ -2534,9 +2710,9 @@ if (!class_exists('ARM_drip_rules')) {
                         foreach ($resultUM as $um) {
                             $psarray = array();
                             $puid = $um->ID;
-                            $pids = get_user_meta($puid, 'arm_user_plan_ids', true);
+                            $pids = arm_get_user_meta($puid, 'arm_user_plan_ids', true);
 
-                            $suspended_plan_ids = get_user_meta($puid, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($puid, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                             if (!empty($pids) && is_array($pids)) {
                                 foreach ($pids as $cp) {
@@ -2557,7 +2733,7 @@ if (!class_exists('ARM_drip_rules')) {
                                 foreach ($pids as $pid) {
 
                                     if (in_array($pid, $planIDs)) {
-                                        $planData = get_user_meta($puid, 'arm_user_plan_' . $pid, true);
+                                        $planData = arm_get_user_meta($puid, 'arm_user_plan_' . $pid, true);
                                         $planStart = '';
                                         if (!empty($planData)) {
                                             $planStart = $planData['arm_start_plan'];
@@ -2615,7 +2791,7 @@ if (!class_exists('ARM_drip_rules')) {
                                 $rule_from_date = isset($ruleOptions['from_date']) ? $ruleOptions['from_date'] : '';
                                 $rule_to_date = isset($ruleOptions['to_date']) ? $ruleOptions['to_date'] : '';
                                 if (!empty($rule_from_date)) {
-                                    $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date));
+                                    $rule_from_date = date('Y-m-d 00:00:00', strtotime($rule_from_date)); //phpcs:ignore
 
                                     if ($nowTime >= strtotime("$rule_from_date-$email_days day")) {
                                         $ruleMembers = $planMembers;
@@ -2845,7 +3021,7 @@ if (!class_exists('ARM_drip_rules')) {
                             'arm_rule_status' => $rule_status,
                             'arm_created_date' => current_time( 'mysql' ),
                         );
-                        $wpdb->insert($ARMember->tbl_arm_drip_rules, $ruleData);
+                        $wpdb->insert($ARMember->tbl_arm_drip_rules, $ruleData); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
 
                         $check_exists_post_meta = $wpdb->get_results($wpdb->prepare("SELECT COUNT(*) as total FROM `".$wpdb->prefix."postmeta` WHERE post_id = %d AND meta_key = %s AND meta_value = %d",$id,'arm_access_plan','0')); //phpcs:ignore --Reason $wpdb->prefix postmeta is a table name
                         if( $check_exists_post_meta[0]->total == 0 ){
@@ -2869,7 +3045,7 @@ if (!class_exists('ARM_drip_rules')) {
                 }
             }
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_add_drip_rule') {
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 exit;
             } else {
                 return $response;
@@ -2912,7 +3088,7 @@ if (!class_exists('ARM_drip_rules')) {
                             $item_title .= "<span class='arm_drip_item_name_label'>" . get_the_title($ruleData['arm_item_id']) . "</span>";
                         }
                     }
-                    $ruleData['rule_options'] = maybe_unserialize($ruleData['arm_rule_options']);
+                    $ruleData['rule_options'] = arm_maybe_unserialize($ruleData['arm_rule_options']);
                     $arm_drip_rules_enable_subscription = !empty($ruleData['rule_options']['arm_drip_enable_before_subscription']) ? $ruleData['rule_options']['arm_drip_enable_before_subscription'] : array();
                     $enable_before_subscription = !empty($arm_drip_rules_enable_subscription['enable_before_subscription']) ? $arm_drip_rules_enable_subscription['enable_before_subscription'] : 0;
                     $before_days = !empty($arm_drip_rules_enable_subscription['before_days']) ? $arm_drip_rules_enable_subscription['before_days'] : 0;
@@ -2964,7 +3140,7 @@ if (!class_exists('ARM_drip_rules')) {
                         'rule_post_publish_duration_time'=>isset($ruleData['rule_options']['post_publish_duration_time']) ? $ruleData['rule_options']['post_publish_duration_time'] : '00:00',
                         'rule_post_modify_duration'=>isset($ruleData['rule_options']['post_modify_duration']) ? $ruleData['rule_options']['post_modify_duration'] : 'day',
                         'rule_post_modify_duration_time'=>isset($ruleData['rule_options']['post_modify_duration_time']) ? $ruleData['rule_options']['post_modify_duration_time'] : '00:00',
-                        'rule_from_date' => isset($ruleData['rule_options']['from_date']) ? $ruleData['rule_options']['from_date'] : date('Y-m-d'),
+                        'rule_from_date' => isset($ruleData['rule_options']['from_date']) ? $ruleData['rule_options']['from_date'] : date('Y-m-d', current_time('timestamp')), //phpcs:ignore
                         'rule_to_date' => isset($ruleData['rule_options']['to_date']) ? $ruleData['rule_options']['to_date'] : '',
                         'rule_is_expire_immediate' => !empty($ruleData['rule_options']['rule_expire_immediate']) ? 1 : 0,
                         'rule_expiration_type'=>!empty($expiration_selected_type) ? $expiration_selected_type : 0,
@@ -2981,7 +3157,7 @@ if (!class_exists('ARM_drip_rules')) {
                     );
                 }
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
 
@@ -3032,7 +3208,7 @@ if (!class_exists('ARM_drip_rules')) {
 
 
 
-                        $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData, array('arm_rule_id' => $rule_id));
+                        $wpdb->update($ARMember->tbl_arm_drip_rules, $ruleData, array('arm_rule_id' => $rule_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                         $message = esc_html__('Rule Updated Successfully.', 'ARMember');
                         $status = 'success';
                     }
@@ -3045,7 +3221,7 @@ if (!class_exists('ARM_drip_rules')) {
                     $response = array('status' => 'error', 'message' => esc_html__('Please select at least one plan.', 'ARMember'));
                 }
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -3056,10 +3232,10 @@ if (!class_exists('ARM_drip_rules')) {
             if (!empty($_POST['rule_id']) && $_POST['rule_id'] != 0) {//phpcs:ignore
                 $rule_id = intval($_POST['rule_id']);//phpcs:ignore
                 $rule_status = (!empty($_POST['rule_status'])) ? intval($_POST['rule_status']) : 0;//phpcs:ignore
-                $wpdb->update($ARMember->tbl_arm_drip_rules, array('arm_rule_status' => $rule_status), array('arm_rule_id' => $rule_id));
+                $wpdb->update($ARMember->tbl_arm_drip_rules, array('arm_rule_status' => $rule_status), array('arm_rule_id' => $rule_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                 $response = array('type' => 'success', 'msg' => esc_html__('Rule Updated Successfully.', 'ARMember'));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -3075,7 +3251,7 @@ if (!class_exists('ARM_drip_rules')) {
                     if (!current_user_can('arm_manage_drip_rules')) {
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                     } else {
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_rule_id' => $id));
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_rule_id' => $id));//phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                         if ($res_var) {
                             $message = esc_html__('Rule has been deleted successfully.', 'ARMember');
                         }
@@ -3083,7 +3259,7 @@ if (!class_exists('ARM_drip_rules')) {
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
@@ -3110,10 +3286,10 @@ if (!class_exists('ARM_drip_rules')) {
                     if (is_array($ids)) {
                         if ($bulkaction == 'delete_drip_rule') {
                             foreach ($ids as $rule_id) {
-                                $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_rule_id' => $rule_id));
+                                $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_rule_id' => $rule_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
                             }
                             if ($res_var) {
-                                $message = esc_html__('Rule(s) has been deleted successfully.', 'ARMember');
+                                $message = esc_html__('Rule(s) have been deleted successfully.', 'ARMember');
                             }
                         } else {
                             $errors[] = esc_html__('Please select valid action.', 'ARMember');
@@ -3122,14 +3298,14 @@ if (!class_exists('ARM_drip_rules')) {
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
         function arm_delete_post_drip_rules($postID) {
             global $wpdb, $post, $pagenow, $ARMember, $arm_global_settings, $arm_subscription_plans;
             if (!empty($postID) && $postID != 0) {
-                $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_item_id' => $postID));
+                $res_var = $wpdb->delete($ARMember->tbl_arm_drip_rules, array('arm_item_id' => $postID)); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
             }
         }
 
@@ -3170,8 +3346,8 @@ if (!class_exists('ARM_drip_rules')) {
             }
             unset($n);
 
-            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0;
-            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 10;
+            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0; //phpcs:ignore
+            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 10; //phpcs:ignore
                                 
             if(!empty($filter_search)){
                 $join_clause .= " LEFT JOIN ".$wpdb->posts." po ON po.ID=dr.arm_item_id ";
@@ -3217,15 +3393,18 @@ if (!class_exists('ARM_drip_rules')) {
             
             $grid_data = array();
             $ai = 0;
+            $return = "";
             if (!empty($total_results)) {
                 foreach ($total_results as $dr) {
                     $ruleID = $dr['arm_rule_id'];
-                    $dr['rule_options'] = maybe_unserialize($dr['arm_rule_options']);
+                    $dr['rule_options'] = arm_maybe_unserialize($dr['arm_rule_options']);
                     
-                    $grid_data[$ai][0] = '<input class="chkstanard arm_bulk_select_single" type="checkbox" value="'. esc_attr($ruleID) .'" name="item-action[]">';
+                    $grid_data[$ai][0] = "<div class='arm_show_drip_content arm_max_width_50 arm_expand_arrow_icon' id='arm_show_drip_content_" . esc_attr($ruleID) . "' data-id='" . esc_attr($ruleID) . "'><svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 20 20' fill='none'><path d='M6 8L10 12L14 8' stroke='#BAC2D1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></div>";   
+					$return .= '<tr class="arm_child_transaction_row">';   
+                    $grid_data[$ai][1] = '<input  class="chkstanard arm_bulk_select_single" type="checkbox" value="'. esc_attr($ruleID) .'" name="item-action[]">';
                         
                     $switchChecked = ($dr['arm_rule_status'] == '1') ? 'checked="checked"' : '';
-                    $grid_data[$ai][1] = '<div class="armswitch">
+                    $grid_data[$ai][2] = '<div class="armswitch">
                         <input type="checkbox" class="armswitch_input arm_drip_rule_status_action" id="arm_drip_rule_status_input_'.esc_attr($ruleID).'" value="1" data-item_id="'.esc_attr($ruleID).'" '.esc_attr($switchChecked).'>
                         <label class="armswitch_label" for="arm_drip_rule_status_input_'.esc_attr($ruleID).'"></label>
                         <span class="arm_status_loader_img"></span>
@@ -3237,7 +3416,7 @@ if (!class_exists('ARM_drip_rules')) {
                     } else {
                         $dripcontenttype = $dr['arm_item_type'];
                     }
-                    $grid_data[$ai][2] = $dripcontenttype; //phpcs:ignore
+                    $grid_data[$ai][3] = $dripcontenttype; //phpcs:ignore
                     $item_title = '-';
                     if($dr['arm_item_type'] != 'custom_content') {
                         if (!empty($dr['arm_item_id']) && $dr['arm_item_id'] != 0) {
@@ -3255,7 +3434,7 @@ if (!class_exists('ARM_drip_rules')) {
                             $item_title = esc_html__('All '.$dripcontenttype.'s', 'ARMember'); //phpcs:ignore
                         }
                     }
-                    $grid_data[$ai][3] = $item_title;
+                    $grid_data[$ai][4] = $item_title;
                     
                     $rule_type = isset($dr['arm_rule_type']) ? $dr['arm_rule_type'] : '';
                     $rule_type_text = '--';
@@ -3425,7 +3604,7 @@ if (!class_exists('ARM_drip_rules')) {
                         default:
                             break;
                     }
-                    $grid_data[$ai][4] = apply_filters('arm_change_drip_content_in_admin', $rule_type_text, $dr); //phpcs:ignore
+                    $grid_data[$ai][5] = apply_filters('arm_change_drip_content_in_admin', $rule_type_text, $dr); //phpcs:ignore
                     
                     $item_title = "-";
                     if($dr['arm_item_type'] == 'custom_content'){
@@ -3439,7 +3618,7 @@ if (!class_exists('ARM_drip_rules')) {
                             <span class="arm_click_to_copy_text" data-code="'.esc_attr($shortCode).'">'.esc_html__('Click to copy', 'ARMember').'</span>
                             <span class="arm_copied_text"><img src="'.MEMBERSHIPLITE_IMAGES_URL.'/copied_ok.png" alt="ok"/>'.esc_html__('Code Copied', 'ARMember').'</span>';
                     }
-                    $grid_data[$ai][5] = $item_title; //phpcs:ignore
+                    $grid_data[$ai][6] = $item_title; //phpcs:ignore
                         
                     $subs_plan_title = '--';
                     if (!empty($dr['arm_rule_plans'])) {
@@ -3447,7 +3626,7 @@ if (!class_exists('ARM_drip_rules')) {
                         $subs_plan_title = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($plans_id);
                         $subs_plan_title = (!empty($subs_plan_title)) ? stripslashes_deep($subs_plan_title) : '--';
                     }
-                    $grid_data[$ai][6] = esc_html($subs_plan_title);
+                    $grid_data[$ai][7] = esc_html($subs_plan_title);
                     
                     
                     $gridAction = "<div class='arm_grid_action_btn_container'>";
@@ -3457,12 +3636,12 @@ if (!class_exists('ARM_drip_rules')) {
                     $gridAction .= $arm_global_settings->arm_get_confirm_box($ruleID, esc_html__("Are you sure you want to delete this rule?", 'ARMember'), 'arm_drip_rule_delete_btn','',esc_html__("Delete", 'ARMember'),esc_html__("Cancel", 'ARMember'),esc_html__("Delete", 'ARMember'));
                     $gridAction .= "</div>";
                 
-                    $grid_data[$ai][7] = $gridAction;
+                    $grid_data[$ai][8] = $gridAction;
                     $ai++;
                 }
                 
             }
-            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10);
+            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10); //phpcs:ignore
             $response = array(
                 'sColumns' => implode(',', $grid_columns),
                 'sEcho' => $sEcho,
@@ -3477,7 +3656,7 @@ if (!class_exists('ARM_drip_rules')) {
         function arm_get_drip_rule_members_data_func() {
             global $ARMember, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_drip_rules'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $ruleID = isset($_REQUEST['rule_id']) ? intval( $_REQUEST['rule_id'] ) : 0;
+            $ruleID = isset($_REQUEST['rule_id']) ? intval( $_REQUEST['rule_id'] ) : 0; //phpcs:ignore
             $response = array('status' => 'error', 'data' => array());
             if(0 != $ruleID) {
                 $membersDatasDefault = array();
@@ -3522,7 +3701,7 @@ if (!class_exists('ARM_drip_rules')) {
                     }
                 }
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die;
         }
 

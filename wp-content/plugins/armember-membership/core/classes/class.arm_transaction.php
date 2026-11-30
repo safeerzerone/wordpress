@@ -1,4 +1,6 @@
 <?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 	class ARM_transaction_Lite {
 
@@ -29,7 +31,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				$user_id             = get_current_user_id();
 				$column_list         = explode( ',', $column_list );
 				$transaction_columns = maybe_serialize( $column_list );
-				update_user_meta( $user_id, 'arm_transaction_hide_show_columns', $transaction_columns );
+				arm_update_user_meta( $user_id, 'arm_transaction_hide_show_columns', $transaction_columns );
 			}
 			die();
 		}
@@ -70,7 +72,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					}
 					$plan_id          = $log_data->arm_plan_id;
 					$defaultPlanData  = $arm_subscription_plans->arm_default_plan_array();
-					$userPlanDatameta = get_user_meta( $log_data->arm_user_id, 'arm_user_plan_' . $plan_id, true );
+					$userPlanDatameta = arm_get_user_meta( $log_data->arm_user_id, 'arm_user_plan_' . $plan_id, true );
 					$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 					$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 					$planDetail       = $planData['arm_current_plan_detail'];
@@ -118,8 +120,8 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					$log_detail = $this->arm_get_single_transaction( $log_id );
 				}
 				if ( ! empty( $log_detail ) ) {
-					echo $arm_ajax_pattern_start;
-					$extra_vars = ( isset( $log_detail['arm_extra_vars'] ) ) ? maybe_unserialize( $log_detail['arm_extra_vars'] ) : array();
+					echo $arm_ajax_pattern_start; //phpcs:ignore
+					$extra_vars = ( isset( $log_detail['arm_extra_vars'] ) ) ? arm_maybe_unserialize( $log_detail['arm_extra_vars'] ) : array();
 					?>
 					
 								<table width="100%" cellspacing="0">
@@ -143,13 +145,13 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 									<tr>
 																			<?php
 																			if ( $log_detail['arm_payment_gateway'] == 'bank_transfer' ) :
-																					  $transaction_id_field_label = ! empty( $bank_transfer_gateways_opts['transaction_id_label'] ) ? stripslashes( $bank_transfer_gateways_opts['transaction_id_label'] ) : esc_html__( 'Transaction ID', 'armember-membership' );
+																					  $transaction_id_field_label = ! empty( $bank_transfer_gateways_opts['transaction_id_label'] ) ? wp_unslash( $bank_transfer_gateways_opts['transaction_id_label'] ) : esc_html__( 'Transaction ID', 'armember-membership' );
 																				?>
 										<th><?php echo esc_html($transaction_id_field_label); ?></th>
 																			<?php else : ?>
 																				<th><?php esc_html_e( 'Transaction ID', 'armember-membership' ); ?></th>
 																			<?php endif; ?>
-										<td><?php echo ( !empty( $log_detail['arm_transaction_id'] ) ) ? esc_html(stripslashes($log_detail['arm_transaction_id'])) : esc_html__( 'Manual', 'armember-membership' ); //phpcs:ignore ?></td>
+										<td><?php echo ( !empty( $log_detail['arm_transaction_id'] ) ) ? esc_html(wp_unslash($log_detail['arm_transaction_id'])) : esc_html__( 'Manual', 'armember-membership' ); //phpcs:ignore ?></td>
 									</tr>
 									<?php if ( ! empty( $log_detail['arm_token'] ) ) : ?>
 									<tr>
@@ -237,27 +239,27 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 									
 									<?php
 									if ( $log_detail['arm_payment_gateway'] == 'bank_transfer' ) :
-										$bank_name_field_label       = ! empty( $bank_transfer_gateways_opts['bank_name_label'] ) ? stripslashes( $bank_transfer_gateways_opts['bank_name_label'] ) : esc_html__( 'Bank Name', 'armember-membership' );
-										$account_name_field_label    = ! empty( $bank_transfer_gateways_opts['account_name_label'] ) ? stripslashes( $bank_transfer_gateways_opts['account_name_label'] ) : esc_html__( 'Account Holder Name', 'armember-membership' );
-										$additional_info_field_label = ! empty( $bank_transfer_gateways_opts['additional_info_label'] ) ? stripslashes( $bank_transfer_gateways_opts['additional_info_label'] ) : esc_html__( 'Additional Note', 'armember-membership' );
-										$transfer_mode_field_label   = ! empty( $bank_transfer_gateways_opts['transfer_mode_label'] ) ? stripslashes( $bank_transfer_gateways_opts['transfer_mode_label'] ) : esc_html__( 'Payment Mode', 'armember-membership' );
+										$bank_name_field_label       = ! empty( $bank_transfer_gateways_opts['bank_name_label'] ) ? wp_unslash( $bank_transfer_gateways_opts['bank_name_label'] ) : esc_html__( 'Bank Name', 'armember-membership' );
+										$account_name_field_label    = ! empty( $bank_transfer_gateways_opts['account_name_label'] ) ? wp_unslash( $bank_transfer_gateways_opts['account_name_label'] ) : esc_html__( 'Account Holder Name', 'armember-membership' );
+										$additional_info_field_label = ! empty( $bank_transfer_gateways_opts['additional_info_label'] ) ? wp_unslash( $bank_transfer_gateways_opts['additional_info_label'] ) : esc_html__( 'Additional Note', 'armember-membership' );
+										$transfer_mode_field_label   = ! empty( $bank_transfer_gateways_opts['transfer_mode_label'] ) ? wp_unslash( $bank_transfer_gateways_opts['transfer_mode_label'] ) : esc_html__( 'Payment Mode', 'armember-membership' );
 										?>
 										<?php if ( isset( $log_detail['arm_bank_name'] ) && ! empty( $log_detail['arm_bank_name'] ) ) : ?>
 											<tr>
 												<th><?php echo esc_html($bank_name_field_label); ?></th>
-												<td><?php echo esc_html(stripslashes($log_detail['arm_bank_name'])); ?></td>
+												<td><?php echo esc_html(wp_unslash($log_detail['arm_bank_name'])); ?></td>
 											</tr>
 										<?php endif; ?>
 										<?php if ( isset( $log_detail['arm_account_name'] ) && ! empty( $log_detail['arm_account_name'] ) ) : ?>
 											<tr>
 												<th><?php echo esc_html($account_name_field_label); ?></th>
-												<td><?php echo esc_html(stripslashes($log_detail['arm_account_name'])); ?></td>
+												<td><?php echo esc_html(wp_unslash($log_detail['arm_account_name'])); ?></td>
 											</tr>
 										<?php endif; ?>
 										<?php if ( isset( $log_detail['arm_additional_info'] ) && ! empty( $log_detail['arm_additional_info'] ) ) : ?>
 											<tr>
 												<th><?php echo esc_html($additional_info_field_label); ?></th>
-												<td><?php echo nl2br( esc_html(stripslashes($log_detail['arm_additional_info']) )); ?></td>
+												<td><?php echo nl2br( esc_html(wp_unslash($log_detail['arm_additional_info']) )); ?></td>
 											</tr>
 										<?php endif; ?>
 										<?php if ( isset( $log_detail['arm_payment_transfer_mode'] ) && ! empty( $log_detail['arm_payment_transfer_mode'] ) ) : ?>
@@ -270,7 +272,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 									<?php if ( $log_detail['arm_payment_gateway'] == 'manual' && ! empty( $extra_vars['note'] ) ) : ?>
 									<tr>
 										<th><?php esc_html_e( 'Note', 'armember-membership' ); ?></th>
-										<td><?php echo nl2br( stripslashes( esc_html($extra_vars['note'] )) ); //phpcs:ignore ?></td>
+										<td><?php echo nl2br( wp_unslash( esc_html($extra_vars['note'] )) ); //phpcs:ignore ?></td>
 									</tr>
 									<?php endif; ?>
 									<tr>
@@ -279,7 +281,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 									</tr>
 								</table>
 					<?php
-					echo $arm_ajax_pattern_end;
+					echo $arm_ajax_pattern_end; //phpcs:ignore
 				}
 			}
 			exit;
@@ -293,19 +295,19 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 			$date_time_format =  $arm_global_settings->arm_get_wp_date_time_format();
 			$gateways        = $arm_payment_gateways->arm_get_all_payment_gateways();
 			$bank_transfer_gateways_opts = $gateways['bank_transfer'];
-			$log_id = $_POST['arm_log_id'];
+			$log_id = intval($_POST['arm_log_id']); //phpcs:ignore
 			$log_detail = $this->arm_get_single_transaction($log_id);
 
 			if(!empty($log_detail))
 			{
-				echo $arm_ajax_pattern_start;
-				$extra_vars = (isset($log_detail['arm_extra_vars'])) ? maybe_unserialize($log_detail['arm_extra_vars']) : array();
-				$arm_is_post_payment = (!empty($log_detail['arm_is_post_payment'])) ? maybe_unserialize($log_detail['arm_is_post_payment']) : 0;
-				$arm_is_gift_payment = (!empty($log_detail['arm_is_gift_payment'])) ? maybe_unserialize($log_detail['arm_is_gift_payment']) : 0;		
+				echo $arm_ajax_pattern_start; //phpcs:ignore
+				$extra_vars = (isset($log_detail['arm_extra_vars'])) ? arm_maybe_unserialize($log_detail['arm_extra_vars']) : array();
+				$arm_is_post_payment = (!empty($log_detail['arm_is_post_payment'])) ? arm_maybe_unserialize($log_detail['arm_is_post_payment']) : 0;
+				$arm_is_gift_payment = (!empty($log_detail['arm_is_gift_payment'])) ? arm_maybe_unserialize($log_detail['arm_is_gift_payment']) : 0;		
 
 				$log_detail = apply_filters('arm_filter_preview_log_details', $log_detail, $log_id, $_POST);//phpcs:ignore
 
-				$transaction_id = (!empty($log_detail['arm_transaction_id'])) ? stripslashes($log_detail['arm_transaction_id']) : esc_html__('Manual', 'armember-membership'); 
+				$transaction_id = (!empty($log_detail['arm_transaction_id'])) ? wp_unslash($log_detail['arm_transaction_id']) : esc_html__('Manual', 'armember-membership'); 
 
 				$plan_id = (!empty($log_detail['arm_plan_id'])) ? $arm_subscription_plans->arm_get_plan_name_by_id($log_detail['arm_plan_id']): '--';
 
@@ -363,7 +365,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 									<?php
 										if ($log_detail['arm_payment_gateway'] == "bank_transfer")
 										{
-											$transaction_id_field_label = !empty($bank_transfer_gateways_opts['transaction_id_label']) ? stripslashes($bank_transfer_gateways_opts['transaction_id_label']) : esc_html__('Transaction ID', 'armember-membership');
+											$transaction_id_field_label = !empty($bank_transfer_gateways_opts['transaction_id_label']) ? wp_unslash($bank_transfer_gateways_opts['transaction_id_label']) : esc_html__('Transaction ID', 'armember-membership');
 									?>
 											<th><?php echo esc_html($transaction_id_field_label); ?></th>
 									<?php
@@ -477,27 +479,27 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 								
 								<?php endif;?>
 								<?php if ($log_detail['arm_payment_gateway'] == "bank_transfer"):
-									$bank_name_field_label = !empty($bank_transfer_gateways_opts['bank_name_label']) ? stripslashes($bank_transfer_gateways_opts['bank_name_label']) : esc_html__('Bank Name', 'armember-membership');
-									$account_name_field_label = !empty($bank_transfer_gateways_opts['account_name_label']) ? stripslashes($bank_transfer_gateways_opts['account_name_label']) : esc_html__('Account Holder Name', 'armember-membership');
-									$additional_info_field_label = !empty($bank_transfer_gateways_opts['additional_info_label']) ? stripslashes($bank_transfer_gateways_opts['additional_info_label']) : esc_html__('Additional Note', 'armember-membership');
-									$transfer_mode_field_label = !empty($bank_transfer_gateways_opts['transfer_mode_label']) ? stripslashes($bank_transfer_gateways_opts['transfer_mode_label']) : esc_html__('Payment Mode', 'armember-membership');
+									$bank_name_field_label = !empty($bank_transfer_gateways_opts['bank_name_label']) ? wp_unslash($bank_transfer_gateways_opts['bank_name_label']) : esc_html__('Bank Name', 'armember-membership');
+									$account_name_field_label = !empty($bank_transfer_gateways_opts['account_name_label']) ? wp_unslash($bank_transfer_gateways_opts['account_name_label']) : esc_html__('Account Holder Name', 'armember-membership');
+									$additional_info_field_label = !empty($bank_transfer_gateways_opts['additional_info_label']) ? wp_unslash($bank_transfer_gateways_opts['additional_info_label']) : esc_html__('Additional Note', 'armember-membership');
+									$transfer_mode_field_label = !empty($bank_transfer_gateways_opts['transfer_mode_label']) ? wp_unslash($bank_transfer_gateways_opts['transfer_mode_label']) : esc_html__('Payment Mode', 'armember-membership');
 									?>
 									<?php if (isset($log_detail['arm_bank_name']) && !empty($log_detail['arm_bank_name'])): ?>
 										<tr>
 											<th><?php echo esc_html($bank_name_field_label);?></th>
-											<td><?php echo esc_html(stripslashes($log_detail['arm_bank_name']));?></td>
+											<td><?php echo esc_html(wp_unslash($log_detail['arm_bank_name']));?></td>
 										</tr>
 									<?php endif;?>
 									<?php if (isset($log_detail['arm_account_name']) && !empty($log_detail['arm_account_name'])): ?>
 										<tr>
 											<th><?php echo esc_html($account_name_field_label);?></th>
-											<td><?php echo esc_html(stripslashes($log_detail['arm_account_name']));?></td>
+											<td><?php echo esc_html(wp_unslash($log_detail['arm_account_name']));?></td>
 										</tr>
 									<?php endif;?>
 									<?php if (isset($log_detail['arm_additional_info']) && !empty($log_detail['arm_additional_info'])): ?>
 										<tr>
 											<th><?php echo esc_html($additional_info_field_label);?></th>
-											<td><?php $additional_info = nl2br(stripslashes($log_detail['arm_additional_info'])); echo esc_html($additional_info);?></td>
+											<td><?php $additional_info = nl2br(wp_unslash($log_detail['arm_additional_info'])); echo esc_html($additional_info);?></td>
 										</tr>
 									<?php endif;?>
 									<?php if (isset($log_detail['arm_payment_transfer_mode']) && !empty($log_detail['arm_payment_transfer_mode'])): ?>
@@ -510,7 +512,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 								<?php if ($log_detail['arm_payment_gateway'] == "manual" && !empty($extra_vars['note'])): ?>
 								<tr>
 									<th><?php esc_html_e('Note','armember-membership' );?></th>
-									<td><?php $transaction_note= nl2br(stripslashes($extra_vars['note'])); echo esc_html($transaction_note);?></td>
+									<td><?php $transaction_note= nl2br(wp_unslash($extra_vars['note'])); echo esc_html($transaction_note);?></td>
 								</tr>
 								<?php endif;?>
 								<tr>
@@ -527,7 +529,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					</div>
 				</div>
 				<?php
-				echo $arm_ajax_pattern_end;
+				echo $arm_ajax_pattern_end; //phpcs:ignore
 			}
 			exit;
 		}
@@ -567,7 +569,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				}
 			}
 			$return_array = $arm_global_settings->handle_return_messages( $errors, $message );
-			echo arm_pattern_json_encode( $return_array );
+			echo arm_pattern_json_encode( $return_array ); //phpcs:ignore
 			exit;
 		}
 		function arm_bulk_delete_transactions() {
@@ -605,25 +607,25 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 								$res_var = $wpdb->delete( $ARMemberLite->tbl_arm_payment_log, array( 'arm_log_id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 							}
 						}
-						$message = esc_html__( 'Transaction(s) has been deleted successfully.', 'armember-membership' );
+						$message = esc_html__( 'Transaction(s) have been deleted successfully.', 'armember-membership' );
 					} else {
 						$errors[] = esc_html__( 'Please select valid action.', 'armember-membership' );
 					}
 				}
 			}
 			$return_array = $arm_global_settings->handle_return_messages( $errors, $message );
-			echo arm_pattern_json_encode( $return_array );
+			echo arm_pattern_json_encode( $return_array ); //phpcs:ignore
 			exit;
 		}
 		function arm_filter_transactions_list() {
 			global $ARMemberLite, $arm_capabilities_global,$arm_ajax_pattern_start,$arm_ajax_pattern_end;
 
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_transactions'], '1' );
-			echo $arm_ajax_pattern_start;
+			echo $arm_ajax_pattern_start; //phpcs:ignore
 			if ( file_exists( MEMBERSHIPLITE_VIEWS_DIR . '/arm_transactions_list_records.php' ) ) {
 				include MEMBERSHIPLITE_VIEWS_DIR . '/arm_transactions_list_records.php';
 			}
-			echo $arm_ajax_pattern_end;
+			echo $arm_ajax_pattern_end; //phpcs:ignore
 			die();
 		}
 		function arm_add_manual_payment( $data = array() ) {
@@ -631,7 +633,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 			$ARMemberLite->arm_check_user_cap($arm_capabilities_global['arm_manage_transactions'], '1'); //phpcs:ignore --Reason:Verifying Nonce
 			$data = array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data'), $_REQUEST ); //phpcs:ignore
 			$redirect_to = admin_url( 'admin.php?page=' . $arm_slugs->transactions );
-			$response = array("type"=>"error","msg" => esc_html__('Something Went Wrong! Please contact to site administrator','armember-membership'));
+			$response = array("type"=>"error","msg" => esc_html__('Something went wrong! Please contact the site administrator.','armember-membership'));
 			if ( ! empty( $data ) ) {
 				$manual_data = $data['manual_payment'];
 				$user_id     = intval( $data['arm_user_id_hidden'] );
@@ -639,24 +641,37 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				if(empty($user_id)){
 					$message = esc_html__('Sorry, User not found.', 'armember-membership');
 					$response = array("type"=>"error","msg" => $message);
-					echo arm_pattern_json_encode($response);
+					echo arm_pattern_json_encode($response); //phpcs:ignore
 					die();
 				}
 	
 				$plan_id     = intval( $manual_data['plan_id'] );
 				$user_info   = get_user_by( 'id', $user_id );
 				$plan        = new ARM_Plan_Lite( $plan_id );
+				$transaction_id = $manual_data['transaction_id'];
+				$subscription_id = '';
+				$payment_gateway = 'manual';
+				$payment_mode = 'manual_subscription';
+				//check that user has plan assigned or not
+				$arm_fetch_plan_data = arm_get_user_meta($user_id,'arm_user_plan_'.$plan_id,true);
+				if(!empty($arm_fetch_plan_data))
+				{
+					$payment_mode = !empty($arm_fetch_plan_data['arm_payment_mode']) ? $arm_fetch_plan_data['arm_payment_mode'] : 'manual_subscription';
+				}
 				/* Add transaction payment log */
 				$manual_log = array(
 					'arm_user_id'                  => $user_id,
 					'arm_first_name'               => $user_info->first_name,
 					'arm_last_name'                => $user_info->last_name,
 					'arm_plan_id'                  => $plan_id,
-					'arm_payment_gateway'          => 'manual',
+					'arm_payment_gateway'          => $payment_gateway,
 					'arm_payer_email'              => $user_info->user_email,
 					'arm_payment_type'             => $plan->payment_type,
-					'arm_transaction_payment_type' => 'manual',
+					'arm_token' 				   => sanitize_text_field($manual_data['subscription_id']),
+					'arm_transaction_id' 		   => sanitize_text_field($manual_data['transaction_id']),
+					'arm_transaction_payment_type' => $plan->payment_type,
 					'arm_transaction_status'       => sanitize_text_field( $manual_data['transaction_status'] ),
+					'arm_payment_mode' 			   => $payment_mode,
 					'arm_amount'                   => sanitize_text_field( $manual_data['amount'] ),
 					'arm_currency'                 => sanitize_text_field( $manual_data['currency'] ),
 				);
@@ -666,18 +681,19 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					do_action( 'arm_saved_manual_payment', $data );
 					$message = esc_html__('Manual payment has been added successfully.', 'armember-membership');
 					$response = array("type"=>"success","msg" => $message);
-					echo arm_pattern_json_encode($response);
+					echo arm_pattern_json_encode($response); //phpcs:ignore
 					// wp_redirect($redirect_to);
 					die();
 				} else {
 					$message = esc_html__('Sorry, Something went wrong. please try again.', 'armember-membership');
 					$response = array("type"=>"success","msg" => $message);
-					echo arm_pattern_json_encode($response);
+					echo arm_pattern_json_encode($response); //phpcs:ignore
 					die();
 				}
 			}
 			return;
 		}
+
 		function arm_add_transaction( $log_data = array() ) {
 
 			global $wp, $wpdb, $ARMemberLite, $arm_subscription_plans,  $arm_payment_gateways;
@@ -737,19 +753,8 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					break;
 				default:
 					break;
-			}
-			$coupon_code = ! empty( $log_data['arm_coupon_code'] ) ? $log_data['arm_coupon_code'] : '';
-			if ( ! empty( $coupon_code ) && $arm_manage_coupons->isCouponFeature ) {
-
-							$log_data['arm_coupon_code']          = $coupon_code;
-							$log_data['arm_coupon_discount']      = ! empty( $log_data['arm_coupon_discount'] ) ? $log_data['arm_coupon_discount'] : 0;
-							$log_data['arm_coupon_discount_type'] = ! empty( $log_data['arm_coupon_discount_type'] ) ? $log_data['arm_coupon_discount_type'] : '';
-				if ( $coupon_code != '' ) {
-					$arm_manage_coupons->arm_update_coupon_used_count( $coupon_code );
-				}
-			} else {
-				$log_data['arm_coupon_code'] = '';
-			}
+			}		
+			$log_data['arm_coupon_code'] = '';
 			if(is_null($log_data['arm_amount']) || (empty($log_data['arm_amount']) && !empty($log_data['arm_is_trial'])))
 			{
 				$log_data['arm_amount'] = 0;
@@ -862,7 +867,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					$membership                              = ( ! empty( $subs_plan ) ) ? $subs_plan : '-';
 					$payment_type                            = ( $rc->arm_payment_type == 'subscription' ) ? esc_html__( 'Subscription', 'armember-membership' ) : esc_html__( 'One Time', 'armember-membership' );
 
-					$extraVars = ( ! empty( $rc->arm_extra_vars ) ) ? maybe_unserialize( $rc->arm_extra_vars ) : array();
+					$extraVars = ( ! empty( $rc->arm_extra_vars ) ) ? arm_maybe_unserialize( $rc->arm_extra_vars ) : array();
 					if ( ! empty( $extraVars ) ) {
 						if ( isset( $extraVars['manual_by'] ) ) {
 							$payment_type .= '<div style="font-size: 12px;"><em>(' . esc_html( $extraVars['manual_by'] ) . ')</em></div>';
@@ -927,7 +932,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 
 					$trans_records .= '<tr class="arm_member_last_subscriptions_data">';
 					$trans_records .= '<td>' . $i . '</td>';
-					$trans_records .= '<td class="rec_center">' . $membership . '</td>';
+					$trans_records .= '<td class="rec_center">' . wp_unslash($membership) . '</td>';
 					$trans_records .= '<td class="rec_center">' . $payment_type . '</td>';
 					$trans_records .= '<td>' . $arm_transaction_status . '</td>';
 					$trans_records .= '<td>' . $arm_gateway . '</td>';
@@ -1028,7 +1033,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					'arm_payment_date'             => $data->arm_created_date,
 					'arm_amount'                   => $data->arm_amount,
 					'arm_currency'                 => $data->arm_currency,
-					'arm_extra_vars'               => maybe_unserialize( $data->arm_extra_vars ),
+					'arm_extra_vars'               => arm_maybe_unserialize( $data->arm_extra_vars ),
 
 					'arm_created_date'             => $data->arm_created_date,
 				);
@@ -1085,7 +1090,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 			}
 			if(empty($logid_exit_flag))
 			{
-				echo $arm_ajax_pattern_start.''.json_encode($response).''.$arm_ajax_pattern_end;
+				echo $arm_ajax_pattern_start.''.wp_json_encode($response).''.$arm_ajax_pattern_end; //phpcs:ignore
 				exit;
 			}
 		}
@@ -1288,14 +1293,14 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 							break;
 					}
 					$log_type  = ( $rc->arm_payment_gateway == 'bank_transfer' ) ? 'bt_log' : 'other';
-					$extraVars = ( isset( $rc->arm_extra_vars ) ) ? maybe_unserialize( $rc->arm_extra_vars ) : array();
+					$extraVars = ( isset( $rc->arm_extra_vars ) ) ? arm_maybe_unserialize( $rc->arm_extra_vars ) : array();
 					$response_data[ $ai ][0] = '<div class="arm_show_user_transactions" id="arm_show_user_more_data_'.$rc->arm_log_id.'" data-id="'.$rc->arm_log_id.'" bis_skin_checked="1"><svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 20 20" fill="none"><path d="M6 8L10 12L14 8" stroke="#BAC2D1" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>';
 					if ( $rc->arm_payment_gateway == 'bank_transfer' ) :
 						$response_data[ $ai ][1] = '<input id="cb-item-action-' . esc_attr( $rc->arm_log_id ) . '" class="chkstanard arm_bt_transaction_bulk_check" type="checkbox" value="' . esc_attr( $rc->arm_log_id ) . '" name="item-action[]">';
 					else :
 						$response_data[ $ai ][1] = '<input id="cb-item-action-' . esc_attr( $rc->arm_log_id ) . '" class="chkstanard arm_transaction_bulk_check" type="checkbox" value="' . esc_attr( $rc->arm_log_id ) . '" name="item-action[]">';
 					endif;
-					$response_data[ $ai ][2] = ( ! empty( $rc->arm_transaction_id ) ) ? stripslashes($rc->arm_transaction_id) : esc_html__( 'Manual', 'armember-membership' );
+					$response_data[ $ai ][2] = ( ! empty( $rc->arm_transaction_id ) ) ? wp_unslash($rc->arm_transaction_id) : esc_html__( 'Manual', 'armember-membership' );
 
 					$data = get_userdata( $rc->arm_user_id );
 					if ( ! empty( $data ) ) {
@@ -1309,9 +1314,9 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 						$response_data[ $ai ]['fname'] = $armlite_default_user_details_text;
 						$response_data[ $ai ]['lname'] = $armlite_default_user_details_text;
 					}
-					$response_data[ $ai ][4] = $arm_subscription_plans->arm_get_plan_name_by_id( $rc->arm_plan_id );
+					$response_data[ $ai ][4] = ! empty( $rc->arm_subscription_plan_name ) ? wp_unslash( $rc->arm_subscription_plan_name ) : '-';
 
-					$userPlanData = get_user_meta( $rc->arm_user_id, 'arm_user_plan_' . $rc->arm_plan_id, true );
+					$userPlanData = arm_get_user_meta( $rc->arm_user_id, 'arm_user_plan_' . $rc->arm_plan_id, true );
 
 					$change_plan = $subscr_effective = '';
 					if ( ! empty( $userPlanData ) ) {
@@ -1362,7 +1367,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					$response_data[ $ai ][6] = $payment_type_text . ' ' . $user_payment_mode . $arm_trial_tran;
 					$payer_email             = '';
 					if ( $rc->arm_payer_email == '' ) {
-						$extra = maybe_unserialize( $rc->arm_extra_vars );
+						$extra = arm_maybe_unserialize( $rc->arm_extra_vars );
 						if ( $extra != '' ) {
 							if ( array_key_exists( 'manual_by', $extra ) ) {
 
@@ -1420,7 +1425,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_transactions'], '1' );  //phpcs:ignore --Reason:Verifying nonce
 			$general_settings = isset($arm_global_settings->global_settings) ? $arm_global_settings->global_settings : array();
 			$arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
-			$arm_transaction_id = $_REQUEST['trans_id'];
+			$arm_transaction_id = sanitize_text_field($_REQUEST['trans_id']); //phpcs:ignore
 			$exclude_keys = array(
 				'arm_transaction_id'     => 'Transaction ID',
 				'arm_user_id'            => 'User',
@@ -1432,10 +1437,10 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				'arm_amount'             => 'Amount',
 			);
 			$grid_columns = array();
-			if(!empty($_REQUEST['exclude_headers']))
+			if(!empty($_REQUEST['exclude_headers'])) //phpcs:ignore
 			{
-				$arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']);
-				$arm_dt_exclude_label = explode(',',$_REQUEST['header_label']);
+				$arm_dt_exclude_keys = explode(',',sanitize_text_field($_REQUEST['exclude_headers'])); //phpcs:ignore
+				$arm_dt_exclude_label = explode('|~|ARM|~|',sanitize_text_field($_REQUEST['header_label'])); //phpcs:ignore
 				$grid_columns = array_combine($arm_dt_exclude_keys,$arm_dt_exclude_label);
 			}
 			$grid_columns['arm_first_name'] = esc_html__('First Name','armember-membership');
@@ -1498,7 +1503,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 					}
 					else if($umkey =='card_number')
 					{
-						$extraVars = ( isset( $phquery['arm_extra_vars'] ) ) ? maybe_unserialize( $phquery['arm_extra_vars'] ) : array();
+						$extraVars = ( isset( $phquery['arm_extra_vars'] ) ) ? arm_maybe_unserialize( $phquery['arm_extra_vars'] ) : array();
 						$phval = ( isset( $extraVars['card_number'] ) && !empty( $extraVars['card_number'] ) ) ? $extraVars['card_number'] : '--';
 					}
 					else if($umkey == 'arm_transaction_status'){
@@ -1563,10 +1568,10 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				'arm_amount',
 			);
 			$grid_columns = array();
-            if(!empty($_REQUEST['exclude_headers']))
-            {
-                $arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']);
-                $arm_dt_exclude_label = explode(',',$_REQUEST['header_label']);
+            if(!empty($_REQUEST['exclude_headers'])) //phpcs:ignore
+            { 
+                $arm_dt_exclude_keys = explode(',',sanitize_text_field($_REQUEST['exclude_headers'])); //phpcs:ignore
+                $arm_dt_exclude_label = explode('|~|ARM|~|',sanitize_text_field($_REQUEST['header_label'])); //phpcs:ignore
                 $grid_columns = array_combine($arm_dt_exclude_keys,$arm_dt_exclude_label);
             }
 			$grid_columns['arm_first_name'] = esc_html__('First Name','armember-membership');
@@ -1634,7 +1639,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 						}
 						else if($umkey =='card_number')
 						{
-							$extraVars = ( isset( $phquery['arm_extra_vars'] ) ) ? maybe_unserialize( $phquery['arm_extra_vars'] ) : array();
+							$extraVars = ( isset( $phquery['arm_extra_vars'] ) ) ? arm_maybe_unserialize( $phquery['arm_extra_vars'] ) : array();
 							$phval = ( isset( $extraVars['card_number'] ) && !empty( $extraVars['card_number'] ) ) ? $extraVars['card_number'] : '--';
 						}
 						else if($umkey == 'arm_transaction_status'){
@@ -1679,7 +1684,7 @@ if ( ! class_exists( 'ARM_transaction_Lite' ) ) {
 				</div>
 				</div></div>';
 			}
-			echo json_encode($return); //phpcs:ignore
+			echo wp_json_encode($return); //phpcs:ignore
             die;
 
 		}

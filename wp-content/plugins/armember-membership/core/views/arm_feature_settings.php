@@ -1,4 +1,6 @@
 <?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $ARMemberLite, $arm_slugs, $arm_social_feature,$myplugarr;
 $ARMemberLite->arm_session_start();
 $social_feature              = get_option( 'arm_is_social_feature' );
@@ -18,6 +20,7 @@ $arm_pay_per_post            = 0;
 $arm_admin_mycred_feature    = 0;
 $plan_limit_feature 	     = 0;
 $arm_api_service_feature     = 0;
+$arm_cancellation_feedback_feature = 0;
 $gutenberg_block_restriction_feature = get_option('arm_is_gutenberg_block_restriction_feature');
 $beaver_builder_restriction_feature = get_option('arm_is_beaver_builder_restriction_feature');
 $divi_builder_restriction_feature = get_option('arm_is_divi_builder_restriction_feature');
@@ -40,6 +43,7 @@ if($ARMemberLite->is_arm_pro_active){
 	$woocommerce_feature = get_option('arm_is_woocommerce_feature');
 	$arm_pay_per_post = get_option('arm_is_pay_per_post_feature');
 	$arm_api_service_feature = get_option('arm_is_api_service_feature');
+	$arm_cancellation_feedback_feature = get_option('arm_is_cancellation_feedback_feature');
 	$plan_limit_feature = get_option('arm_is_plan_limit_feature');
 }
 
@@ -60,7 +64,7 @@ if ( is_rtl() ) {
 	.purchased_info{ color:#7cba6c; font-weight:bold; font-size: 15px; }
 	#license_success{ color:#8ccf7a !important; }
 	.arperrmessage{color:red;}
-    #arfactlicenseform { border-radius:0px; text-align:center; width:570px; min-height:350px; height:auto; left:35%; border:none; background:#ffffff !important; padding:30px 20px; }
+    #arfactlicenseform { border-radius:0px; text-align:center; width:530px; min-height:350px; height:auto; left:35%; border:none; background:#ffffff !important; padding:30px 40px; }
 	#arfactlicenseform .form-table th{ text-align:right; }
 	#arfactlicenseform .form-table td{ text-align:left; }
 	#license_error{ color:red;}
@@ -75,21 +79,21 @@ if ( is_rtl() ) {
 	body:has(.arm-lite-upgrade-pro-wrapper) .popup_wrapper.arm_addon_not_supoported_notice{ background-color: transparent !important; }
 	.arm-lite-upgrade-pro-wrapper{ width: 816px; border-radius: 12px; background-color: #FFF; position: relative; text-align: center; top: 45px; }
 	.arm-lite-upgrade-pro{ padding: 0 58px; }
-	.arm-lite-upgrade-pro-header{ background-image: url(<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm-addon-popup-vactor.webp); width: 624px; height: 95px; background-repeat: no-repeat; margin: 0 auto; }
+	.arm-lite-upgrade-pro-header{ background-image: url(<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm-addon-popup-vactor.webp); width: 624px; height: 95px; background-repeat: no-repeat; margin: 0 auto; }
 	.arm-lite-upgrade-pro-header-heding{ font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 26px; font-weight: 600; line-height: 90px; text-align: center; color: #000000; padding: 22px 0; margin: 0 auto; }
 	.arm-lite-upgrade-pro-hero-section{ margin-top: 35px; }
 	.arm-lite-upgrade-pro-hero-heding{ font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 22px; font-weight: 600; line-height: 64px; text-align: center; color: #1A2538; display: block; }
 	.arm-lite-upgrade-pro-hero-content{ font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 18px; font-weight: 400; line-height: 30px; text-align: center; color: #2F3F5C; margin-top: 15px; }
 	.arm-lite-upgrade-pro-body-section{ margin: 40px auto 60px auto; }
 	.arm-lite-upgrade-pro-body-heding{ font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 26px; font-weight: 600; line-height: 24px; text-align: center; color: #0077ff; }
-	.arm-lite-upgrade-pro-body-heding::after, .arm-lite-upgrade-pro-body-heding::before { content: ''; background-image: url(<?php echo MEMBERSHIPLITE_IMAGES_URL;//phpcs:ignore?>/cs-lifetime-family-plugin-star.webp); width: 22px; height: 22px; display: inline-block;
+	.arm-lite-upgrade-pro-body-heding::after, .arm-lite-upgrade-pro-body-heding::before { content: ''; background-image: url(<?php echo MEMBERSHIPLITE_IMAGES_URL;//phpcs:ignore ?>/cs-lifetime-family-plugin-star.webp); width: 22px; height: 22px; display: inline-block;
 		position: relative; right: -10px; vertical-align: bottom; top: -4px; background-size: 100%; }
 	.arm-lite-upgrade-pro-body-heding::before{ right: unset; left: -10px; }
 	.arm-lite-upgrade-pro-body-fetur-list{ display: flex; margin-bottom: 32px; }
 	.arm-lite-upgrade-pro-body-fetur-list:nth-child(2){ margin-top: 40px; }
 	.arm-lite-upgrade-pro-body-fetur-item{ display: flex; flex-basis: 48%; }
 	.arm-lite-upgrade-pro-body-fetur-item-title { max-width: 90%; word-break: break-word; margin-left: 12px; font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 18px; font-weight: 400; line-height: 24px; color: #2F3F5C; text-align: left; }
-	.arm-lite-upgrade-pro-body-fetur-icon{ background: url(<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/tick-green.webp); width: 26px; height: 24px; background-size: 100%; background-repeat: no-repeat; background-size: 100%; }
+	.arm-lite-upgrade-pro-body-fetur-icon{ background: url(<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/tick-green.webp); width: 26px; height: 24px; background-size: 100%; background-repeat: no-repeat; background-size: 100%; }
 	.arm-addon-popup-upg-btn{ font-family: var(--arm-primary-font), sans-serif, "Trebuchet MS"; font-size: 18px; font-weight: 600; line-height: 20px; color: #FFF; background-color: #0077ff; border: 1px solid #0077ff; border-radius: 8px; padding: 16px 44px; text-decoration: none; }
 	.arm-addon-popup-upg-btn:hover{ color: #0077ff; background-color: #FFF; transition: background-color 0.2s ease-in-out; }
 	.arm-lite-upgrade-pro-footer-wrapper{ background-color: #0077ff0A; padding: 40px 0; margin-top: 80px; }
@@ -197,7 +201,7 @@ if ( is_rtl() ) {
 					<div class="arm_feature_active_icon"><div class="arm_check_mark"></div></div>
 					<div class="arm_feature_content">
 						<div class="arm_feature_title"><?php esc_html_e( 'Pro-Rata', 'armember-membership' ); ?></div>
-						<div class="arm_feature_text"><?php esc_html_e( 'Allows member to purchase membership plan through Pro-Rata..', 'armember-membership' ); ?></div>
+						<div class="arm_feature_text"><?php esc_html_e( 'Allows members to purchase a membership plan through Pro-Rata.', 'armember-membership' ); ?></div>
 						<?php if($ARMemberLite->is_arm_pro_active) {
 							$arm_addon_btn = '';
 							echo apply_filters('arm_addon_activate_button_section',$arm_addon_btn,'pro_ration',array()); //phpcs:ignore
@@ -426,6 +430,32 @@ if ( is_rtl() ) {
 					</div>
 						<a class="arm_ref_info_links arm_feature_link arm_advanced_link" target="_blank" href="https://www.armemberplugin.com/documents/paid-membership-plan-payment-process/"><?php esc_html_e( 'More Info', 'armember-membership' ); ?></a>
 				</div>
+				<div class="arm_feature_list cancellation_feedback_enable <?php echo ( $arm_cancellation_feedback_feature == 1 ) ? 'active' : ''; ?>">
+					<div class="arm_feature_icon"></div>
+					<div class="arm_feature_active_icon"><div class="arm_check_mark"></div></div>
+					<div class="arm_feature_content">
+						<div class="arm_feature_title"><?php esc_html_e( 'Cancellation Feedback', 'armember-membership' ); ?></div>
+						<div class="arm_feature_text"><?php esc_html_e( 'Ask members why they are cancelling their membership and collect their feedback before the cancellation is completed.', 'armember-membership' ); ?></div>
+						<?php if($ARMemberLite->is_arm_pro_active) {
+							$arm_addon_btn = '';
+							$arm_addon_config_url = admin_url('admin.php?page=arm_general_settings#arm_cancellation_feedback_sec');
+							echo apply_filters('arm_addon_activate_button_section',$arm_addon_btn,'cancellation_feedback',array(),$arm_addon_config_url); //phpcs:ignore
+						}
+						else
+						{ ?>
+						<div class="arm_feature_button_activate_wrapper <?php echo ( $arm_cancellation_feedback_feature == 1 ) ? 'hidden_section' : ''; ?>">
+							<a href="javascript:void(0)" class="arm_feature_activate_btn arm_feature_settings_switch <?php echo esc_attr($arm_is_pro_switch_class);?>" data-feature_val="1" data-feature="cancellation_feedback"><?php esc_html_e( 'Upgrade Pro', 'armember-membership' ); ?></a>
+				
+							<span class="arm_addon_loader">
+                            <svg class="arm_circular" viewBox="0 0 60 60">
+                                <circle class="path" cx="25px" cy="23px" r="18" fill="none" stroke-width="4" stroke-miterlimit="7"></circle>
+                            </svg>
+                        </span>
+						</div>
+						<?php }?>
+					</div>
+						<a class="arm_ref_info_links arm_feature_link arm_advanced_link" target="_blank" href="https://www.armemberplugin.com/documents/cancellation-feedback/"><?php esc_html_e( 'More Info', 'armember-membership' ); ?></a>
+				</div>
 				<div class="arm_feature_list api_service_enable <?php echo ( $arm_api_service_feature == 1 ) ? 'active' : ''; ?>">
 					<div class="arm_feature_icon"></div>
 					<div class="arm_feature_active_icon"><div class="arm_check_mark"></div></div>
@@ -484,9 +514,9 @@ if ( is_rtl() ) {
 					<div class="arm_feature_icon"></div>
 					<div class="arm_feature_active_icon"><div class="arm_check_mark"></div></div>
 					<div class="arm_feature_content">
-						<div class="arm_feature_title"><?php esc_html_e( 'Woocommerce Integration', 'armember-membership' ); ?></div>
-						<div class="arm_feature_text" style=" min-height: 0;"><?php esc_html_e( 'Integrate Woocommerce with ARMember.', 'armember-membership' ); ?>
-						<span class="arm_feature_text arm_woocommerce_feature_version_required_notice"><?php esc_html_e( 'Min Require Version : 3.0.2','armember-membership' ); ?></span>
+						<div class="arm_feature_title"><?php esc_html_e( 'WooCommerce Integration', 'armember-membership' ); ?></div>
+						<div class="arm_feature_text" style=" min-height: 0;"><?php esc_html_e( 'Integrate WooCommerce with ARMember.', 'armember-membership' ); ?>
+						<span class="arm_feature_text arm_woocommerce_feature_version_required_notice"><?php esc_html_e( 'Min Required Version : 3.0.2','armember-membership' ); ?></span>
 						</div>
 						<?php if($ARMemberLite->is_arm_pro_active) {
 							$arm_addon_btn = '';
@@ -831,7 +861,7 @@ if ( is_rtl() ) {
 		
 					if ($resp[0] == 1) {
 					$myplugarr = array();
-					$myplugarr = unserialize(base64_decode($resp[1]));
+					$myplugarr = arm_maybe_unserialize(base64_decode($resp[1]));
 		
 		
 					$is_active = 0;
@@ -1027,8 +1057,8 @@ $addon_content                   = '<span class="arm_confirm_text">' . esc_html_
 	echo apply_filters('arm_addon_activate_license_form',$arm_lincense_activate_form); //phpcs:ignore
 }?>
 <script type="text/javascript">
-	var ADDON_NOT_COMPATIBLE_MESSAGE = "<?php esc_html_e( 'This Addon is not compatible with current ARMember version. Please update ARMember to latest version.', 'armember-membership' ); ?>";
-	<?php if ( ! empty( $_REQUEST['arm_activate_social_feature'] ) ) { //phpcs:ignore?>
+	var ADDON_NOT_COMPATIBLE_MESSAGE = "<?php esc_html_e( 'This add-on is not compatible with the current ARMember version. Please update ARMember to the latest version.', 'armember-membership' ); ?>";
+	<?php if ( ! empty( $_REQUEST['arm_activate_social_feature'] ) ) { //phpcs:ignore ?>
 		armToast("<?php esc_html_e( 'Please activate the \"Social Feature\" module to make this feature work.', 'armember-membership' ); ?>", 'error', 5000, false);
 	<?php } ?>
 	<?php if($ARMemberLite->is_arm_pro_active){

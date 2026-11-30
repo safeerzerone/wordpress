@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_social_feature, $arm_member_forms, $arm_subscription_plans, $arm_email_settings;
 $global_settings = $arm_global_settings->global_settings;
 $social_settings = !empty($arm_social_feature->social_settings) ? $arm_social_feature->social_settings : array();
@@ -91,7 +93,7 @@ else{
                                                     if (!isset($etsetting['status']) || $etsetting['status'] != 1) { continue; }
                                                     $etoolName = isset($etsetting['optins_name']) ? $etsetting['optins_name'] : '';
                                                     $etoolName = apply_filters('arm_opt_ins_display_name', $etool, $etoolName);
-                                                    echo '<li class="arm_optins_li '.stripslashes( esc_attr($etool) ).'" data-label="'.stripslashes( esc_attr($etoolName) ).'" data-value="'.esc_attr($etool).'">'.stripslashes( esc_html($etoolName) ).'</li>'; //phpcs:ignore
+                                                    echo '<li class="arm_optins_li '.wp_unslash( esc_attr($etool) ).'" data-label="'.wp_unslash( esc_attr($etoolName) ).'" data-value="'.esc_attr($etool).'">'.wp_unslash( esc_html($etoolName) ).'</li>'; //phpcs:ignore
                                                     
                                                     /********** display list begins ********/
                                                     if (!isset($etsetting['status']) || $etsetting['status'] != 1 || empty($etsetting['list']))
@@ -130,7 +132,7 @@ else{
                                 </div>
                         </div>
                                             
-                        <?php echo $list_html; //phpcs:ignore?>
+                        <?php echo $list_html; //phpcs:ignore ?>
     
                         <?php endif; ?>
                         <div class="arm_form_field_block arm_one_click_redirection_page <?php echo esc_attr($arm_social_connect_redirection_page); ?> arm_one_click_redirection_wrapper">
@@ -144,7 +146,7 @@ else{
                                                         <li data-label="<?php esc_html_e('Select Plan','ARMember');?>" data-value="0"><?php esc_html_e('Select Plan', 'ARMember');?></li>
                                                         <?php if(!empty($all_free_plans)): /* query monitor change */ ?>
                                                                 <?php foreach($all_free_plans as $plan): ?>
-                                                                        <li class="arm_assign_default_plan_li <?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore?>" data-label="<?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore?></li>
+                                                                        <li class="arm_assign_default_plan_li <?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?>" data-label="<?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore ?></li>
                                                                 <?php endforeach;?>
                                                         <?php endif;?>
                                                 </ul>
@@ -168,7 +170,7 @@ else{
                                         'show_option_none' => esc_html__('Select Page', 'ARMember'),
                                         'option_none_value' => '',
                                         'class' => 'arm_social_form_page_input',
-                                        'required_msg' => esc_html__('Please select atleast one registration page.', 'ARMember'),
+                                        'required_msg' => esc_html__('Please select at least one registration page.', 'ARMember'),
                                     )
                                 );
                                 $page_shortcode_data = $arm_global_settings->arm_get_social_form_page_shortcodes($social_reg_options['form_page'], $social_reg_options['form']);
@@ -183,7 +185,7 @@ else{
                             <label class="arm-form-table-label"><?php esc_html_e('Registration Form', 'ARMember'); ?></label>
                             <div class="arm-form-table-content">
                                 <div class="arm_social_form_container arm_margin_top_12 arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_bottom_0 arm_pading_bottom_0 arm_height_40">
-                                    <?php echo $shortcode_forms; //phpcs:ignore?>
+                                    <?php echo $shortcode_forms; //phpcs:ignore ?>
                                 </div>						
                             </div>
                         </div>
@@ -245,13 +247,13 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_facebook_app_id" class="arm-form-table-label"><?php esc_html_e('App ID', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct ">
-                                        <input type="text" name="arm_social_settings[options][facebook][app_id]" class="arm_input_fb" id="arm_facebook_app_id" value="<?php echo (!empty($social_options) && !empty($social_options['facebook']['app_id'])) ? esc_attr($social_options['facebook']['app_id']) : '';?>" data-msg-required="<?php esc_html_e('App ID can not be left blank.', 'ARMember'); ?>" <?php echo $fbReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][facebook][app_id]" class="arm_input_fb" id="arm_facebook_app_id" value="<?php echo (!empty($social_options) && !empty($social_options['facebook']['app_id'])) ? esc_attr($social_options['facebook']['app_id']) : '';?>" data-msg-required="<?php esc_html_e('App ID cannot be left blank.', 'ARMember'); ?>" <?php echo $fbReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_facebook_app_secret" class="arm-form-table-label"><?php esc_html_e('App Secret', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][facebook][app_secret]" class="arm_input_fb" id="arm_facebook_app_secret" value="<?php echo (!empty($social_options) && !empty($social_options['facebook']['app_secret'])) ? esc_attr($social_options['facebook']['app_secret']) : '';?>" data-msg-required="<?php esc_html_e('App Secret can not be left blank.', 'ARMember'); ?>" <?php echo $fbReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][facebook][app_secret]" class="arm_input_fb" id="arm_facebook_app_secret" value="<?php echo (!empty($social_options) && !empty($social_options['facebook']['app_secret'])) ? esc_attr($social_options['facebook']['app_secret']) : '';?>" data-msg-required="<?php esc_html_e('App Secret cannot be left blank.', 'ARMember'); ?>" <?php echo $fbReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>  
@@ -287,20 +289,20 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_twitter_customer_key" class="arm-form-table-label"><?php esc_html_e('Customer Key', 'ARMember'); ?> *</label></th>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][twitter][customer_key]" class="arm_input_tw" id="arm_twitter_customer_key" value="<?php echo (!empty($social_options) && !empty($social_options['twitter']['customer_key'])) ? esc_attr($social_options['twitter']['customer_key']) : '';?>" data-msg-required="<?php esc_html_e('Customer Key can not be left blank.', 'ARMember'); ?>" <?php echo $twReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][twitter][customer_key]" class="arm_input_tw" id="arm_twitter_customer_key" value="<?php echo (!empty($social_options) && !empty($social_options['twitter']['customer_key'])) ? esc_attr($social_options['twitter']['customer_key']) : '';?>" data-msg-required="<?php esc_html_e('Customer Key cannot be left blank.', 'ARMember'); ?>" <?php echo $twReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_twitter_customer_secret" class="arm-form-table-label"><?php esc_html_e('Customer Secret', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][twitter][customer_secret]" class="arm_input_tw" id="arm_twitter_customer_secret" value="<?php echo (!empty($social_options) && !empty($social_options['twitter']['customer_secret'])) ? esc_attr($social_options['twitter']['customer_secret']) : '';?>" data-msg-required="<?php esc_html_e('Customer Secret can not be left blank.', 'ARMember'); ?>" <?php echo $twReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][twitter][customer_secret]" class="arm_input_tw" id="arm_twitter_customer_secret" value="<?php echo (!empty($social_options) && !empty($social_options['twitter']['customer_secret'])) ? esc_attr($social_options['twitter']['customer_secret']) : '';?>" data-msg-required="<?php esc_html_e('Customer Secret cannot be left blank.', 'ARMember'); ?>" <?php echo $twReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>
                                 <div class="form-field arm_margin_top_24">
                                     <label class="arm-form-table-label"><?php esc_html_e('Callback URL', 'ARMember'); ?></label>
                                     <div class="arm-form-table-content ">
-                                        <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?page=arm_twitter_return'; //phpcs:ignore?></span>
+                                        <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?page=arm_twitter_return'; //phpcs:ignore ?></span>
                                         <span class="arm_info_text"><?php esc_html_e('Callback URLs that you should add in Twitter Application -> Settings.', 'ARMember'); ?></span>
                                     </div>
                                 </div>
@@ -338,20 +340,20 @@ else{
                             <div class="form-field arm_social_network_form_field">
                                <label for="arm_linkedin_client_id" class="arm-form-table-label"><?php esc_html_e('Client ID', 'ARMember'); ?> *</label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <input type="text" name="arm_social_settings[options][linkedin][client_id]" class="arm_input_li" id="arm_linkedin_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['linkedin']['client_id'])) ? esc_attr($social_options['linkedin']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID can not be left blank.', 'ARMember'); ?>" <?php echo $liReadonlyAttr; //phpcs:ignore?>>
+                                    <input type="text" name="arm_social_settings[options][linkedin][client_id]" class="arm_input_li" id="arm_linkedin_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['linkedin']['client_id'])) ? esc_attr($social_options['linkedin']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID cannot be left blank.', 'ARMember'); ?>" <?php echo $liReadonlyAttr; //phpcs:ignore ?>>
                                 </div>
                             </div>
                             <div class="form-field arm_social_network_form_field">
                                 <label for="arm_linkedin_client_secret" class="arm-form-table-label"><?php esc_html_e('Client Secret', 'ARMember'); ?> *</label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <input type="text" name="arm_social_settings[options][linkedin][client_secret]" class="arm_input_li" id="arm_linkedin_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['linkedin']['client_secret'])) ? esc_attr($social_options['linkedin']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secret can not be left blank.', 'ARMember'); ?>" <?php echo $liReadonlyAttr; //phpcs:ignore?>>
+                                    <input type="text" name="arm_social_settings[options][linkedin][client_secret]" class="arm_input_li" id="arm_linkedin_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['linkedin']['client_secret'])) ? esc_attr($social_options['linkedin']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secret cannot be left blank.', 'ARMember'); ?>" <?php echo $liReadonlyAttr; //phpcs:ignore ?>>
                                 </div>
                             </div>
                         </div>
                             <div class="form-field arm_margin_top_24">
                                 <label class="arm-form-table-label"><?php esc_html_e('Callback URL', 'ARMember'); ?></label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL; //phpcs:ignore?></span>
+                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL; //phpcs:ignore ?></span>
                                     <span class="arm_info_text"><?php esc_html_e('Callback URLs that you should add in LinkedIn Application', 'ARMember'); ?></span>
                                 </div>
                             </div>
@@ -391,14 +393,14 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_google_client_id" class="arm-form-table-label"><?php esc_html_e('Client ID', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][google][client_id]" class="arm_input_google" id="arm_google_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['google']['client_id'])) ? esc_attr($social_options['google']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID can not be left blank.', 'ARMember'); ?>" <?php echo $googleReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][google][client_id]" class="arm_input_google" id="arm_google_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['google']['client_id'])) ? esc_attr($social_options['google']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID cannot be left blank.', 'ARMember'); ?>" <?php echo $googleReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
 
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_google_client_secret" class="arm-form-table-label"><?php esc_html_e('Client Secret', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][google][client_secret]" class="arm_input_google" id="arm_google_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['google']['client_secret'])) ? esc_attr($social_options['google']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secret can not be left blank.', 'ARMember'); ?>" <?php echo $googleReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][google][client_secret]" class="arm_input_google" id="arm_google_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['google']['client_secret'])) ? esc_attr($social_options['google']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secret cannot be left blank.', 'ARMember'); ?>" <?php echo $googleReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>
@@ -406,7 +408,7 @@ else{
                             <div class="form-field arm_margin_top_24">
                                 <label class="arm-form-table-label"><?php esc_html_e('Authorized Redirect URIs', 'ARMember'); ?></label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?arm_google_action=arm_google_signin_response'; //phpcs:ignore?></span>
+                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?arm_google_action=arm_google_signin_response'; //phpcs:ignore ?></span>
                                     <span class="arm_info_text"><?php esc_html_e(' Set Authorized redirect URIs URL in your Google Web Application settings.', 'ARMember'); ?></span>
                                 </div>
                             </div>
@@ -449,14 +451,14 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_vk_app_id" class="arm-form-table-label"><?php esc_html_e('App ID', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][vk][app_id]" class="arm_input_vk" id="arm_vk_app_id" value="<?php echo (!empty($social_options) && !empty($social_options['vk']['app_id'])) ? esc_attr($social_options['vk']['app_id']) : '';?>" data-msg-required="<?php esc_html_e('App ID can not be left blank.', 'ARMember'); ?>" <?php echo $vkReadonlyAttr; //phpcs:ignore?> onkeydown="javascript:return checkNumber(event)">
+                                        <input type="text" name="arm_social_settings[options][vk][app_id]" class="arm_input_vk" id="arm_vk_app_id" value="<?php echo (!empty($social_options) && !empty($social_options['vk']['app_id'])) ? esc_attr($social_options['vk']['app_id']) : '';?>" data-msg-required="<?php esc_html_e('App ID cannot be left blank.', 'ARMember'); ?>" <?php echo $vkReadonlyAttr; //phpcs:ignore ?> onkeydown="javascript:return checkNumber(event)">
                                     </div>
                                 </div>
 
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_vk_app_secret" class="arm-form-table-label"><?php esc_html_e('App Secure Key', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][vk][app_secret]" class="arm_input_vk" id="arm_vk_app_secret" value="<?php echo (!empty($social_options) && !empty($social_options['vk']['app_secret'])) ? esc_attr($social_options['vk']['app_secret']) : '';?>" data-msg-required="<?php esc_html_e('App secure key can not be left blank.', 'ARMember'); ?>" <?php echo $vkReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][vk][app_secret]" class="arm_input_vk" id="arm_vk_app_secret" value="<?php echo (!empty($social_options) && !empty($social_options['vk']['app_secret'])) ? esc_attr($social_options['vk']['app_secret']) : '';?>" data-msg-required="<?php esc_html_e('App secure key cannot be left blank.', 'ARMember'); ?>" <?php echo $vkReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>
@@ -464,7 +466,7 @@ else{
                             <div class="form-field arm_margin_top_24">
                                 <label class="arm-form-table-label"><?php esc_html_e('Authorized Redirect URI', 'ARMember'); ?></label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo MEMBERSHIP_VIEWS_URL.'/callback/vk_callback.php'; //phpcs:ignore?></span>
+                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo MEMBERSHIP_VIEWS_URL.'/callback/vk_callback.php'; //phpcs:ignore ?></span>
                                     <span class="arm_info_text"><?php esc_html_e('Redirect URI that you should add in VK API.', 'ARMember'); ?></span>
                                 </div>
                             </div>
@@ -506,14 +508,14 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_insta_client_id" class="arm-form-table-label"><?php esc_html_e('Client ID', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][insta][client_id]" class="arm_input_insta" id="arm_insta_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['insta']['client_id'])) ? esc_attr($social_options['insta']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID can not be left blank.', 'ARMember'); ?>" <?php echo $instaReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][insta][client_id]" class="arm_input_insta" id="arm_insta_client_id" value="<?php echo (!empty($social_options) && !empty($social_options['insta']['client_id'])) ? esc_attr($social_options['insta']['client_id']) : '';?>" data-msg-required="<?php esc_html_e('Client ID cannot be left blank.', 'ARMember'); ?>" <?php echo $instaReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
 
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_insta_client_secret" class="arm-form-table-label"><?php esc_html_e('Client Secure Key', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][insta][client_secret]" class="arm_input_insta" id="arm_insta_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['insta']['client_secret'])) ? esc_attr($social_options['insta']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secure Key can not be left blank.', 'ARMember'); ?>" <?php echo $instaReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][insta][client_secret]" class="arm_input_insta" id="arm_insta_client_secret" value="<?php echo (!empty($social_options) && !empty($social_options['insta']['client_secret'])) ? esc_attr($social_options['insta']['client_secret']) : '';?>" data-msg-required="<?php esc_html_e('Client Secure Key cannot be left blank.', 'ARMember'); ?>" <?php echo $instaReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>
@@ -521,7 +523,7 @@ else{
                             <div class="form-field arm_margin_top_24">
                                 <label class="arm-form-table-label"><?php esc_html_e('Valid Redirect URIs', 'ARMember'); ?></label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo MEMBERSHIP_VIEWS_URL.'/callback/insta_callback.php'; //phpcs:ignore?></span>
+                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo MEMBERSHIP_VIEWS_URL.'/callback/insta_callback.php'; //phpcs:ignore ?></span>
                                     <span class="arm_info_text"><?php esc_html_e('Redirect URI that you should add in Instagram API.', 'ARMember'); ?></span>
                                 </div>
                             </div>
@@ -563,14 +565,14 @@ else{
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_tumblr_consumer_key" class="arm-form-table-label"><?php esc_html_e('Consumer Key', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][tumblr][consumer_key]" class="arm_input_tu" id="arm_tumblr_consumer_key" value="<?php echo (!empty($social_options) && !empty($social_options['tumblr']['consumer_key'])) ? esc_attr($social_options['tumblr']['consumer_key']) : '';?>" data-msg-required="<?php esc_html_e('Consumer Key can not be left blank.', 'ARMember'); ?>" <?php echo $tuReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][tumblr][consumer_key]" class="arm_input_tu" id="arm_tumblr_consumer_key" value="<?php echo (!empty($social_options) && !empty($social_options['tumblr']['consumer_key'])) ? esc_attr($social_options['tumblr']['consumer_key']) : '';?>" data-msg-required="<?php esc_html_e('Consumer Key cannot be left blank.', 'ARMember'); ?>" <?php echo $tuReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
 
                                 <div class="form-field arm_social_network_form_field">
                                     <label for="arm_tumblr_consumer_secret" class="arm-form-table-label"><?php esc_html_e('Consumer Secret', 'ARMember'); ?> *</label>
                                     <div class="arm_margin_top_12 arm_width_100_pct">
-                                        <input type="text" name="arm_social_settings[options][tumblr][consumer_secret]" class="arm_input_tu" id="arm_tumblr_consumer_secret" value="<?php echo (!empty($social_options) && !empty($social_options['tumblr']['consumer_secret'])) ? esc_attr($social_options['tumblr']['consumer_secret']) : '';?>" data-msg-required="<?php esc_html_e('Consumer Secret can not be left blank.', 'ARMember'); ?>" <?php echo $tuReadonlyAttr; //phpcs:ignore?>>
+                                        <input type="text" name="arm_social_settings[options][tumblr][consumer_secret]" class="arm_input_tu" id="arm_tumblr_consumer_secret" value="<?php echo (!empty($social_options) && !empty($social_options['tumblr']['consumer_secret'])) ? esc_attr($social_options['tumblr']['consumer_secret']) : '';?>" data-msg-required="<?php esc_html_e('Consumer Secret cannot be left blank.', 'ARMember'); ?>" <?php echo $tuReadonlyAttr; //phpcs:ignore ?>>
                                     </div>
                                 </div>
                             </div>
@@ -578,7 +580,7 @@ else{
                             <div class="form-field arm_margin_top_24">
                                 <label class="arm-form-table-label"><?php esc_html_e('Callback URL', 'ARMember'); ?></label>
                                 <div class="arm_margin_top_12 arm_width_100_pct">
-                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?page=arm_tumblr_return'; //phpcs:ignore?></span>
+                                    <span class="arm_info_text arm_info_text arm_info_text_style arm-note-message --warning arm_margin_top_15 arm_pading_bottom_0"><?php echo ARM_HOME_URL.'/?page=arm_tumblr_return'; //phpcs:ignore ?></span>
                                     <span class="arm_info_text"><?php esc_html_e('Callback URLs that you should add in Tumblr Application -> Settings.', 'ARMember'); ?></span>
                                 </div>
                             </div>

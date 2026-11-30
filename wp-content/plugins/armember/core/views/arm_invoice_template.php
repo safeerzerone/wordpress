@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
     $allowed_page_global = 0;
     $armuser_id = 0;
     if(is_user_logged_in())
@@ -125,9 +127,9 @@
                             if (!empty($content)) {
                                 
                                 $user_info = get_userdata($log_detail['arm_user_id']);
-                                $user_first_name = get_user_meta($log_detail['arm_user_id'], 'first_name', true);
-                                $user_last_name = get_user_meta($log_detail['arm_user_id'], 'last_name', true);
-                                $user_plan_data = get_user_meta($log_detail['arm_user_id'], 'arm_user_plan_' . $log_detail['arm_plan_id'], true);
+                                $user_first_name = arm_get_user_meta($log_detail['arm_user_id'], 'first_name', true);
+                                $user_last_name = arm_get_user_meta($log_detail['arm_user_id'], 'last_name', true);
+                                $user_plan_data = arm_get_user_meta($log_detail['arm_user_id'], 'arm_user_plan_' . $log_detail['arm_plan_id'], true);
                                 $plan_detail = (isset($user_plan_data['arm_current_plan_detail']) && !empty($user_plan_data['arm_current_plan_detail'])) ? $user_plan_data['arm_current_plan_detail'] : array();
                                 $plan_detail = apply_filters('arm_modify_plan_info_invoice_external_use',$plan_detail);
                                 
@@ -152,7 +154,7 @@
                                 $t_currency = (isset($log_detail['arm_currency']) && !empty($log_detail['arm_currency'])) ? strtoupper($log_detail['arm_currency']) : strtoupper($global_currency);
                                 $currency = (isset($all_currencies[$t_currency])) ? $all_currencies[$t_currency] : $global_currency_sym;
                                 $transAmount = '';
-                                $extraVars = (!empty($log_detail['arm_extra_vars'])) ? maybe_unserialize($log_detail['arm_extra_vars']) : array();
+                                $extraVars = (!empty($log_detail['arm_extra_vars'])) ? arm_maybe_unserialize($log_detail['arm_extra_vars']) : array();
 
                                 if (!empty($extraVars) && !empty($extraVars['plan_amount']) && $extraVars['plan_amount'] != 0 && $extraVars['plan_amount'] != $log_detail['arm_amount']) {
                                     $transAmount .= '<span class="arm_transaction_list_plan_amount">' . $arm_payment_gateways->arm_prepare_amount($t_currency, $extraVars['plan_amount']) . '</span>';
@@ -205,8 +207,13 @@
                                 $arm_used_coupon_discount = '';
                                 if (!empty($log_detail['arm_coupon_code'])) {
                                     if (!empty($log_detail['arm_coupon_discount']) && $log_detail['arm_coupon_discount'] > 0) {
-                                        $arm_used_coupon_discount = number_format((float) $log_detail['arm_coupon_discount'], $arm_currency_decimal);
-                                        $arm_used_coupon_discount.= ($log_detail['arm_coupon_discount_type'] != 'percentage') ? " " . $log_detail['arm_coupon_discount_type'] : "%";
+                                        if($log_detail['arm_coupon_discount_type'] != '%' ){
+                                            $arm_used_coupon_discount = (!empty($log_detail['arm_coupon_discount']) && $log_detail['arm_coupon_discount'] > 0 )? $arm_payment_gateways->arm_prepare_amount($t_currency, $log_detail['arm_coupon_discount']): '-';
+                                        }
+                                        else{
+                                            $arm_used_coupon_discount = number_format((float) $log_detail['arm_coupon_discount'], $arm_currency_decimal);
+                                            $arm_used_coupon_discount.= "%";
+                                        }
                                     } else {
                                         $arm_used_coupon_discount = 0;
                                     }
@@ -221,7 +228,7 @@
                                 $payer_email = '';
                                 if($log_detail['arm_payer_email'] == '')
                                 {
-                                    $extra = maybe_unserialize($log_detail['arm_extra_vars']);
+                                    $extra = arm_maybe_unserialize($log_detail['arm_extra_vars']);
                                     if($extra != '')
                                     {
                                     if(array_key_exists('manual_by',$extra)){
@@ -237,18 +244,18 @@
 
 
                                 $date_format = $arm_global_settings->arm_get_wp_date_format();
-                                $arm_log_added_date_temp = date('Y-m-d H:i',strtotime($arm_log_added_date));
+                                $arm_log_added_date_temp = date('Y-m-d H:i',strtotime($arm_log_added_date)); //phpcs:ignore
 
-                                $historyRecords = $wpdb->get_row( $wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity." WHERE arm_user_id=%d AND arm_item_id = %d AND arm_action != %s AND arm_date_recorded LIKE %s ORDER BY arm_activity_id DESC",$log_detail['arm_user_id'],$log_detail['arm_plan_id'],'recurring_subscription',$arm_log_added_date_temp.':%'), ARRAY_A);
+                                $historyRecords = $wpdb->get_row( $wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity." WHERE arm_user_id=%d AND arm_item_id = %d AND arm_action != %s AND arm_date_recorded LIKE %s ORDER BY arm_activity_id DESC",$log_detail['arm_user_id'],$log_detail['arm_plan_id'],'recurring_subscription',$arm_log_added_date_temp.':%'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name
 
                                 if(empty($historyRecords)){
 
-                                    $arm_log_added_date_temp = date('Y-m-d H:i',strtotime($arm_log_added_date) + 60);
+                                    $arm_log_added_date_temp = date('Y-m-d H:i',strtotime($arm_log_added_date) + 60); //phpcs:ignore
 
-                                    $historyRecords = $wpdb->get_row( $wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity." WHERE arm_user_id=%d AND arm_item_id = %d AND arm_action != %s AND arm_date_recorded LIKE %s ORDER BY arm_activity_id DESC",$log_detail['arm_user_id'],$log_detail['arm_plan_id'],'recurring_subscription',$arm_log_added_date_temp.':%'), ARRAY_A);
+                                    $historyRecords = $wpdb->get_row( $wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity." WHERE arm_user_id=%d AND arm_item_id = %d AND arm_action != %s AND arm_date_recorded LIKE %s ORDER BY arm_activity_id DESC",$log_detail['arm_user_id'],$log_detail['arm_plan_id'],'recurring_subscription',$arm_log_added_date_temp.':%'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_activity is a table name
                                 }
 
-                                $historyContent = !empty($historyRecords['arm_content']) ? maybe_unserialize($historyRecords['arm_content']) : '';
+                                $historyContent = !empty($historyRecords['arm_content']) ? arm_maybe_unserialize($historyRecords['arm_content']) : '';
 
                                 $arm_paid_date = !empty($historyRecords['arm_date_recorded']) ? strtotime($historyRecords['arm_date_recorded']) : '';
 
@@ -263,7 +270,7 @@
                                 if( $arm_sub_plan_type == 'recurring' && str_contains( $content,'{ARM_SUBSCRIPTION_END_DATE}' ) )
                                 {
 
-                                    $historyRecordData = $wpdb->get_results( $wpdb->prepare("SELECT arm_log_id FROM ".$ARMember->tbl_arm_payment_log." WHERE arm_log_id <=%d AND arm_user_id=%d AND arm_plan_id = %d AND arm_created_date >= %s ",$log_detail['arm_log_id'],$log_detail['arm_user_id'],$log_detail['arm_plan_id'],$historyRecords['arm_activity_plan_start_date']), ARRAY_A);
+                                    $historyRecordData = $wpdb->get_results( $wpdb->prepare("SELECT arm_log_id FROM ".$ARMember->tbl_arm_payment_log." WHERE arm_log_id <=%d AND arm_user_id=%d AND arm_plan_id = %d AND arm_created_date >= %s ",$log_detail['arm_log_id'],$log_detail['arm_user_id'],$log_detail['arm_plan_id'],$historyRecords['arm_activity_plan_start_date']), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                     
                                     if(count($historyRecordData) == 1)
                                     {
@@ -295,11 +302,11 @@
                                 $content = str_replace('{ARM_INVOICE_GATEWAY}', $i_payment_gateway, $content);
                                 $content = str_replace('{ARM_INVOICE_TRANSACTIONID}', $log_detail['arm_transaction_id'], $content);
 
-                                $arm_invoice_id = $arm_global_settings->arm_manipulate_invoice_id($log_detail['arm_invoice_id']);
+                                $arm_invoice_id = !empty($log_detail['arm_invoice_id']) ?  $arm_global_settings->arm_manipulate_invoice_id($log_detail['arm_invoice_id']) : '';
 
                                 $content = str_replace('{ARM_INVOICE_INVOICEID}', $arm_invoice_id, $content);
-
-                                $content = str_replace('{ARM_INVOICE_SUBSCRIPTIONID}', $log_detail['arm_token'], $content);
+                                $arm_inv_subscription_id = !empty($log_detail['arm_token']) ? $log_detail['arm_token'] : '-';
+                                $content = str_replace('{ARM_INVOICE_SUBSCRIPTIONID}', $arm_inv_subscription_id, $content);
                                 $content = str_replace('{ARM_INVOICE_AMOUNT}', $transAmount, $content);
                                 $content = str_replace('{ARM_INVOICE_PAYMENTDATE}', date_i18n($date_time_format, strtotime($log_detail['arm_created_date'])), $content);
                                 $content = str_replace('{ARM_INVOICE_PAYEREMAIL}', $payer_email, $content);
@@ -311,6 +318,26 @@
                                 $content = str_replace('{ARM_INVOICE_TAXAMOUNT}', $arm_tax_amount, $content);
                                 $content = str_replace('{ARM_SUBSCRIPTION_START_DATE}', $arm_start_plan_date, $content);
                                 $content = str_replace('{ARM_SUBSCRIPTION_END_DATE}', $arm_sub_end_plan_date, $content);
+
+                                $arm_used_coupon_discount_amt = $arm_payment_gateways->arm_prepare_amount($t_currency, 0);
+                                if( (!empty($arm_used_coupon_discount) && $arm_used_coupon_discount != '-') && ($arm_used_coupon_code != '-' && !empty($arm_used_coupon_code)))
+                                {
+                                    $arm_used_coupon_discount_amt = '('.$arm_used_coupon_code . ') ';
+
+                                    $arm_used_coupon_discount_amt .= $arm_used_coupon_discount;
+
+                                }
+
+                                $content = str_replace('{ARM_INVOICE_COUPON_AMOUNT_CODE}', $arm_used_coupon_discount_amt, $content);
+
+                                $arm_used_tax_amt_per = $arm_payment_gateways->arm_prepare_amount($t_currency, 0);
+
+                                if( $arm_tax_amount != '-' && $arm_tax_percentage != '-')
+                                {
+                                    $arm_used_tax_amt_per = '('.$arm_tax_percentage.') '.$arm_tax_amount;
+                                }
+
+                                $content = str_replace('{ARM_INVOICE_TAX_PER_AMOUNT}', $arm_used_tax_amt_per, $content);
 
                                 $arm_subscription_amount = 0;
                                 if(!empty($log_detail['arm_amount']) && $log_detail['arm_amount']>0)
@@ -329,7 +356,7 @@
                                 $dbFormFields = $arm_member_forms->arm_get_db_form_fields(true);
                                 foreach ($dbFormFields as $meta_key => $field) {
 
-                                    $field_options = maybe_unserialize($field);
+                                    $field_options = arm_maybe_unserialize($field);
                                     $field_options = apply_filters('arm_change_field_options', $field_options);
                                     $exclude_keys = array (
                                         'first_name', 'last_name', 'user_login', 'user_email', 'user_pass', 'repeat_pass',
@@ -342,11 +369,12 @@
                                     if (!in_array($meta_key, $exclude_keys) && !in_array($type, array('section', 'roles', 'html', 'hidden', 'submit', 'repeat_pass', 'repeat_email'))) {
 
                                         $custom_field_shortcode_pattern = '{ARM_INVOICE_'.trim($meta_key).'}';
-                                        $custom_field_value = get_user_meta($log_detail['arm_user_id'], trim($meta_key), true);
+                                        $custom_field_value = arm_get_user_meta($log_detail['arm_user_id'], trim($meta_key), true);
                                         if(is_array($custom_field_value))
                                         {
                                             $custom_field_value = implode(',', $custom_field_value);
                                         }
+                                        $custom_field_value = !empty($custom_field_value) ? esc_html($custom_field_value) : '-';
                                         $content = str_replace($custom_field_shortcode_pattern, $custom_field_value, $content);
                                     }
                                 }
@@ -354,7 +382,7 @@
                             }
                             $content = apply_filters('arm_after_display_invoice_content', $content, $log_detail, $log_id, $log_type);
 
-                            echo stripslashes($content); //phpcs:ignore
+                            echo wp_unslash($content); //phpcs:ignore
                         }
                         do_action('arm_after_displaying_invoice_content');
                     }

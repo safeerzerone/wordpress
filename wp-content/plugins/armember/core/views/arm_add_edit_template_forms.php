@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_email_settings, $arm_social_feature, $arm_slugs, $arm_subscription_plans, $arm_manage_communication;
 
 $arm_all_email_settings = $arm_email_settings->arm_get_all_email_settings();
@@ -27,7 +29,7 @@ $message_types = array(
 
 $message_types = apply_filters('arm_notification_add_message_types',$message_types);
 
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
 
 $form_id = 'arm_add_message_wrapper_frm';
 $mid = 0;
@@ -178,7 +180,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 									<?php $subs_data = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');?>
 									<?php if (!empty($subs_data)): $c_subs = (!empty($c_subs)) ? $c_subs : array('-1');?>
 										<?php foreach ($subs_data as $sd): ?>
-											<option class="arm_message_selectbox_op" value="<?php echo esc_attr($sd['arm_subscription_plan_id']);?>" <?php echo(in_array($sd['arm_subscription_plan_id'], $c_subs) ? 'selected="selected"' : "" );?>><?php echo stripslashes( esc_html($sd['arm_subscription_plan_name']) ); //phpcs:ignore?></option>
+											<option class="arm_message_selectbox_op" value="<?php echo esc_attr($sd['arm_subscription_plan_id']);?>" <?php echo(in_array($sd['arm_subscription_plan_id'], $c_subs) ? 'selected="selected"' : "" );?>><?php echo wp_unslash( esc_html($sd['arm_subscription_plan_name']) ); //phpcs:ignore ?></option>
 										<?php endforeach;?>
 									<?php endif;?>
 									</select>
@@ -215,22 +217,18 @@ $local = apply_filters('arm_get_current_locale',$local);
 										<div class="arm_font_size_20 arm-black-600 arm_font_weight_500 arm_margin_top_30"><?php esc_html_e('Message', 'ARMember'); ?></div>
 									</td>
 								</tr>
-								<tr class="form-field arm_display_grid arm_grid_col_70_30">
-									<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-										<?php esc_html_e( 'Email Notification Message', 'ARMember' ); ?>
-									</th>
-									<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-										<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
-									</th>
-								</tr>
 								<tr class="form-field">
-									<td class="arm_display_grid arm_grid_col_70_30 arm_padding_0">
+									<td class="arm_email_template_grid arm_grid_col_70_30 arm_padding_0">
 										<div class="arm_email_content_area_left arm_min_height_500">
+											<label class="arm_email_label">
+												<?php esc_html_e( 'Email Notification Message', 'ARMember' ); ?>
+											</label>
 											<?php 
 											$arm_message_editor = array('textarea_name' => 'arm_message_content',
 												'editor_class' => 'arm_message_content',
 												'media_buttons' => false,
 												'textarea_rows' => 5,
+												'wpautop' => false,
 												'default_editor' => 'html',
 												'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>'
 											);
@@ -239,9 +237,12 @@ $local = apply_filters('arm_get_current_locale',$local);
 											<span id="arm_comm_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'ARMember');?></span>
 										</div>
 										<div class="arm_email_content_area_right arm_min_height_500">
+											<label class="arm_email_label">
+												<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
+											</label>
 											<div class="arm_constant_variables_wrapper arm_shortcode_wrapper" id="arm_shortcode_wrapper">
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Admin Email", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}" ><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Blogname", 'ARMember'); ?>">
 													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_BLOGNAME}"><?php esc_html_e("Blog Name", 'ARMember'); ?></span>
@@ -250,7 +251,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_BLOGURL}" ><?php esc_html_e("Blog URL", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Login URL", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Login URL", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}"><?php esc_html_e("Login URL", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Username", 'ARMember'); ?>">
 													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_USERNAME}" ><?php esc_html_e("Username", 'ARMember'); ?></span>
@@ -316,22 +317,22 @@ $local = apply_filters('arm_get_current_locale',$local);
 													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYABLE_AMOUNT}" ><?php esc_html_e("Payable Amount", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Currency", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}"><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
 												</div>
 												<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Type", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}"><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Gateway", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}"><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Transaction ID", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}"><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Date", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}"><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display User Profile Link", 'ARMember'); ?>">
-													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_PROFILE_LINK}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
+													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_PROFILE_LINK}"><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
 												</div>
 												<div class="arm_shortcode_row armhelptip" title="<?php echo esc_attr__("To Display User's meta field value.", 'ARMember') . ' (' . esc_attr__("Where", 'ARMember') . ' `meta_key` ' . esc_attr__("is meta field name.", 'ARMember') . ')'; ?>">
 													<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_USERMETA_meta_key}"><?php esc_html_e("User Meta Key", 'ARMember');?></span>
@@ -371,7 +372,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 									
 									foreach ($email_notifications_page_language_setting as $language){
 										if(isset($all_supported_language[$language])){ ?>
-											<a class="arm_general_settings_tab arm_general_settings_languages_tab arm_padding_top_0" data-selected-value="<?php echo $language; ?>">&nbsp;<?php echo $all_supported_language[$language]; ?>&nbsp;&nbsp;</a>
+											<a class="arm_general_settings_tab arm_general_settings_languages_tab arm_padding_top_0" data-selected-value="<?php echo esc_attr($language); ?>">&nbsp;<?php echo esc_html($all_supported_language[$language]); ?>&nbsp;&nbsp;</a>
 										<?php } ?>
 									<?php } ?>
 								<div class="armclear"></div>
@@ -381,7 +382,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 								foreach ($email_notifications_page_language_setting as $lan) {
 								?>
 								
-									<tr class="arm_general_settings_multi_languages_tab arm_automated_email_multi_languages_tab arm_width_auto arm_margin_0" data-multi-lang-value="<?php echo $lan; ?>">
+									<tr class="arm_general_settings_multi_languages_tab arm_automated_email_multi_languages_tab arm_width_auto arm_margin_0" data-multi-lang-value="<?php echo esc_attr($lan); ?>">
 										<td class="arm_padding_0">
 											<table class="arm_email_subject_table">
 											<tr class="arm_add_edit_response_subject_message">
@@ -391,7 +392,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 														<?php if($lan==$local){ ?>
 															<input id="arm_message_subject" type="text" data-msg-required="<?php esc_html_e('Message Subject Required', 'ARMember');?>" name="arm_message_subject" value="" >
 														<?php }else{ ?>
-															<input id="arm_message_subject_translated_<?php echo $lan; ?>" type="text" data-msg-required="<?php esc_html_e('Message Subject Required', 'ARMember');?>" name="arm_message_subject_translated[<?php echo $lan; ?>]" value="" >
+															<input id="arm_message_subject_translated_<?php echo esc_attr($lan); ?>" type="text" data-msg-required="<?php esc_html_e('Message Subject Required', 'ARMember');?>" name="arm_message_subject_translated[<?php echo esc_attr($lan); ?>]" value="" >
 														<?php } ?>
 														</div>
 													</td>
@@ -402,23 +403,20 @@ $local = apply_filters('arm_get_current_locale',$local);
 														<div class="arm_font_size_20 arm-black-600 arm_font_weight_500 arm_margin_top_30"><?php esc_html_e('Message', 'ARMember'); ?></div>
 													</td>
 												</tr>
-												<tr class="form-field arm_display_grid arm_grid_col_70_30">
-													<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-														<?php esc_html_e( 'Email Notification Message', 'ARMember' ); ?>
-													</th>
-													<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-														<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
-													</th>
-												</tr>
+												
 												<tr class="form-field arm_auto_message_content">
-													<td class="arm_display_grid arm_grid_col_70_30 arm_padding_0">
+													<td class="arm_email_template_grid arm_grid_col_70_30 arm_padding_0">
 														<div class="arm_email_content_area_left arm_min_height_500">
+															<label class="arm_email_label">
+																<?php esc_html_e( 'Email Notification Message', 'ARMember' ); ?>
+															</label>
 															<?php 
 															if($lan==$local){
 																$arm_message_editor = array('textarea_name' => 'arm_message_content',
 																	'editor_class' => 'arm_message_content',
 																	'media_buttons' => false,
 																	'textarea_rows' => 5,
+																	'wpautop' => false,
 																	'default_editor' => 'html',
 																	'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>'
 																);
@@ -428,6 +426,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 																	'editor_class' => 'arm_message_content_translated_'.$lan,
 																	'media_buttons' => false,
 																	'textarea_rows' => 5,
+																	'wpautop' => false,
 																	'default_editor' => 'html',
 																	'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>'
 																);
@@ -438,9 +437,12 @@ $local = apply_filters('arm_get_current_locale',$local);
 															<span id="arm_comm_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'ARMember');?></span>
 														</div>
 														<div class="arm_email_content_area_right arm_min_height_500">
+															<label class="arm_email_label">
+																<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
+															</label>
 															<div class="arm_constant_variables_wrapper arm_shortcode_wrapper" id="arm_shortcode_wrapper">
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Admin Email", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}" ><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Blogname", 'ARMember'); ?>">
 																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_BLOGNAME}"><?php esc_html_e("Blog Name", 'ARMember'); ?></span>
@@ -449,7 +451,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_BLOGURL}" ><?php esc_html_e("Blog URL", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Login URL", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Login URL", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}" ><?php esc_html_e("Login URL", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Username", 'ARMember'); ?>">
 																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_USERNAME}" ><?php esc_html_e("Username", 'ARMember'); ?></span>
@@ -515,22 +517,22 @@ $local = apply_filters('arm_get_current_locale',$local);
 																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYABLE_AMOUNT}" ><?php esc_html_e("Payable Amount", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Currency", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}" ><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
 																</div>
 																<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Type", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}" ><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Gateway", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}" ><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Transaction ID", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}" ><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Date", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}" ><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display User Profile Link", 'ARMember'); ?>">
-																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_PROFILE_LINK}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
+																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_PROFILE_LINK}" ><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
 																</div>
 																<div class="arm_shortcode_row armhelptip" title="<?php echo esc_attr__("To Display User's meta field value.", 'ARMember') . ' (' . esc_attr__("Where", 'ARMember') . ' `meta_key` ' . esc_attr__("is meta field name.", 'ARMember') . ')'; ?>">
 																	<span class="arm_variable_code arm_communication_email_code" data-code="{ARM_USERMETA_meta_key}"><?php esc_html_e("User Meta Key", 'ARMember');?></span>
@@ -574,7 +576,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 						<tr class="arm_email_notification_note">
 							<th></th>
 							<td class="arm_padding_0">
-								<span class="arm-note-message --alert arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore?></span>
+								<span class="arm-note-message --alert arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore ?></span>
 							</td>
 						</tr>
 						<tr class="arm_membership_plan_selection_row arm_margin_top_5">						
@@ -612,22 +614,18 @@ $local = apply_filters('arm_get_current_locale',$local);
 								</div>
 							</td>
 						</tr>
-						<tr class="form-field arm_margin_top_12 arm_seperate_email_content_for_admin hidden_section arm_display_grid arm_grid_col_70_30">
-							<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-								<?php esc_html_e( 'Message For Admin', 'ARMember' ); ?>
-							</th>
-							<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-								<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
-							</th>
-						</tr>
 						<tr class="arm_seperate_email_content_for_admin hidden_section arm_margin_top_15" >
-							<td class="arm_display_grid arm_grid_col_70_30 arm_margin_bottom_60">
+							<td class="arm_email_template_grid arm_grid_col_70_30 arm_margin_bottom_60">
 								<div class="arm_email_content_area_left arm_min_height_500">
+									<label class="arm_email_label">
+										<?php esc_html_e( 'Message For Admin', 'ARMember' ); ?>
+									</label>
 									<?php 
 									$arm_admin_message_editor = array('textarea_name' => 'arm_admin_message_content',
 										'editor_class' => 'arm_admin_message_content',
 										'media_buttons' => false,
 										'textarea_rows' => 5,
+										'wpautop' => false,
 										'default_editor' => 'html',
 										'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>'
 									);
@@ -636,9 +634,12 @@ $local = apply_filters('arm_get_current_locale',$local);
 									<span id="arm_comm_wp_validate_admin_msg" class="error" style="display:none;"><?php esc_html_e('Message for admin Cannot Be Empty.', 'ARMember');?></span>
 								</div>
 								<div class="arm_email_content_area_right arm_min_height_500">
+									<label class="arm_email_label">
+										<?php esc_html_e( 'Email Template tags', 'ARMember' ); ?>
+									</label>
 									<div class="arm_constant_variables_wrapper arm_shortcode_wrapper" id="arm_shortcode_wrapper">
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Admin Email", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_ADMIN_EMAIL}"><?php esc_html_e("Admin Email", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Blogname", 'ARMember'); ?>">
 											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_BLOGNAME}"><?php esc_html_e("Blog Name", 'ARMember'); ?></span>
@@ -647,7 +648,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_BLOGURL}" ><?php esc_html_e("Blog URL", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Login URL", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Login URL", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_LOGIN_URL}"><?php esc_html_e("Login URL", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Username", 'ARMember'); ?>">
 											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_USERNAME}" ><?php esc_html_e("Username", 'ARMember'); ?></span>
@@ -704,22 +705,22 @@ $local = apply_filters('arm_get_current_locale',$local);
 											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYABLE_AMOUNT}" ><?php esc_html_e("Payable Amount", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Currency", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_CURRENCY}" ><?php esc_html_e('Currency', 'ARMember'); ?> </span>                    
 										</div>
 										<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Type", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_TYPE}" ><?php esc_html_e("Payment Type", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip arm_no_bank_notification" title="<?php esc_html_e("Display Payment Gateway", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_GATEWAY}" ><?php esc_html_e("Payment Gateway", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Transaction ID", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_TRANSACTION_ID}" ><?php esc_html_e("Transaction ID", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Payment Date", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_MESSAGE_PAYMENT_DATE}" ><?php esc_html_e("Payment Date", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display User Profile Link", 'ARMember'); ?>">
-											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_PROFILE_LINK}" title="<?php esc_html_e("Click to add shortcode in textarea", 'ARMember'); ?>"><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
+											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_PROFILE_LINK}" ><?php esc_html_e("User Profile Link", 'ARMember'); ?></span>
 										</div>
 										<div class="arm_shortcode_row armhelptip" title="<?php echo esc_attr__("To Display User's meta field value.", 'ARMember') . ' (' . esc_attr__("Where", 'ARMember') . ' `meta_key` ' . esc_attr__("is meta field name.", 'ARMember') . ')'; ?>">
 											<span class="arm_variable_code arm_admin_communication_email_code" data-code="{ARM_USERMETA_meta_key}"><?php esc_html_e("User Meta Key", 'ARMember');?></span>
@@ -764,7 +765,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 		</table>
 	</div>
 		<div class="arm_submit_btn_container">		
-			<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="display: none;float: <?php echo (is_rtl()) ? 'right' : '';?>;" width="20" height="20" />
+			<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="display: none;float: <?php echo (is_rtl()) ? 'right' : '';?>;" width="20" height="20" />
 			<input type="hidden" id="arm_message_id_box" name="edit_id" value="<?php echo esc_attr($mid);?>" />
 			<button class="arm_cancel_btn add_new_message_close_btn" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 			<button class="arm_cancel_btn reset_befault_btn" id="arm_email_template_reset_default" type="button"><?php esc_html_e('Reset Default', 'ARMember'); ?></button>
@@ -830,7 +831,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 								<tr class="arm_email_notification_note">
 									<th></th>
 									<td class="arm_padding_0">	
-										<span class="arm-note-message --warning arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore?></span>
+										<span class="arm-note-message --warning arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore ?></span>
 									</td>
 								</tr>
 								<tr class="form-field arm_edit_message_content_row">
@@ -843,6 +844,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 											'editor_class' => 'arm_message_content',
 											'media_buttons' => false,
 											'textarea_rows' => 5,
+											'wpautop' => false,
 											'default_editor' => 'html',
 											'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 										);
@@ -950,20 +952,20 @@ $local = apply_filters('arm_get_current_locale',$local);
 									}
 									array_unshift($email_notifications_page_language_setting,$local);
 									foreach ($email_notifications_page_language_setting as $language){ ?>
-										<a class="arm_general_settings_tab arm_general_settings_languages_tab_standard" data-selected-value="<?php echo $language; ?>">&nbsp;<?php echo $all_supported_language[$language] ?>&nbsp;&nbsp;</a>
+										<a class="arm_general_settings_tab arm_general_settings_languages_tab_standard" data-selected-value="<?php echo esc_attr($language); ?>">&nbsp;<?php echo esc_html($all_supported_language[$language]) ?>&nbsp;&nbsp;</a>
 									<?php } ?>
 								<div class="armclear"></div>
 								</div>
 								<?php 
 								foreach ($email_notifications_page_language_setting as $lan) { ?>
-								<tr class="arm_general_settings_multi_languages_standard_tab arm_width_auto" data-multi-lang-value="<?php echo $lan; ?>">
+								<tr class="arm_general_settings_multi_languages_standard_tab arm_width_auto" data-multi-lang-value="<?php echo esc_attr($lan); ?>">
 									<div class="">
 										<th><?php esc_html_e('Subject', 'ARMember'); ?></th>
 										<td>
 											<?php if($local==$lan){ ?>
 												<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject" id="arm_template_subject" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'ARMember');?>"/>
 											<?php }else{ ?>
-												<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject_translated[<?php echo $lan; ?>]" id="arm_template_subject_translated_<?php echo $lan; ?>" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'ARMember');?>"/>
+												<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject_translated[<?php echo esc_attr($lan); ?>]" id="arm_template_subject_translated_<?php echo esc_attr($lan); ?>" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'ARMember');?>"/>
 											<?php } ?>
 										</td>
 									</div>
@@ -979,6 +981,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 													'editor_class' => 'arm_message_content',
 													'media_buttons' => false,
 													'textarea_rows' => 5,
+													'wpautop' => false,
 													'default_editor' => 'html',
 													'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 												);
@@ -989,6 +992,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 													'editor_class' => 'arm_message_content_translated_'.$lan,
 													'media_buttons' => false,
 													'textarea_rows' => 5,
+													'wpautop' => false,
 													'default_editor' => 'html',
 													'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 												);
@@ -1088,7 +1092,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 									<div>
 										<th></th>
 										<td>	
-											<span class="arm-note-message --warning"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore?></span>
+											<span class="arm-note-message --warning"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore ?></span>
 										</td>
 									</div>
 								</tr>
@@ -1109,7 +1113,7 @@ $local = apply_filters('arm_get_current_locale',$local);
 				</td>
 				<td class="popup_content_btn popup_footer">
 					<div class="popup_content_btn_wrapper">
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_temp" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;" width="20" height="20" />
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_temp" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;" width="20" height="20" />
 						<button class="arm_cancel_btn edit_template_close_btn" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 						<button class="arm_cancel_btn reset_befault_btn" id="arm_email_template_reset_default" type="button" onclick="document.getElementById('arm_confirm_box_reset_template_confirm_box')"><?php esc_html_e('Reset Default', 'ARMember'); ?></button>
 						<button class="arm_save_btn" id="arm_email_template_submit" type="submit"><?php esc_html_e('Save', 'ARMember');?></button>

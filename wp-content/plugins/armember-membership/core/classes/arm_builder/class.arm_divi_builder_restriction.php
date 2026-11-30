@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+ 
 if (!class_exists('ARM_lite_divi_builder_restriction')) {
 	class ARM_lite_divi_builder_restriction{
 
@@ -230,7 +232,7 @@ if (!class_exists('ARM_lite_divi_builder_restriction')) {
 		}
 
 		function getDeviceType() {
-			$userAgent = strtolower($_SERVER['HTTP_USER_AGENT']);
+			$userAgent = strtolower($_SERVER['HTTP_USER_AGENT']);  //phpcs:ignore
 
 			if (preg_match('/mobile|iphone|ipod|android.*mobile|blackberry|opera mini|windows phone/i', $userAgent)) {
 				return 'mobile';
@@ -263,8 +265,8 @@ if (!function_exists('arm_membership_plans')) {
 			}
 		}
 		$plans['any_plan'] = esc_html__( 'Any Plan', 'armember-membership' );
-		$plans['unregistered'] = esc_html__( 'Non Loggedin Users', 'armember-membership' );
-		$plans['registered'] = esc_html__( 'Loggedin Users', 'armember-membership' );
+		$plans['unregistered'] = esc_html__( 'Non Logged-In Users', 'armember-membership' );
+		$plans['registered'] = esc_html__( 'Logged-In Users', 'armember-membership' );
 		return $plans;
 	}
 }

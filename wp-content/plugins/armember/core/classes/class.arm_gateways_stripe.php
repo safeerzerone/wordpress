@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_Stripe')) {
 
@@ -20,6 +21,19 @@ if (!class_exists('ARM_Stripe')) {
             add_filter('arm_refund_payment_subscription_stripe',array($this,'arm_refund_payment_subscription'),10,2);
 
             add_filter('arm_display_refund_button_from_outside',array($this,'arm_display_refund_button_from_outside'),10,2);
+
+            add_filter('arm_modify_return_data_for_coupon',array($this,'arm_stripe_modify_return_data_for_coupon_func'),10,5);
+        }
+
+        function arm_stripe_modify_return_data_for_coupon_func($arm_return_data,$payment_gateway,$arm_user_selected_payment_cycle,$final_amount,$arm_plan_amt){
+            if($payment_gateway == 'stripe')
+            {
+                $arm_return_data['arm_plan_obj']->options['payment_cycles'][$arm_user_selected_payment_cycle]['cycle_amount'] = $arm_plan_amt;
+    
+                $arm_return_data['arm_subscription_plan_options']['payment_cycles'][$arm_user_selected_payment_cycle]['cycle_amount'] = $arm_plan_amt;
+            }
+
+            return $arm_return_data;
         }
 
         function arm_display_refund_button_from_outside($display,$pg)
@@ -42,7 +56,7 @@ if (!class_exists('ARM_Stripe')) {
             {
                 $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
                 $stripe_options = $all_payment_gateways['stripe'];
-                $currency = $arm_payment_gateways->arm_get_global_currency();
+                $currency = !empty($arm_refund_data['arm_currency']) ? $arm_refund_data['arm_currency'] : $arm_payment_gateways->arm_get_global_currency();
                 $arm_stripe_secret_key = "";
                 if ($stripe_options['stripe_payment_mode'] == 'live') {
                     $arm_stripe_secret_key = $stripe_options['stripe_secret_key'];
@@ -64,7 +78,7 @@ if (!class_exists('ARM_Stripe')) {
                         $arm_stripe_invoices_response = wp_remote_get($arm_invoices_url, $arm_subs_data);
                         if(!empty($arm_stripe_invoices_response))
                         {
-                            $arm_stripe_invoice_response = json_decode($arm_stripe_invoices_response['body']);
+                            $arm_stripe_invoice_response = json_decode($arm_stripe_invoices_response['body'],true);
                             $arm_transaction_id = !empty($arm_stripe_invoice_response['charge']) ? $arm_stripe_invoice_response['charge'] : '';
                         }
                     }
@@ -220,9 +234,9 @@ if (!class_exists('ARM_Stripe')) {
                     if(isset($request_data['arm_pay_thgough_mpayment']) && $request_data['arm_plan_type']=='recurring' && is_user_logged_in())
                     {
                         $current_user_id = get_current_user_id();
-                        $current_user_plan_ids = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                        $current_user_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                         $current_user_plan_ids = !empty($current_user_plan_ids) ? $current_user_plan_ids : array();
-                        $Current_M_PlanData = get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
+                        $Current_M_PlanData = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
                         $Current_M_PlanDetails = $Current_M_PlanData['arm_current_plan_detail'];
                         if (!empty($current_user_plan_ids)) {
                             if(in_array($plan_id, $current_user_plan_ids) && !empty($Current_M_PlanDetails))
@@ -348,13 +362,25 @@ if (!class_exists('ARM_Stripe')) {
                         {
                             unset($charge_details['coupon_details']);
                         }
+                        $rec_opt = $plan->prepare_recurring_data($payment_cycle);
+                        $arm_is_trial = '1';
+                        $amount = $rec_opt['trial']['amount'];
+
+                        $trial_amount = $rec_opt['trial']['amount'];
+                        $trial_period = $rec_opt['trial']['period'];
+                        $trial_interval = $rec_opt['trial']['interval'];
+                        $extraParam['trial'] = array(
+                            'amount' => $trial_amount,
+                            'period' => $trial_period,
+                            'interval' => $trial_interval,
+                        );
                     }
                 } else if ($payment_mode == 'manual_subscription') {
                     $rec_opt = $plan->prepare_recurring_data($payment_cycle);
                     $allow_trial = true;
                     if (is_user_logged_in()) {
                         $user_id = get_current_user_id();
-                        $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                         if (!empty($user_plan)) {
                             $allow_trial = false;
@@ -605,8 +631,8 @@ if (!class_exists('ARM_Stripe')) {
                 $form = new ARM_Form('slug', $formSlug);
                 $plan = ($arm_pro_ration_feature->isProRationFeature && !empty( $arm_return_data['arm_is_prorated'] ) && !empty($arm_return_data['arm_plan_obj'])) ? $arm_return_data['arm_plan_obj'] : new ARM_Plan($subscriptionPlanID);
                 $recurring_data = $plan->prepare_recurring_data($payment_cycle);
-
-                $amount = $recurring_data['trial']['amount'];
+                
+                $amount = !empty($arm_return_data['arm_trial_data']['amount']) ? $arm_return_data['arm_trial_data']['amount'] : 0;
                 $amount = str_replace(",", "", $amount);
 
                 $trial_period = $recurring_data['trial']['period'];
@@ -663,11 +689,13 @@ if (!class_exists('ARM_Stripe')) {
                 }
 
                 $amount = str_replace(",", "", $amount);
+                $amount = number_format((float) $amount, $arm_currency_decimal, '.', '');
 
                 if(!empty($arm_pro_ration_feature->isProRationFeature) && !empty( $arm_return_data['arm_is_prorated'] ) ){
                     $request_data['tax_percentage'] = 0;
                 }
 
+                $tax_display_type = !empty($arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag']) ? $arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag'] : 0; 
                 
                 if($request_data['tax_percentage'] > 0 ) {
                     
@@ -678,7 +706,8 @@ if (!class_exists('ARM_Stripe')) {
                         $tax_amount = ($request_data['tax_percentage'] * $amount)/100;
                         $tax_amount= number_format((float) $tax_amount, $arm_currency_decimal, '.', '');
                         $tax_amount = $arm_payment_gateways->arm_amount_set_separator($currency, $tax_amount);
-                        $amount = $amount + $tax_amount;
+                        $tax_amount = str_replace(",", "", $tax_amount);
+                        $amount = (float)$amount + $tax_amount;
                     }
                     else
                     {
@@ -687,10 +716,10 @@ if (!class_exists('ARM_Stripe')) {
                         $tax_amount= number_format((float) $tax_amount, $arm_currency_decimal, '.', '');
                     }
                     $charge_details['tax_amount'] = $tax_amount;
+                    $charge_details['tax_type'] = empty($tax_display_type) ? 'excluded' : 'included';
                 }
-
                 $amount = number_format((float) $amount, $arm_currency_decimal, '.', '');
-                  $extraParam['paid_amount'] = $amount;
+                $extraParam['paid_amount'] = $amount;
 
                 $zero_demial_currencies = $arm_payment_gateways->arm_stripe_zero_decimal_currency_array();
                 if (!empty($amount)) {
@@ -791,9 +820,9 @@ if (!class_exists('ARM_Stripe')) {
 
                 $user_id = $entry_data['arm_user_id'];
                 $setup_id = $posted_data['setup_id'];
-                $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                 
-                $arm_pro_rata_return_data = !empty($entry_data['arm_return_data'] ) ? maybe_unserialize( $entry_data['arm_return_data'] ) : array();
+                $arm_pro_rata_return_data = !empty($entry_data['arm_return_data'] ) ? arm_maybe_unserialize( $entry_data['arm_return_data'] ) : array();
 
                 $arm_user_old_plan = (!empty($entry_values['arm_user_old_plan'])) ? explode(',', $entry_values['arm_user_old_plan']) : array();
 
@@ -806,7 +835,7 @@ if (!class_exists('ARM_Stripe')) {
                 $setup_detail = $arm_membership_setup->arm_get_membership_setup($setup_id);
 
                 $plan_id = !empty($arm_return_data['arm_plan_id']) ? $arm_return_data['arm_plan_id'] : 0;
-                $plan = !empty($arm_return_data['arm_plan_obj']) ? $arm_return_data['arm_plan_obj'] : array();
+                $plan = !empty($arm_return_data['arm_plan_obj']) ? $arm_return_data['arm_plan_obj'] : new ARM_Plan($plan_id);
                 if(empty($plan_id)){
                     $plan_id = (!empty($posted_data['_subscription_plan'])) ? $posted_data['_subscription_plan'] : 0;
                     $plan = ($arm_pro_ration_feature->isProRationFeature && !empty($arm_return_data['arm_plan_obj'])) ? $arm_return_data['arm_plan_obj'] : new ARM_Plan($plan_id);
@@ -815,7 +844,10 @@ if (!class_exists('ARM_Stripe')) {
                 $arm_plan_is_recurring = $plan->is_recurring();
 
                 if (isset($plan->options['payment_cycles']) && !empty($plan->options['payment_cycles'])) {
-                    $payment_cycle_key = !empty($plan->options['payment_cycles'][$payment_cycle]['cycle_key']) ? $plan->options['payment_cycles'][$payment_cycle]['cycle_key'] : $payment_cycle ;
+                    $cycle_key = !empty($plan->options['payment_cycles'][$payment_cycle]['cycle_key']) ? $plan->options['payment_cycles'][$payment_cycle]['cycle_key'] : '';
+                    
+                    $payment_cycle_key = isset($cycle_key) ? $cycle_key : $payment_cycle;
+
                     if (!empty($setup_detail['setup_modules']['modules']['stripe_plans'][$plan_id])) {
                         if (is_array($setup_detail['setup_modules']['modules']['stripe_plans'][$plan_id])) {
                             if (isset($setup_detail['setup_modules']['modules']['stripe_plans'][$plan_id][$payment_cycle_key])) {
@@ -842,6 +874,10 @@ if (!class_exists('ARM_Stripe')) {
                         $posted_data['stripePlanID'] = '';
                     }
                 }
+                $stripePlanID = $posted_data['stripePlanID'];
+                $stripePlanID = apply_filters('arm_modify_stripe_plan_id', $stripePlanID, $plan_id, $payment_cycle, $setup_id, $user_id, $entry_id,$arm_return_data);
+                $posted_data['stripePlanID'] = $stripePlanID;
+                
 
                 if ($arm_plan_is_recurring) {
                     $payment_mode = !empty($arm_return_data['arm_payment_mode']) ? $arm_return_data['arm_payment_mode'] : 'manual_subscription';
@@ -960,12 +996,24 @@ if (!class_exists('ARM_Stripe')) {
 
                     //-------------------------
 
-                    $tax_display_type = !empty($arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag']) ? $arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag'] : 0;
+                    $tax_display_type = !empty($arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag']) ? $arm_return_data['arm_tax_data']['arm_tax_include_exclude_flag'] : 0;                   
                     if($payment_mode == 'auto_debit_subscription'){
                         $stripePlanID = $posted_data['stripePlanID'];
 
                         if (!empty($stripePlanID)) {
                             $charge_details['plan'] = $stripePlanID;
+                        }
+                        else{
+                            $arm_selected_payment_plan = $posted_data['subscription_plan'];
+                            $arm_selected_payment_cycle = $posted_data['payment_cycle_'.$arm_selected_payment_plan];
+                            
+                            $arm_subscribe_plan_cycles = array();
+                            array_push($arm_subscribe_plan_cycles, $plan->options['payment_cycles'][$arm_selected_payment_cycle]);
+
+                            $arm_new_stripe_subscribe_plans = $this->arm_stripe_get_stripe_plan($arm_selected_payment_plan, $arm_subscribe_plan_cycles);
+
+
+                            $charge_details['plan'] = $arm_new_stripe_subscribe_plans[0];
                         }
 
                         if($amount > 0 && $arm_coupon_on_each_subscriptions == 1){
@@ -992,6 +1040,7 @@ if (!class_exists('ARM_Stripe')) {
                                 $tax_amount = number_format((float)$tax_amount, $arm_currency_decimal, '.','');
                             }
                             $charge_details['tax_amount'] = $tax_amount;
+                            $charge_details['tax_type'] = empty($tax_display_type) ? 'excluded' : 'included';
                         }
 
                         $amount = apply_filters("arm_update_coupon_discount_amount_external", $amount, $coupon_amount, $discount_amt );
@@ -1005,7 +1054,6 @@ if (!class_exists('ARM_Stripe')) {
                             $allow_trial = true;
                             $arm_is_trial = '1';
                             $amount = $rec_opt['trial']['amount'];
-
                             $trial_amount = $rec_opt['trial']['amount'];
                             $trial_period = $rec_opt['trial']['period'];
                             $trial_interval = $rec_opt['trial']['interval'];
@@ -1015,11 +1063,22 @@ if (!class_exists('ARM_Stripe')) {
                                 'period' => $trial_period,
                                 'interval' => $trial_interval,
                             );
+                            $extraParam['arm_is_trial'] = 1;
                         } else {
                             $allow_trial = false;
-                        }
-
-                        if ($plan->has_trial_period() && $plan_action == 'new_subscription') {
+                        }                       
+                        if ($plan->has_trial_period() && $plan_action == 'new_subscription' && !empty($payment_gateway_options['stripe_payment_method']) && ($payment_gateway_options['stripe_payment_method'] != "checkout")) {
+                            if(!empty($rec_opt['trial'])){
+                                $trial_amount = $rec_opt['trial']['amount'];
+                                $trial_period = $rec_opt['trial']['period'];
+                                $trial_interval = $rec_opt['trial']['interval'];
+                                $extraParam['trial'] = array(
+                                    'amount' => $trial_amount,
+                                    'period' => $trial_period,
+                                    'interval' => $trial_interval,
+                                );
+                                $extraParam['arm_is_trial'] = 1;
+                            }
                             if(empty($arm_coupon_on_each_subscriptions))
                             {
                                 unset($charge_details['coupon_details']);
@@ -1031,12 +1090,12 @@ if (!class_exists('ARM_Stripe')) {
                         $allow_trial = true;
                         if (is_user_logged_in()) {
                             $user_id = get_current_user_id();
-                            $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                             if (!empty($user_plan) && empty($arm_return_data['arm_is_prorated'])) {
                                 $allow_trial = false;
                             }
-                        }                  
+                        }
 
                         if ($plan->has_trial_period() && $allow_trial) {
                             $allow_trial = true;
@@ -1284,12 +1343,15 @@ if (!class_exists('ARM_Stripe')) {
                     $charge_details['email'] = sanitize_user($entry_email);
                     $extraParam['arm_is_trial'] = $arm_is_trial;
                     $charge_details['extraVars'] = $extraParam;
+
+                    do_action('arm_payment_log_entry', 'stripe', 'Final Extra vars', 'armember', $extraParam, $arm_debug_payment_log_id); 
                 //-------------------------------------------------------------
                 $arm_stripe_avail_payment_methods = array();
                 $arm_stripe_avail_payment_methods = apply_filters( 'arm_get_available_stripe_payment_methods',$arm_stripe_avail_payment_methods);   
                 
-                if(!empty($posted_data['stripe_payment_method']) && !empty($arm_stripe_avail_payment_methods) && is_array($arm_stripe_avail_payment_methods) && array_key_exists($posted_data['stripe_payment_method'],$arm_stripe_avail_payment_methods))
+                if(!empty($payment_gateway_options['stripe_payment_method']) && ($payment_gateway_options['stripe_payment_method'] == "checkout"))
                 {
+                    $posted_data['stripe_payment_method'] = 'checkout';
                     $payment_done = apply_filters( 'arm_stripe_process_other_payment_method', $posted_data, $arm_return_data, $payment_gateway, $payment_gateway_options, $charge_details,$entry_values,$entry_id);
                     return $payment_done;
                     exit;
@@ -1305,7 +1367,7 @@ if (!class_exists('ARM_Stripe')) {
                 }
 
                 $stripe_response = array();
-                $stripe_error_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry something went wrong while processing payment with Stripe.', 'ARMember');
+                $stripe_error_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry, something went wrong while processing your payment with Stripe.', 'ARMember');
                 $payment_done = array('status' => FALSE, 'error' => $stripe_error_msg, 'gateway' => 'stripe');
                 if (!empty($charge_details)) {
                     $extraVars = array();
@@ -1331,6 +1393,7 @@ if (!class_exists('ARM_Stripe')) {
                    //$plan = new ARM_Plan($plan_id);
                     $update_payment = false;
                     $stripe_response1 = $stripe_response = array();
+                    $extraVars1 = array();
                     if( ($plan_action == 'new_subscription' || $arm_pro_ration_feature->isProRationFeature) && $plan->is_recurring() && $payment_mode == 'auto_debit_subscription' && $plan->has_trial_period() ) {
                         $opt_trial = $plan->options['trial'];
                         $stripe_response1['message_error'] = array();
@@ -1339,7 +1402,6 @@ if (!class_exists('ARM_Stripe')) {
                                 $charge_details1 = self::arm_prepare_stripe_charge_details_for_single_payment($posted_data, $setup_id, $payment_cycle,$arm_return_data);
 
                             if (!empty($charge_details1)) {
-                                $extraVars1 = array();
                                 if (isset($charge_details1['extraVars'])) {
                                     $extraVars1 = $charge_details1['extraVars'];
                                     unset($charge_details1['extraVars']);
@@ -1364,7 +1426,7 @@ if (!class_exists('ARM_Stripe')) {
                                     $update_payment = true;
                                 }
                             } else {
-                                $stripe_response1['message_error'] = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry something went wrong while processing payment with Stripe.', 'ARMember');
+                                $stripe_response1['message_error'] = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry, something went wrong while processing your payment with Stripe.', 'ARMember');
                                 
                             }
                         }
@@ -1488,14 +1550,59 @@ if (!class_exists('ARM_Stripe')) {
 
                 $stripe_options = $arm_cancel_subscription_data['payment_gateway_options'];
 
-                if( isset( $stripe_options['stripe_payment_method'] ) && 'popup' == $stripe_options['stripe_payment_method'] ){
-                    global $arm_stripe_sca;
+                //get subscription data first if subscription is already cancelled or not
+                $is_already_cancelled = false;
+                if(!empty($arm_subscr_id))
+                {
 
+                    if ($stripe_options['stripe_payment_mode'] == 'live') {
+                        $arm_stripe_secret_key = $stripe_options['stripe_secret_key'];
+                    } else {
+                        $arm_stripe_secret_key = $stripe_options['stripe_test_secret_key'];
+                    }
+
+                    if(str_contains($arm_subscr_id,'sub_sched')){
+                        $arm_stripe_api_url = 'https://api.stripe.com/v1/subscription_schedules/' . $arm_subscr_id;
+                    }
+                    else{
+                        $arm_stripe_api_url = "https://api.stripe.com/v1/subscriptions/".$arm_subscr_id;
+                    }
+                    
+                    $arm_stripe_plan_headers = array(
+                        'Authorization' => 'Bearer '.$arm_stripe_secret_key
+                    );
+
+                    $arm_stripe_plan_data = array('method' => 'GET', 'headers' => $arm_stripe_plan_headers, 'timeout' => '10');
+
+                    $arm_get_stripe_subscription_response = wp_remote_request($arm_stripe_api_url, $arm_stripe_plan_data);
+
+                    if(!is_wp_error($arm_get_stripe_subscription_response))
+                    {
+                        $arm_get_stripe_subscription_body = wp_remote_retrieve_body($arm_get_stripe_subscription_response);
+                        $arm_stripe_subscription_data = json_decode($arm_get_stripe_subscription_body, true);
+    
+                        do_action('arm_payment_log_entry', 'stripe', 'get cancel subscription data response ', 'armember', $arm_get_stripe_subscription_response, $arm_debug_payment_log_id); 
+
+                        if(!empty($arm_stripe_subscription_data['status']) && $arm_stripe_subscription_data['status'] == "canceled")
+                        {
+                            $is_already_cancelled = true;
+                            $arm_subscription_cancel_msg = '';
+                        }
+                        do_action('arm_general_log_entry', 'cron', 'Subscription status of user $user_id, plan $plan_id', 'armember', "Subscription status of user $user_id, plan $plan_id: " . $is_already_cancelled);
+                    }
+
+                }
+
+                do_action('arm_payment_log_entry', 'stripe', 'cancel subscription status ', 'armember', $is_already_cancelled, $arm_debug_payment_log_id); 
+
+                if( isset( $stripe_options['stripe_payment_method'] ) && 'popup' == $stripe_options['stripe_payment_method'] && !$is_already_cancelled ){
+                    global $arm_stripe_sca;
+                    do_action('arm_payment_log_entry', 'stripe', 'cancel subscription method ', 'armember', $stripe_options['stripe_payment_method'], $arm_debug_payment_log_id); 
                     $arm_stripe_sca->arm_cancel_stripe_sca_subscription($arm_cancel_subscription_data);
                     return;
                 }
 
-                if($arm_payment_mode == "auto_debit_subscription"){
+                if($arm_payment_mode == "auto_debit_subscription" && !$is_already_cancelled ){
 
                     if(!empty($arm_subscr_id)){
                         if (file_exists(MEMBERSHIP_DIR . "/lib/Stripe/vendor/autoload.php")) {
@@ -1607,7 +1714,7 @@ if (!class_exists('ARM_Stripe')) {
             do_action('arm_payment_log_entry', 'stripe', 'Payment Data', 'armember', $arm_debug_log_data_log, $arm_debug_payment_log_id); 
 
             $errors = array();
-            $err_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry something went wrong while processing payment with Stripe.', 'ARMember');
+            $err_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry, something went wrong while processing your payment with Stripe.', 'ARMember');
             $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
             if (isset($all_payment_gateways['stripe']) && !empty($all_payment_gateways['stripe'])) {
                 if (file_exists(MEMBERSHIP_DIR . "/lib/Stripe/vendor/autoload.php")) {
@@ -1630,11 +1737,13 @@ if (!class_exists('ARM_Stripe')) {
                 $coupon_details = isset($charge_details['coupon_details']) ? $charge_details['coupon_details'] : array();
                 $customer_email = isset($charge_details['email']) ? $charge_details['email'] : '';
                 $tax_percentage = isset($charge_details['tax_percentage']) ? number_format((float)$charge_details['tax_percentage'], $arm_currency_decimal, '.',''): 0;
+                $tax_applied_type = isset($charge_details['tax_type']) ? $charge_details['tax_type'] : 'excluded';
                 unset($charge_details['expire_date']);
                 unset($charge_details['plan_action']);
                 unset($charge_details['coupon_details']);
                 unset($charge_details['email']);
                 unset($charge_details['tax_percentage']);
+                unset($charge_details['tax_type']);
 
                try {
                     if (isset($charge_details['plan']) && !empty($charge_details['plan'])) {
@@ -1768,7 +1877,7 @@ if (!class_exists('ARM_Stripe')) {
                                 $charge_details['coupon'] = $coupon_code;
                             }
 
-                            if(!empty($tax_percentage) && empty($charge_details['extraVars']['arm_tax_include_exclude_flag'])){
+                            if(!empty($tax_percentage) && $tax_applied_type != 'included') {
                                 //Create Tax Rate
                                 $armCreateTax = $new_cust->taxRates->create([
                                     'display_name' => 'Tax',
@@ -1841,14 +1950,14 @@ if (!class_exists('ARM_Stripe')) {
                         $actual_error = !empty($actual_error) ? $actual_error.' '.$arm_help_link : '';
                         if (isset($actual['error']['code']) && $actual['error']['code'] == 'card_declined') {
                             $card_err_msg = $arm_global_settings->common_message['arm_credit_card_declined'];
-                            $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Your Card is declined.', 'ARMember');
+                            $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Your card was declined.', 'ARMember');
                         } else {
                             $card_err_msg = $arm_global_settings->common_message['arm_invalid_credit_card'];
-                            $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Please enter correct card details.', 'ARMember');
+                            $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Please enter valid card details.', 'ARMember');
                         }
                     } else {
                         $card_err_msg = $arm_global_settings->common_message['arm_credit_card_declined'];
-                        $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Your Card is declined.', 'ARMember');
+                        $card_err_msg = (!empty($card_err_msg)) ? $card_err_msg : esc_html__('Your card was declined.', 'ARMember');
                     }
                     if($arm_stripe_enable_debug_mode == '1')
                     {
@@ -1946,9 +2055,9 @@ if (!class_exists('ARM_Stripe')) {
             /**
              * Need to set web-hook url like this (ie. http://sitename.com/?arm-listener=arm_stripe_api)
              */
-            if (isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_stripe_api', 'arm_stripe_notify', 'stripe'))) {
+            if (isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_stripe_api', 'arm_stripe_notify', 'stripe'))) { //phpcs:ignore
                 
-                do_action('arm_payment_log_entry', 'stripe', 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id);
+                do_action('arm_payment_log_entry', 'stripe', 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id); //phpcs:ignore
                  
                 $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
                 if (isset($all_payment_gateways['stripe']) && !empty($all_payment_gateways['stripe'])) {
@@ -1991,6 +2100,69 @@ if (!class_exists('ARM_Stripe')) {
                             $subscription_id = $invoice->id; //Returns Subscription ID
                             $arm_transaction_id = !empty($invoice->latest_invoice) ? $invoice->latest_invoice : ''; //Returns Invoice ID
 
+                            
+                                if(str_starts_with($subscription_id, 'in_') === true)
+                                {
+                                    $arm_transaction_id = $subscription_id;
+                                }
+                                if(str_starts_with($subscription_id, 'sub_') !== true)
+                                {
+                                    $arm_inv_sub_id = '';
+                                    //check if invoice->subscription is exists
+                                    if (!empty($invoice->subscription) && is_string($invoice->subscription)) {
+                                        $arm_inv_sub_id = $invoice->subscription;
+                                    }
+
+                                    //check if subscription is empty from last condition and parent subscription data exists inside parent data
+                                    if(empty($arm_inv_sub_id) && !empty($invoice->parent) && !empty($invoice->parent->subscription_details) && !empty($invoice->parent->subscription_details->subscription) && is_string($invoice->parent->subscription_details->subscription) )
+                                    {
+                                        $arm_inv_sub_id = $invoice->parent->subscription_details->subscription;
+                                    }
+
+                                    //still subscription not found on parent data check on lines data
+                                    if (empty($arm_inv_sub_id) && !empty($invoice->lines) && !empty($invoice->lines->data) && is_array($invoice->lines->data) ){
+                                        foreach ($invoice->lines->data as $arm_inv_line) {
+                                            if (!empty($arm_inv_line->parent)
+                                                && !empty($arm_inv_line->parent->subscription_item_details)
+                                                && !empty($arm_inv_line->parent->subscription_item_details->subscription)) {
+                                                $arm_inv_sub_id = $arm_inv_line->parent->subscription_item_details->subscription;
+                                                break;
+                                            }
+                                            if (!empty($arm_inv_line->subscription) && is_string($arm_inv_line->subscription)) {
+                                                $arm_inv_sub_id = $arm_inv_line->subscription;
+                                                break;
+                                            }
+                                        }
+                                    }
+
+                                    /* Never replace a valid value with an empty one. */
+                                    if (!empty($arm_inv_sub_id) && str_starts_with($arm_inv_sub_id, 'sub_')) {
+                                        $subscription_id = $arm_inv_sub_id;
+                                    }
+                                }
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice Invoice ID', 'payment_gateway', $arm_transaction_id, $arm_debug_payment_log_id);
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice Subscription ID', 'payment_gateway', $subscription_id, $arm_debug_payment_log_id);
+                            if(empty($entry_id)){
+                                $member_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE (`arm_transaction_id`=%s OR `arm_token`=%s) AND `arm_payment_gateway`=%s ORDER BY `arm_log_id` DESC",$subscription_id,$subscription_id,'stripe'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice member data', 'payment_gateway', $member_data, $arm_debug_payment_log_id);
+
+                                $user_id = !empty($member_data['arm_user_id']) ? $member_data['arm_user_id'] : '';
+                                $plan_id = !empty($member_data['arm_plan_id']) ? $member_data['arm_plan_id'] : '';
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice user ID', 'payment_gateway', $user_id, $arm_debug_payment_log_id);
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice plan ID', 'payment_gateway', $plan_id, $arm_debug_payment_log_id);
+                                
+                                $arm_entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`,`arm_entry_email` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_user_id`=%d AND `arm_plan_id`=%d ORDER BY `arm_entry_id` DESC LIMIT 0,1",$user_id,$plan_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                                
+                                do_action('arm_payment_log_entry', 'stripe', 'webhook generated invoice entry data', 'payment_gateway', $arm_entry_data, $arm_debug_payment_log_id);
+
+                                $entry_id = !empty($arm_entry_data->arm_entry_id) ? $arm_entry_data->arm_entry_id : '';
+                                $entry_email = !empty($arm_entry_data->arm_entry_email) ? $arm_entry_data->arm_entry_email : '';
+                            }
 
                             $arm_debug_log_data = array(
                                 'custom_data' => $customs,
@@ -2035,17 +2207,17 @@ if (!class_exists('ARM_Stripe')) {
                                 $extraVars = $payLog_data['arm_extra_vars'];
                                 $tax_percentage = $tax_amount = 0;
                                 if(isset($extraVars) && !empty($extraVars)){
-                                    $unserialized_extravars = maybe_unserialize($extraVars);
+                                    $unserialized_extravars = arm_maybe_unserialize($extraVars);
                                     $tax_percentage = (isset($unserialized_extravars['tax_percentage']) && $unserialized_extravars['tax_percentage'] != '' )? $unserialized_extravars['tax_percentage'] : 0;
                                 }
 
                                 if (!empty($user_info)) {
                                     $user_id = $user_info->ID;
-                                    $userPlan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                    $userPlan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                     $userPlan = !empty($userPlan) ? $userPlan : array();
 
                                     $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                     $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -2053,7 +2225,7 @@ if (!class_exists('ARM_Stripe')) {
                                     $planDetail = $planData['arm_current_plan_detail'];
                                     $tax_amount = 0;
 
-                                    $arm_subscription_plan_options =  !empty($planDetail['arm_subscription_plan_options']) ? maybe_unserialize( $planDetail['arm_subscription_plan_options'] ) : array(); //phpcs:ignore
+                                    $arm_subscription_plan_options =  !empty($planDetail['arm_subscription_plan_options']) ? arm_maybe_unserialize( $planDetail['arm_subscription_plan_options'] ) : array(); //phpcs:ignore
                                     $arm_subscription_plan_options_payment_failed_action = !empty($arm_subscription_plan_options['payment_failed_action']) ? $arm_subscription_plan_options['payment_failed_action'] : 0;
 
                                     if (!empty($planDetail)) {
@@ -2092,6 +2264,7 @@ if (!class_exists('ARM_Stripe')) {
                                         );
                                         $extraVars['tax_percentage'] = $tax_percentage;
                                         $extraVars['tax_amount'] = $tax_amount;
+                                        $extraVars = apply_filters('arm_payment_webhook_extra_vars', $extraVars, $invoice, $user_id, $entry_plan);
                                         $arm_custom_event = '';
                                         $arm_custom_event = apply_filters('arm_stripe_payment_gateway_check_event', $arm_custom_event, $event->type ,$invoice,$stripe_client_obj);
                                         do_action('arm_payment_log_entry', 'stripe', 'Webhook Event', 'payment_gateway', "SubscriptionID=".$subscription_id." Event=".$event->type, $arm_debug_payment_log_id);
@@ -2106,27 +2279,72 @@ if (!class_exists('ARM_Stripe')) {
 
                                                 $arm_subscription_field_name = $arm_token_field_name = "id";
                                                 $arm_transaction_id_field_name = "latest_invoice";
+
+                                                if($event->type == 'invoice.payment_succeeded'){
+                                                    $arm_subscription_field_name = $arm_token_field_name = "subscription";
+                                                    $arm_transaction_id_field_name = "id";
+                                                    $paid_amount = !empty($invoice['amount_paid']) ? $invoice['amount_paid'] : 0;
+                                                    $paid_amount = $paid_amount/100;
+                                                    $extraVars['paid_amount'] = $paid_amount;
+                                                }
                                                 
                                                 do_action('arm_payment_log_entry', 'stripe', 'webhook data get event type & entry_id', 'payment_gateway', $event->type." entry ID:".$entry_id, $arm_debug_payment_log_id);
 
-                                                if( 'customer.subscription.updated' == $event->type && empty($entry_id) ){
-                                                    $customer_id = $event->data->object->customer;
-                                                    $customer_data = $stripe_client_obj->customers->retrieve( $customer_id );
-                                                    $customer_email = !empty( $customer_data->email ) ? $customer_data->email : '';
+                                                $arm_stripe_invoice_status = !empty($event->data->object->status) ? $event->data->object->status : '';
 
-                                                    do_action('arm_payment_log_entry', 'stripe', 'webhook data get customer email', 'payment_gateway', $customer_email, $arm_debug_payment_log_id);
-
-                                                    $getEntryId = $wpdb->get_row( $wpdb->prepare( "SELECT arm_entry_id FROM `". $ARMember->tbl_arm_entries . "` WHERE `arm_entry_email` = %s AND `arm_plan_id` = %d", $customer_email, $entry_plan ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
-
-                                                    do_action('arm_payment_log_entry', 'stripe', 'webhook data get entry_id row from entries', 'payment_gateway', $getEntryId, $arm_debug_payment_log_id);
-
-                                                    if( !empty( $getEntryId->arm_entry_id ) ){
-                                                        $entry_id = $getEntryId->arm_entry_id;
+                                                if('customer.subscription.updated' == $event->type)
+                                                {
+                                                    
+                                                    $latest_invoice_id = $event->data->object->latest_invoice;
+                                                    
+                                                    if(!empty($latest_invoice_id))
+                                                    {
+                                                        $arm_invoices_url = "https://api.stripe.com/v1/invoices/".$latest_invoice_id;
+    
+                                                        $arm_subs_data = array(
+                                                            'headers' => array(
+                                                                'Authorization' => 'Bearer '.$secret_key
+                                                            ),
+                                                        );
+                                                        $arm_stripe_invoices_response = wp_remote_get($arm_invoices_url, $arm_subs_data);
+    
+                                                        $arm_stripe_invoice_status = '';
+    
+                                                        if(!empty($arm_stripe_invoices_response))
+                                                        {
+                                                            $arm_stripe_invoice_response = json_decode($arm_stripe_invoices_response['body']);
+    
+                                                            $arm_stripe_invoice_status = !empty($arm_stripe_invoice_response->status) ? $arm_stripe_invoice_response->status : '';
+                                                        }
                                                     }
                                                 }
 
-                                                $arm_webhook_save_membership_data = array();
-                                                $arm_webhook_save_membership_data = apply_filters('arm_modify_payment_webhook_data', $arm_webhook_save_membership_data, $invoice, 'stripe', $arm_token, $arm_transaction_id, $entry_id, $arm_token, $arm_subscription_field_name, $arm_token_field_name, $arm_transaction_id_field_name);
+                                                if(!empty($arm_stripe_invoice_status) && $arm_stripe_invoice_status == 'paid'){
+                                                
+                                                    if( empty($entry_id) ){
+                                                        $customer_id = $event->data->object->customer;
+                                                        $customer_data = $stripe_client_obj->customers->retrieve( $customer_id );
+                                                        $customer_email = !empty( $customer_data->email ) ? $customer_data->email : '';
+    
+    
+                                                        do_action('arm_payment_log_entry', 'stripe', 'webhook data get customer email', 'payment_gateway', $customer_email, $arm_debug_payment_log_id);
+    
+                                                        $getEntryId = $wpdb->get_row( $wpdb->prepare( "SELECT arm_entry_id FROM `". $ARMember->tbl_arm_entries . "` WHERE `arm_entry_email` = %s AND `arm_plan_id` = %d", $customer_email, $entry_plan ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+    
+                                                        do_action('arm_payment_log_entry', 'stripe', 'webhook data get entry_id row from entries', 'payment_gateway', $getEntryId, $arm_debug_payment_log_id);
+    
+                                                        if( !empty( $getEntryId->arm_entry_id ) ){
+                                                            $entry_id = $getEntryId->arm_entry_id;
+                                                        }
+    
+                                                    }
+    
+                                                    $arm_webhook_save_membership_data = array();
+                                                    $arm_webhook_save_membership_data = apply_filters('arm_modify_payment_webhook_data', $arm_webhook_save_membership_data, $invoice, 'stripe', $arm_token, $arm_transaction_id, $entry_id, $arm_token, $arm_subscription_field_name, $arm_token_field_name, $arm_transaction_id_field_name);
+                                                }
+                                                else {
+                                                    do_action('arm_payment_log_entry', 'stripe', 'Stripe invoice status', 'payment_gateway', $arm_stripe_invoice_status, $arm_debug_payment_log_id);
+                                                }
                                                 break;
                                             case 'customer.subscription.deleted':
                                             case 'subscription_schedule.canceled':
@@ -2160,7 +2378,7 @@ if (!class_exists('ARM_Stripe')) {
                                                 else if($plan->options['cancel_plan_action'] == "on_expire")
                                                 {
                                                     $planData['arm_cencelled_plan'] = 'yes';
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $planData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $planData);
                                                 }
 
                                                 do_action('arm_payment_log_entry', 'stripe', 'webhook cancel subscription', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
@@ -2180,7 +2398,7 @@ if (!class_exists('ARM_Stripe')) {
                                                 $arm_success_payment_record = $wpdb->get_row( $wpdb->prepare("SELECT arm_log_id FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_transaction_id`=%s AND `arm_transaction_id`!=%s AND `arm_payment_gateway`=%s AND arm_transaction_status = %s ORDER BY `arm_log_id` DESC",$arm_transaction_id,'','stripe','success'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is table name
                                                 if(!empty($arm_success_payment_record)){
                                                     $arm_current_date_time = current_time('timestamp');
-                                                    $arm_user_meta_data = get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
+                                                    $arm_user_meta_data = arm_get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
                                                     if(!empty($arm_user_meta_data)){
                                                         $arm_user_meta_data['arm_next_due_payment'] = $arm_current_date_time;
                                                         $arm_user_meta_data['arm_completed_recurring'] = $arm_user_meta_data['arm_completed_recurring']-1;
@@ -2193,11 +2411,11 @@ if (!class_exists('ARM_Stripe')) {
                                                         } 
                                                         */
 
-                                                        update_user_meta($user_id, 'arm_user_plan_'.$entry_plan, $arm_user_meta_data);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_'.$entry_plan, $arm_user_meta_data);
                                                     }
 
                                                     $arm_new_transaction_id = $arm_transaction_id." - ".esc_html__('Failed', 'ARMember');
-                                                    $wpdb->update($ARMember->tbl_arm_payment_log, array('arm_transaction_status' => 'failed', 'arm_transaction_id' => $arm_new_transaction_id), array('arm_log_id' => $arm_success_payment_record['arm_log_id']));
+                                                    $wpdb->update($ARMember->tbl_arm_payment_log, array('arm_transaction_status' => 'failed', 'arm_transaction_id' => $arm_new_transaction_id), array('arm_log_id' => $arm_success_payment_record['arm_log_id'])); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is table name
                                                 }
 
                                                 $arm_subscription_plans->arm_user_plan_status_action(array('plan_id' => $entry_plan, 'user_id' => $user_id, 'action' => 'failed_payment'), true);
@@ -2249,14 +2467,14 @@ if (!class_exists('ARM_Stripe')) {
             if (!empty($stripe_response)) {
                 $custom_var = !empty($stripe_response->metadata->custom) ? $stripe_response->metadata->custom : '';
                 $customs = explode('|', $custom_var);
-                $entry_id = $customs[0];
-                $entry_email = $customs[1];
-                $form_id = $customs[2];
-                $arm_payment_type = $customs[3];
+                $entry_id         = isset($customs[0]) ? $customs[0] : '';
+                $entry_email      = isset($customs[1]) ? $customs[1] : '';
+                $form_id          = isset($customs[2]) ? $customs[2] : '';
+                $arm_payment_type = isset($customs[3]) ? $customs[3] : '';
                 $tax_percentage = isset($stripe_response->metadata->tax_percentage) ? $stripe_response->metadata->tax_percentage : 0;
                 $zero_demial_currencies = $arm_payment_gateways->arm_stripe_zero_decimal_currency_array();
 
-                $arm_transaction_id = $stripe_response->id;
+                $arm_transaction_id = is_array($stripe_response) ? ($stripe_response['id'] ?? '') : ($stripe_response->id ?? '');
                 $arm_is_trial = 0;
                 $coupon_code = '';
                 $coupon_discount = 0;
@@ -2286,7 +2504,7 @@ if (!class_exists('ARM_Stripe')) {
 					$arm_payment_date = "";
 					if(!empty($stripe_response->current_period_start))
 					{
-                    	$arm_payment_date = date('Y-m-d H:i:s', $stripe_response->current_period_start);
+                    	$arm_payment_date = date('Y-m-d H:i:s', $stripe_response->current_period_start); //phpcs:ignore
 					}
 
                     //$arm_token = $stripe_response->customer;
@@ -2337,7 +2555,8 @@ if (!class_exists('ARM_Stripe')) {
                         if( empty( $tax_display_type ) )
                         {
                             $extraVars['arm_tax_include_exclude_flag'] = 0;
-                            $tax_amount = ($amount*$tax_percentage)/100;
+                            $tax_rate = (int) str_replace('%', '', $tax_percentage);
+                            $tax_amount = ($amount*$tax_rate)/100;
                             $tax_amount = number_format((float)$tax_amount, $arm_currency_decimal, '.', '');
                             $amount = $tax_amount + $amount;
                         }
@@ -2358,7 +2577,7 @@ if (!class_exists('ARM_Stripe')) {
                     /* amount comes in as amount in cents, so we need to convert to dollars */
 
                     if( !empty($stripe_response->created) ) {
-                        $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created);
+                        $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created); //phpcs:ignore
                     }
                     else {
                         $arm_payment_date = current_time( 'mysql' );
@@ -2427,11 +2646,22 @@ if (!class_exists('ARM_Stripe')) {
                     $stripe_response['arm_coupon_discount_type'] = $coupon_discount_type;
                     $stripe_response['arm_is_trial'] = isset($extraVars['arm_is_trial']) ? $extraVars['arm_is_trial'] : '0';
                     $stripe_response['arm_coupon_on_each_subscriptions'] = $arm_coupon_on_each_subscriptions;
+                    $recurring_cycle = 0;
+                    if(!empty($user_id) && !empty($plan_id) && !empty($arm_token) && !empty($payment_mode) && $payment_mode == 'auto_debit_subscription')
+                    {
+                        $recurring_cycle = $arm_membership_setup->arm_is_recurring_payment($payment_mode,$user_id, $plan_id,$arm_token);
+                    }
+                    if(empty($recurring_cycle))
+                    {
+                        $stripe_response['arm_coupon_code_update_count_flag'] = 1;
+                    }
                     
                     $arm_debug_log_data = array(
                         'stripe_inserted_log_data' => $stripe_response,
                     );
                     do_action('arm_payment_log_entry', 'stripe', 'store save payment log data', 'armember', $arm_debug_log_data, $arm_debug_payment_log_id);
+
+                    do_action('arm_payment_log_entry', 'stripe', 'store save payment log extravars', 'armember', $extraVars, $arm_debug_payment_log_id);
 
                     $payment_log_id = $arm_membership_setup->arm_store_payment_log($stripe_response, $user_id, $plan_id, $extraVars, 1, 'stripe');
                 }
@@ -2487,9 +2717,9 @@ if (!class_exists('ARM_Stripe')) {
 
             foreach($arm_subscribe_plan_cycles as $arm_subscribe_plan_keys => $arm_subscribe_plan_vals)
             {
-                $arm_stripe_product_plan_id = '';
-
                 $arm_subscribe_plan_amount = str_replace(',', '', $arm_subscribe_plan_vals['cycle_amount']);
+                /* cycle amount in the plan currency*/
+                $arm_subscribe_plan_amount = apply_filters('arm_modify_stripe_plan_cycle_amount', $arm_subscribe_plan_amount, $arm_subscribe_plan_vals, $currency, $arm_subscribe_plan_id);
                 $arm_subscribe_plan_interval = $arm_subscribe_plan_vals['billing_type'];
                 $arm_subscribe_plan_interval_duration = $arm_subscribe_plan_vals['billing_cycle'];
                 $arm_subscribe_plan_currency = $currency;
@@ -2539,87 +2769,126 @@ if (!class_exists('ARM_Stripe')) {
                         'Authorization' => 'Bearer '.$arm_stripe_secret_key
                     );
 
-                    $arm_stripe_plan_data = array('method' => 'GET', 'headers' => $arm_stripe_plan_headers, 'timeout' => '10');
+                    $arm_stripeget_plan_id = '';
+                    $arm_stripe_product_plan_id = '';
+                    $arm_stripe_plan_has_more = true;
+                    $arm_stripe_plan_starting_after = '';
 
-                    $arm_get_stripe_plan_list_response = wp_remote_request($arm_get_stripe_plan_list_url, $arm_stripe_plan_data);
-
-                    if(!is_wp_error($arm_get_stripe_plan_list_response))
+                    while($arm_stripe_plan_has_more)
                     {
-                        $arm_stripe_plan_list_body = wp_remote_retrieve_body($arm_get_stripe_plan_list_response);
-                        $arm_stripe_plan_list_data = json_decode($arm_stripe_plan_list_body, true);
-                        $arm_stripeget_plan_id ='';
-                        if(!empty($arm_stripe_plan_list_data['data']))
+                        $arm_stripe_plan_query_args = array(
+                            'limit' => 100
+                        );
+                        if(!empty($arm_stripe_plan_starting_after))
                         {
-                            foreach($arm_stripe_plan_list_data['data'] as $arm_stripe_plan_key => $arm_stripe_plan_val)
-                            {
-                                $arm_stripeget_plan_id = '';
-                                $arm_stripe_exist_plan_amount = $arm_stripe_plan_val['amount'];
-                                $arm_stripe_exist_plan_interval = $arm_stripe_plan_val['interval'];
-                                $arm_stripe_exist_plan_interval_duration = $arm_stripe_plan_val['interval_count'];
-                                $arm_stripe_exist_plan_currency = $arm_stripe_plan_val['currency'];
-                                $arm_stripe_exist_plan_status = $arm_stripe_plan_val['active'];
-
-                                if($arm_stripe_exist_plan_amount == $arm_subscribe_plan_amount && $arm_stripe_exist_plan_interval == $arm_subscribe_plan_interval && $arm_subscribe_plan_interval_duration == $arm_stripe_exist_plan_interval_duration && $arm_subscribe_plan_currency == strtoupper($arm_stripe_exist_plan_currency) && ($arm_stripe_exist_plan_status == true || $arm_stripe_exist_plan_status == 'true'))
-                                {
-                                    $arm_stripeget_plan_id =$arm_stripe_plan_val['id'];
-                                    $arm_stripe_product_plan_id = $arm_stripe_plan_val['product'];
-                                    break;
-                                }
-
-                            }
+                            $arm_stripe_plan_query_args['starting_after'] = $arm_stripe_plan_starting_after;
                         }
 
-                        //Condition for check that if plan exist or not at stripe side.
+                        $arm_get_stripe_plan_list_url_with_query = add_query_arg(
+                            $arm_stripe_plan_query_args,
+                            $arm_get_stripe_plan_list_url
+                        );
+
+                        $arm_stripe_plan_data = array('method' => 'GET', 'headers' => $arm_stripe_plan_headers, 'timeout' => '10');
+    
+                        $arm_get_stripe_plan_list_response = wp_remote_request($arm_get_stripe_plan_list_url_with_query, $arm_stripe_plan_data);
+
+                        if(is_wp_error($arm_get_stripe_plan_list_response))
+                        {
+                            $ARMember->arm_write_response( "Stripe Plan List Response Error => ". maybe_serialize($arm_get_stripe_plan_list_response->get_error_message()) );
+                            break;
+                        }
+
+                        $arm_stripe_plan_list_body = wp_remote_retrieve_body($arm_get_stripe_plan_list_response);
+			
+                        $arm_stripe_plan_list_data = json_decode($arm_stripe_plan_list_body, true);
+                        if( empty($arm_stripe_plan_list_data) || empty($arm_stripe_plan_list_data['data']) )
+                        {
+                            break;
+                        }
+                        
+                        foreach($arm_stripe_plan_list_data['data'] as $arm_stripe_plan_key => $arm_stripe_plan_val)
+                        {
+                            $arm_stripeget_plan_id = '';
+                            $arm_stripe_exist_plan_amount = $arm_stripe_plan_val['amount'];
+                            $arm_stripe_exist_plan_interval = $arm_stripe_plan_val['interval'];
+                            $arm_stripe_exist_plan_interval_duration = $arm_stripe_plan_val['interval_count'];
+                            $arm_stripe_exist_plan_currency = $arm_stripe_plan_val['currency'];
+                            $arm_stripe_exist_plan_status = $arm_stripe_plan_val['active'];
+
+                            if($arm_stripe_exist_plan_amount == $arm_subscribe_plan_amount && $arm_stripe_exist_plan_interval == $arm_subscribe_plan_interval && $arm_subscribe_plan_interval_duration == $arm_stripe_exist_plan_interval_duration && $arm_subscribe_plan_currency == strtoupper($arm_stripe_exist_plan_currency) && ($arm_stripe_exist_plan_status == true || $arm_stripe_exist_plan_status == 'true'))
+                            {
+                                $arm_stripeget_plan_id =$arm_stripe_plan_val['id'];
+                                $arm_stripe_product_plan_id = $arm_stripe_plan_val['product'];
+                                break;
+                            }
+                        }
                         if(!empty($arm_stripeget_plan_id))
                         {
-                            $arm_stripe_product_plan_id = $arm_stripeget_plan_id;
+                            break;
                         }
-                        else
+                        $arm_stripe_plan_has_more = !empty($arm_stripe_plan_list_data['has_more']);
+                        if($arm_stripe_plan_has_more)
                         {
-                            //Code For Create Product and Plan
-                            $arm_stripe_product_id = "";
-                            $arm_stripe_product_name = 'prod_'.uniqid();
+                            $arm_stripe_plan_last_item = end($arm_stripe_plan_list_data['data']);
 
-                            // Create Plan From Product
-                            $arm_stripe_plan_create_url = $arm_stripe_api_url."plans";
-
-
-                            $arm_stripe_plan_body_data = array(
-                                'currency' => $arm_subscribe_plan_currency,
-                                'interval' => $arm_subscribe_plan_interval,
-                                'interval_count' => $arm_subscribe_plan_interval_duration,
-                                'product' => array(
-                                    'name' => $arm_stripe_product_name,
-                                ),
-                            );
-
-                            if (!in_array(strtoupper($currency), $zero_demial_currencies)) {
-                                $arm_stripe_plan_body_data['amount_decimal'] = $arm_subscribe_plan_amount;
-                            }else{
-                                $arm_stripe_plan_body_data['amount'] = (int)(str_replace(',', '', $arm_subscribe_plan_amount));
+                            if( empty($arm_stripe_plan_last_item) || empty($arm_stripe_plan_last_item['id'] )
+                            )
+                            {
+                                // Prevent an infinite loop if Stripe returns has_more without a usable last item.
+                                break;
                             }
 
-                            $arm_stripe_plan_data = array(
-                                'method' => 'POST', 
-                                'headers' => $arm_stripe_plan_headers, 
-                                'body' => $arm_stripe_plan_body_data
-                            );
-
-                            $arm_create_stripe_plan_response = wp_remote_request($arm_stripe_plan_create_url, $arm_stripe_plan_data);
-
-                            if(!is_wp_error($arm_create_stripe_plan_response))
-                            {
-                                $arm_stripe_created_plan_body = wp_remote_retrieve_body($arm_create_stripe_plan_response);
-                                $arm_stripe_created_plan_body = json_decode($arm_stripe_created_plan_body, true);
-                                $arm_stripe_product_plan_id = !empty($arm_stripe_created_plan_body['product']) ? $arm_stripe_created_plan_body['product'] : '';
-
-                                $arm_stripe_product_plan_id = !empty($arm_stripe_created_plan_body['id']) ? $arm_stripe_created_plan_body['id'] : '';
-                            }    
+                            $arm_stripe_plan_starting_after = $arm_stripe_plan_last_item['id'];
                         }
+                    }
+
+                    //Condition for check that if plan exist or not at stripe side.
+                    if(!empty($arm_stripeget_plan_id))
+                    {
+                        $arm_stripe_product_plan_id = $arm_stripeget_plan_id;
                     }
                     else
                     {
-                        $ARMember->arm_write_response("Reputelog Plan List Response Error => ".maybe_serialize($arm_get_stripe_plan_list_response->get_error_message()));
+                        //Code For Create Product and Plan
+                        $arm_stripe_product_id = "";
+                        $arm_stripe_product_name = 'prod_'.uniqid();
+
+                        // Create Plan From Product
+                        $arm_stripe_plan_create_url = $arm_stripe_api_url."plans";
+
+
+                        $arm_stripe_plan_body_data = array(
+                            'currency' => $arm_subscribe_plan_currency,
+                            'interval' => $arm_subscribe_plan_interval,
+                            'interval_count' => $arm_subscribe_plan_interval_duration,
+                            'product' => array(
+                                'name' => $arm_stripe_product_name,
+                            ),
+                        );
+
+                        if (!in_array(strtoupper($currency), $zero_demial_currencies)) {
+                            $arm_stripe_plan_body_data['amount_decimal'] = $arm_subscribe_plan_amount;
+                        }else{
+                            $arm_stripe_plan_body_data['amount'] = (int)(str_replace(',', '', $arm_subscribe_plan_amount));
+                        }
+
+                        $arm_stripe_plan_data = array(
+                            'method' => 'POST', 
+                            'headers' => $arm_stripe_plan_headers, 
+                            'body' => $arm_stripe_plan_body_data
+                        );
+
+                        $arm_create_stripe_plan_response = wp_remote_request($arm_stripe_plan_create_url, $arm_stripe_plan_data);
+
+                        if(!is_wp_error($arm_create_stripe_plan_response))
+                        {
+                            $arm_stripe_created_plan_body = wp_remote_retrieve_body($arm_create_stripe_plan_response);
+                            $arm_stripe_created_plan_body = json_decode($arm_stripe_created_plan_body, true);
+                            $arm_stripe_product_plan_id = !empty($arm_stripe_created_plan_body['product']) ? $arm_stripe_created_plan_body['product'] : '';
+
+                            $arm_stripe_product_plan_id = !empty($arm_stripe_created_plan_body['id']) ? $arm_stripe_created_plan_body['id'] : '';
+                        }    
                     }
                 }
                 if(!empty($arm_stripe_product_plan_id))
@@ -2634,8 +2903,6 @@ if (!class_exists('ARM_Stripe')) {
             return $arm_stripe_product_plan_arr;
         }
 
-
-
         function arm_update_stripe_configuration_setup($update_plan_id, $subscription_plans_data)
         {
             global $wp, $wpdb, $arm_slugs, $ARMember, $arm_global_settings, $arm_access_rules;
@@ -2646,7 +2913,7 @@ if (!class_exists('ARM_Stripe')) {
                 {
                     //Fetch Plan Cycle Keys
                     $arm_stripe_plan_keys = array();
-                    $plan_options = maybe_unserialize($subscription_plans_data['arm_subscription_plan_options']);
+                    $plan_options = arm_maybe_unserialize($subscription_plans_data['arm_subscription_plan_options']);
                     $arm_plan_keys = $plan_options['payment_cycles'];
                     foreach($arm_plan_keys as $arm_keys => $arm_values)
                     {
@@ -2663,28 +2930,25 @@ if (!class_exists('ARM_Stripe')) {
 
                     foreach($arm_plan_setup_data as $arm_setup_data_key => $arm_setup_data_val)
                     {
-                        $arm_setup_modules_data = maybe_unserialize($arm_setup_data_val->arm_setup_modules);
+                        $arm_setup_modules_data = arm_maybe_unserialize($arm_setup_data_val->arm_setup_modules);
                         if((!empty($arm_setup_modules_data['modules']['plans']) && !empty($arm_setup_modules_data['modules']['gateways']) && !empty($arm_setup_modules_data['modules']['payment_mode']['stripe'])) && (in_array($update_plan_id, $arm_setup_modules_data['modules']['plans']) && in_array('stripe', $arm_setup_modules_data['modules']['gateways']) && $arm_setup_modules_data['modules']['payment_mode']['stripe'] != "manual_subscription"))
                         {
-                            if(!empty($arm_setup_modules_data['modules']['stripe_plans'][$update_plan_id]))
+                            $arm_new_setup_data = array();
+                            if(count($arm_plan_keys)>0)
                             {
-                                $arm_new_setup_data = array();
-                                if(count($arm_plan_keys)>0)
+                                for($arm_new_plans = 0;$arm_new_plans < count($arm_plan_keys);$arm_new_plans++)
                                 {
-                                    for($arm_new_plans = 0;$arm_new_plans < count($arm_plan_keys);$arm_new_plans++)
+                                    //Modify plan cycle data with stripe plan id.
+                                    if(!empty($arm_fetch_new_stripe_plan_arr[$arm_new_plans]))
                                     {
-                                        //Modify plan cycle data with stripe plan id.
-                                        if(!empty($arm_fetch_new_stripe_plan_arr[$arm_new_plans]))
-                                        {
-                                            $arm_new_setup_data[$arm_stripe_plan_keys[$arm_new_plans]] = $arm_fetch_new_stripe_plan_arr[$arm_new_plans];
-                                        }
+                                        $arm_new_setup_data[$arm_stripe_plan_keys[$arm_new_plans]] = $arm_fetch_new_stripe_plan_arr[$arm_new_plans];
                                     }
-
-                                    $arm_setup_modules_data['modules']['stripe_plans'][$update_plan_id] = $arm_new_setup_data;
-
-                                    $arm_setup_new_modules_data = maybe_serialize($arm_setup_modules_data);
-                                    $arm_setup_modules_data_update = $wpdb->query($wpdb->prepare("UPDATE {$arm_membership_setup_tbl} SET `arm_setup_modules` = '{$arm_setup_new_modules_data}' WHERE arm_setup_id = %d", $arm_setup_data_val->arm_setup_id)); //phpcs:ignore --Reason $arm_membership_setup_tbl is a table name
                                 }
+
+                                $arm_setup_modules_data['modules']['stripe_plans'][$update_plan_id] = $arm_new_setup_data;
+
+                                $arm_setup_new_modules_data = maybe_serialize($arm_setup_modules_data);
+                                $arm_setup_modules_data_update = $wpdb->query($wpdb->prepare("UPDATE {$arm_membership_setup_tbl} SET `arm_setup_modules` = '{$arm_setup_new_modules_data}' WHERE arm_setup_id = %d", $arm_setup_data_val->arm_setup_id)); //phpcs:ignore --Reason $arm_membership_setup_tbl is a table name
                             }
                         }
                     }

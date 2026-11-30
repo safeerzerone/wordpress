@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_membership_optins'))
 {
 	class ARM_membership_optins
@@ -33,7 +35,7 @@ if (!class_exists('ARM_membership_optins'))
      
             $email_settings_unser = $this->arm_optins_settings;
 
-			$all_email_settings = maybe_unserialize($email_settings_unser);
+			$all_email_settings = arm_maybe_unserialize($email_settings_unser);
 			$all_email_settings = apply_filters('arm_get_all_email_settings', $all_email_settings);
 
             $arm_optins_data = (!empty($all_email_settings['arm_email_tools'][$optins_name]) ? $all_email_settings['arm_email_tools'][$optins_name] : '');
@@ -44,7 +46,7 @@ if (!class_exists('ARM_membership_optins'))
         function arm_optins_user_metadata_func($user_id,$optins_name){
             global $ARMember,$wpdb,$arm_social_feature,$arm_is_social_signup;
             $user_metadata = array();
-            $user_meta_data = get_user_meta($user_id);
+            $user_meta_data = arm_get_user_meta($user_id);
             if(!empty($user_meta_data))
             {
 	            foreach($user_meta_data as $key => $value){
@@ -72,8 +74,8 @@ if (!class_exists('ARM_membership_optins'))
             $form_id = (isset($user_metadata['arm_form_id'])) ? $user_metadata['arm_form_id'] : '';
 
             if(!empty($form_id)){
-                $form_settings = $wpdb->get_var("SELECT `arm_form_settings` FROM `" . $ARMember->tbl_arm_forms . "` WHERE `arm_form_id`='" . $form_id . "'");
-                $form_settings = (!empty($form_settings)) ? maybe_unserialize($form_settings) : array();
+                $form_settings = $wpdb->get_var($wpdb->prepare("SELECT `arm_form_settings` FROM `" . $ARMember->tbl_arm_forms . "` WHERE `arm_form_id` = %d", $form_id)); //phpcs:ignore --Reason: $ARMember->tbl_arm_forms is a table name
+                $form_settings = (!empty($form_settings)) ? arm_maybe_unserialize($form_settings) : array();
                 $user_metadata['optins_data'] = (!empty($form_settings['email'][$optins_name]) ? $form_settings['email'][$optins_name] : '');
             }
             return $user_metadata;
@@ -102,10 +104,10 @@ if (!class_exists('ARM_membership_optins'))
 
             global $wpdb, $ARMember, $arm_capabilities_global, $arm_global_settings;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:verifying nonce
-            @set_time_limit(0);
+            @set_time_limit(0); //phpcs:ignore --Reason: set_time_limit is used to avoid timeout
             $ARMember->arm_session_start();
             $response = array('type' => 'error', 'msg' => esc_html__('Something went wrong.', 'ARMember'));
-            $optins_name = (!empty($_POST['optins_action'])) ? sanitize_text_field( $_POST['optins_action'] ) : '';
+            $optins_name = (!empty($_POST['optins_action'])) ? sanitize_text_field( $_POST['optins_action'] ) : ''; //phpcs:ignore
             $args = array(
                 'role__not_in' => array( 'administrator' ),
                 'orderby' => 'ID',
@@ -113,10 +115,12 @@ if (!class_exists('ARM_membership_optins'))
                 'fields' => 'ID',
             );
 
+            $args = apply_filters('arm_optins_sync_members_args', $args, $optins_name);
+
             $users = get_users($args);
             $totalMember = count($users);
             
-            if( empty( $_REQUEST['arm_membership_optins_continue_flag'] ) )
+            if( empty( $_REQUEST['arm_membership_optins_continue_flag'] ) ) //phpcs:ignore
             {
                 $_SESSION['arm_optins_sync_users'] = 0;
                 $_SESSION['arm_optins_total_users'] = $totalMember;
@@ -135,10 +139,10 @@ if (!class_exists('ARM_membership_optins'))
                         $chunked_data = $chunked_user_data[$ch_data];
                         foreach($chunked_data as $user_id)
                         {
-                            $plan_id = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $plan_id = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             do_action('arm_optins_sync_members_'.$optins_name, $user_id, $plan_id);
                             
-                            $_SESSION['arm_optins_sync_users'] ++;
+                            $_SESSION['arm_optins_sync_users'] ++; //phpcs:ignore
                             @session_write_close();
                             $ARMember->arm_session_start(true);   
                         }
@@ -148,9 +152,9 @@ if (!class_exists('ARM_membership_optins'))
                 }else{
                     foreach($users as $user_id)
                     {
-                        $plan_id = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $plan_id = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                         do_action('arm_optins_sync_members_'.$optins_name, $user_id, $plan_id); 
-                        $_SESSION['arm_optins_sync_users'] ++;
+                        $_SESSION['arm_optins_sync_users'] ++; //phpcs:ignore
                         @session_write_close();
                         $ARMember->arm_session_start(true);  
                     }
@@ -178,13 +182,13 @@ if (!class_exists('ARM_membership_optins'))
                     unset($_SESSION['arm_optins_sync_users']);
                     unset($_SESSION['arm_optins_total_users']);
                 } else {
-			if(empty($response['total_users']))
-			{
-				$percentage = 100;
-			}
-			else {
-				$percentage = (100 * $response['currently_synced']) / $response['total_users'];
-			}
+                    if(empty($response['total_users']))
+                    {
+                        $percentage = 100;
+                    }
+                    else {
+                        $percentage = (100 * $response['currently_synced']) / $response['total_users'];
+                    }
                     $percentage = round($percentage);
                     $response['continue'] = true;
                 }
@@ -207,11 +211,36 @@ if (!class_exists('ARM_membership_optins'))
         
         function arm_member_remove_optins( $user_id, $plan, $cancel_plan_action, $planData )
         {
-            do_action( 'arm_remove_member_from_opt_ins_external', $user_id, $plan, $cancel_plan_action, $planData );
+
+            global $arm_subscription_plans;
+            if(!empty($user_id) && !empty($plan))
+            {
+                $plan_id = $plan->ID;
+                $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
+                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
+                $planDataDefault = shortcode_atts($defaultPlanData, $userPlanDatameta);
+
+                $planData = !empty($userPlanDatameta) ? $userPlanDatameta : $planDataDefault;
+
+                $planDetail = $planData['arm_current_plan_detail'];
+                if (!empty($planDetail)) {
+                    $plan = new ARM_Plan(0);
+                    $plan->init((object) $planDetail);
+                } else {
+                    $plan = new ARM_Plan($plan_id);
+                }
+
+                if ($plan->exists()) {
+                    if($cancel_plan_action != 'on_expire')
+                    {
+                        do_action( 'arm_remove_member_from_opt_ins_external', $user_id, $plan_id );
+                    }
+                }
+            }
         }
 
-        function arm_member_cancel_optins( $user_id, $plan_id ) //arm_member_remove_optins function 2nd parameter id object. So created this function
-        {
+        function arm_member_cancel_optins($user_id, $plan_id){
             do_action( 'arm_remove_member_from_opt_ins_external', $user_id, $plan_id );
         }
         function arm_cancel_except_recurring_subscription_action_optins( $user_id,$plan_id )

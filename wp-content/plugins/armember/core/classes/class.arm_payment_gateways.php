@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_payment_gateways')) {
 
@@ -127,13 +128,13 @@ if (!class_exists('ARM_payment_gateways')) {
                     $arm_gateway_fields .= '<div class="arm_email_setting_flex_group arm_payment_getway_page"> <div class="arm_form_field_block arm_pay_gate_stripe_live_mode '. $stripe_live_hidden_section.' arm_width_50_pct">
                         <label class="arm-form-table-label">'. esc_html__('Secret Key', 'ARMember').' *</label>
                         <div class="arm-form-table-content ">
-                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_live_secrate_key" type="text" name="payment_gateway_settings[stripe][stripe_secret_key]" value="'.$stripe_live_secret_key.'" data-msg-required="'. esc_html__('Live Secret Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr .'>
+                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_live_secrate_key" type="text" name="payment_gateway_settings[stripe][stripe_secret_key]" value="'.$stripe_live_secret_key.'" data-msg-required="'. esc_html__('Live Secret Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr .'>
                         </div>
                     </div>
                     <div class="arm_form_field_block arm_pay_gate_stripe_live_mode '.$stripe_live_hidden_section.' arm_width_50_pct">
                         <label class="arm-form-table-label">'. esc_html__('Publishable Key', 'ARMember').' *</label>
                         <div class="arm-form-table-content">
-                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_live_pub_key" type="text" name="payment_gateway_settings[stripe][stripe_pub_key]" value="'.$stripe_live_pub_key.'" data-msg-required="'. esc_html__('Live Publishable Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_live_pub_key" type="text" name="payment_gateway_settings[stripe][stripe_pub_key]" value="'.$stripe_live_pub_key.'" data-msg-required="'. esc_html__('Live Publishable Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                         </div>
                     </div></div>';
                     $stripe_test_hidden_section = ($gateway_options['stripe_payment_mode']=='test') ? '' : 'hidden_section';
@@ -142,13 +143,13 @@ if (!class_exists('ARM_payment_gateways')) {
                     $arm_gateway_fields .= '<div class="arm_email_setting_flex_group arm_payment_getway_page"><div class="arm_form_field_block  arm_pay_gate_stripe_test_mode '.$stripe_test_hidden_section.' arm_width_50_pct">
                         <label class="arm-form-table-label">'. esc_html__('Secret Key', 'ARMember').' *</label>
                         <div class="arm-form-table-content">
-                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_test_secrate_key" type="text" name="payment_gateway_settings[stripe][stripe_test_secret_key]" value="'.$stripe_test_secret_key.'" data-msg-required="'. esc_html__('Test Secret Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_test_secrate_key" type="text" name="payment_gateway_settings[stripe][stripe_test_secret_key]" value="'.$stripe_test_secret_key.'" data-msg-required="'. esc_html__('Test Secret Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                         </div>
                     </div>
                     <div class="arm_form_field_block  arm_pay_gate_stripe_test_mode '.$stripe_test_hidden_section.' arm_width_50_pct">
                         <label class="arm-form-table-label">'. esc_html__('Publishable Key', 'ARMember').' *</label>
                         <div class="arm-form-table-content">
-                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_test_pub_key" type="text" name="payment_gateway_settings[stripe][stripe_test_pub_key]" value="'.$stripe_test_pub_key.'" data-msg-required="'. esc_html__('Test Publishable Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_test_pub_key" type="text" name="payment_gateway_settings[stripe][stripe_test_pub_key]" value="'.$stripe_test_pub_key.'" data-msg-required="'. esc_html__('Test Publishable Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                         </div>
                     </div></div>';
                     $stripe_webhook_verified_hidden = (!empty($gateway_options['stripe_webhook_verified'])) ? '' : 'hidden_section';
@@ -182,13 +183,28 @@ if (!class_exists('ARM_payment_gateways')) {
                                 </label>
                                 <label style="margin-bottom:0 !important">
                                     <input id="arm_stripe_payment_method_popup" class="arm_general_input arm_stripe_payment_method_radio arm_iradio arm_active_payment_'. strtolower(esc_attr($gateway_name)) .'" type="radio" value="popup" name="payment_gateway_settings[stripe][stripe_payment_method]" '. $is_stripe_sca_checked .' '. $disabled_field_attr.' /><label for="arm_stripe_payment_method_popup">'. esc_html__('SCA Compliant (popup)','ARMember').'</label>
-                                </label>
+                                </label>';
+                                $arm_stripe_gateway_method_optn = array();
+                                $arm_stripe_gateway_method_optn = apply_filters('arm_stripe_payment_method_option', $arm_stripe_gateway_method_optn, $gateway_name, $gateway_options); //phpcs:ignore
+                                if(!empty($arm_stripe_gateway_method_optn))
+                                {
+                                    foreach($arm_stripe_gateway_method_optn as $method_key => $method_lbl)
+                                    {
+                                        $is_method_checked = ($gateway_options['stripe_payment_method'] == $method_key) ? 'checked="checked"' : '';
+
+                                        $arm_gateway_fields .= '<label style="margin-bottom:0 !important">
+                                            <input id="arm_stripe_payment_method_'.esc_attr($method_key).'" class="arm_general_input arm_stripe_payment_method_radio arm_iradio arm_active_payment_'. strtolower(esc_attr($gateway_name)) .'" type="radio" value="'.esc_attr($method_key).'" name="payment_gateway_settings[stripe][stripe_payment_method]" '. $is_method_checked .' '. $disabled_field_attr.' /><label for="arm_stripe_payment_method_'.esc_attr($method_key).'">'. esc_html($method_lbl).'</label>
+                                        </label>';
+                                    }
+                                }
+				
+                                $arm_gateway_fields .='
                             </div>
                         </div>
                     </div>';
                     $arm_stripe_popup_section = ($gateway_options['stripe_payment_method']=='popup') ? '' : 'hidden_section';
-                    $arm_stripe_popup_title = !empty($gateway_options['stripe_popup_title']) ? esc_attr($gateway_options['stripe_popup_title']) : "";
-                    $arm_stripe_popup_button_lbl = (!empty($gateway_options['stripe_popup_button_lbl']) ? esc_attr($gateway_options['stripe_popup_button_lbl']) : "" );
+                    $arm_stripe_popup_title = !empty($gateway_options['stripe_popup_title']) ? esc_attr($gateway_options['stripe_popup_title']) : esc_attr('Stripe', 'ARMember');
+                    $arm_stripe_popup_button_lbl = (!empty($gateway_options['stripe_popup_button_lbl']) ? esc_attr($gateway_options['stripe_popup_button_lbl']) : esc_attr('Pay Now', 'ARMember') );
                     $arm_stripe_popup_icon_hidden = (!empty($gateway_options['stripe_popup_icon']) ? "hidden_section" : "");
                     $arm_is_file_display =(!empty($gateway_options['stripe_popup_icon']) ? "arm_file_display" : ""); 
                     $arm_stripe_popup_icon_hidden_show = (!empty($gateway_options['stripe_popup_icon']) ? "" : "hidden_section");
@@ -199,13 +215,13 @@ if (!class_exists('ARM_payment_gateways')) {
                         <label class="arm-form-table-label">'. esc_html__('Popup Title', 'ARMember').' *</label>
                         <i class="arm_helptip_icon armfa armfa-question-circle" title="{arm_selected_plan_title} : '. esc_html__("This shortcode will be replaced with the user selected plan name.", 'ARMember').'"></i>
                         <div class="arm-form-table-content">
-                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_popup_title_lbl" type="text" name="payment_gateway_settings[stripe][stripe_popup_title]" value="'.$arm_stripe_popup_title.'" data-msg-required="'. esc_html__('Popup Title can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_width_100_pct arm_margin_top_12" id="arm_stripe_popup_title_lbl" type="text" name="payment_gateway_settings[stripe][stripe_popup_title]" value="'.$arm_stripe_popup_title.'" data-msg-required="'. esc_html__('Popup Title cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                         </div>
                     </div>
                     <div class="arm_form_field_block  arm_stripe_payment_method_popup_fields '.$arm_stripe_popup_section.' arm_width_100_pct ">
                         <label class="arm-form-table-label">'. esc_html__('Payment Button Label', 'ARMember').' *</label>
                         <div class="arm-form-table-content ">
-                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_stripe_popup_button_lbl" type="text" name="payment_gateway_settings[stripe][stripe_popup_button_lbl]" value="'.$arm_stripe_popup_button_lbl.'" data-msg-required="'. esc_html__('Payment Button Label can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_stripe_popup_button_lbl" type="text" name="payment_gateway_settings[stripe][stripe_popup_button_lbl]" value="'.$arm_stripe_popup_button_lbl.'" data-msg-required="'. esc_html__('Payment Button Label cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                         </div>
                     </div>
                     <div class="arm_form_field_block arm_stripe_payment_method_popup_fields '.$arm_stripe_popup_section.' arm_width_100_pct ">
@@ -234,13 +250,13 @@ if (!class_exists('ARM_payment_gateways')) {
                         </div>
                     </div>';
 
-                    $arm_sca_cc_label = (!empty($gateway_options['sca_cc_label']) ? esc_html(stripslashes($gateway_options['sca_cc_label'])) : esc_html__('Credit Card Number', 'ARMember'));
+                    $arm_sca_cc_label = (!empty($gateway_options['sca_cc_label']) ? esc_html(wp_unslash($gateway_options['sca_cc_label'])) : esc_html__('Credit Card Number', 'ARMember'));
 
-                    $arm_sca_em_label = (!empty($gateway_options['sca_em_label']) ? esc_html(stripslashes($gateway_options['sca_em_label'])) : esc_html__('Expiration', 'ARMember'));
+                    $arm_sca_em_label = (!empty($gateway_options['sca_em_label']) ? esc_html(wp_unslash($gateway_options['sca_em_label'])) : esc_html__('Expiration', 'ARMember'));
 
-                    $arm_sca_cvv_label = (!empty($gateway_options['sca_cvv_label']) ? esc_html(stripslashes($gateway_options['sca_cvv_label'])) : esc_html__('CVV Code', 'ARMember'));
+                    $arm_sca_cvv_label = (!empty($gateway_options['sca_cvv_label']) ? esc_html(wp_unslash($gateway_options['sca_cvv_label'])) : esc_html__('CVV Code', 'ARMember'));
 
-                    $arm_gateway_fields .= '<div class="arm_form_field_block arm_stripe_payment_method_popup_fields '.$arm_stripe_popup_section.'arm_width_100_pct">
+                    $arm_gateway_fields .= '<div class="arm_form_field_block arm_stripe_payment_method_popup_fields '.$arm_stripe_popup_section.' arm_width_100_pct">
                         <label class="arm-form-table-label">'. esc_html__('Credit Card Label', 'ARMember').'</label>
                         <i class="arm_helptip_icon armfa armfa-question-circle" title="'. esc_html__("This label will be displayed at frontend membership setup wizard page while payment.", 'ARMember').'"></i>
                         <div class="arm-form-table-content">
@@ -280,6 +296,8 @@ if (!class_exists('ARM_payment_gateways')) {
 
                     $arm_autho_transaction_key = (!empty($gateway_options['autho_transaction_key']) ? esc_attr($gateway_options['autho_transaction_key']) : "" );
 
+                    $arm_autho_signature_key = (!empty($gateway_options['autho_signature_key']) ? esc_attr($gateway_options['autho_signature_key']) : "" );
+
                     $is_test_mode_checked = ($gateway_options['autho_mode'] == 'sandbox') ? 'checked="checked"' :'' ;
                     $is_live_mode_checked = ($gateway_options['autho_mode'] == 'live') ? 'checked="checked"' : '';
                     $arm_gateway_fields .= '<div class="arm_payment_gateway_section arm_authorize_main_container' . ( $gateway_options['status'] == '1' ? '' : ' hidden_section' ) . '">';
@@ -297,13 +315,19 @@ if (!class_exists('ARM_payment_gateways')) {
                         <div class="arm_form_field_block arm_width_100_pct">
                             <label class="arm-form-table-label">'. esc_html__('API Login ID', 'ARMember').' *</label>
                             <div class="arm-form-table-content">
-                                <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_autho_api_key" type="text" name="payment_gateway_settings[authorize_net][autho_api_login_id]" value="'.$arm_autho_api_login_id.'" data-msg-required="'. esc_html__('API Login ID can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_autho_api_key" type="text" name="payment_gateway_settings[authorize_net][autho_api_login_id]" value="'.$arm_autho_api_login_id.'" data-msg-required="'. esc_html__('API Login ID cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                             </div>
                         </div>
                     <div class="arm_form_field_block arm_width_100_pct ">
                         <label class="arm-form-table-label">'. esc_html__('Transaction Key', 'ARMember').' *</label>
                         <div class="arm-form-table-content">
-                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_autho_transaction_key" type="text" name="payment_gateway_settings[authorize_net][autho_transaction_key]" value="'.$arm_autho_transaction_key.'" data-msg-required="'. esc_html__('Transaction Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_autho_transaction_key" type="text" name="payment_gateway_settings[authorize_net][autho_transaction_key]" value="'.$arm_autho_transaction_key.'" data-msg-required="'. esc_html__('Transaction Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                        </div>
+                    </div>
+                    <div class="arm_form_field_block arm_width_100_pct ">
+                        <label class="arm-form-table-label">'. esc_html__('Signature Key', 'ARMember').' <i class="arm_helptip_icon armfa armfa-question-circle" title="'. esc_attr__('Generate Signature in Authorize.Net at Account > Account and API Settings page at Security Settings section click on API Credentials & Keys. It is used to verify webhook notifications.', 'ARMember').'"></i></label>
+                        <div class="arm-form-table-content">
+                            <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_autho_signature_key" type="text" name="payment_gateway_settings[authorize_net][autho_signature_key]" value="'.$arm_autho_signature_key.'" autocomplete="off" '. $readonly_field_attr.'>
                         </div>
                     </div>';
                     
@@ -344,19 +368,19 @@ if (!class_exists('ARM_payment_gateways')) {
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('API Username', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_username" type="text" name="payment_gateway_settings[2checkout][username]" value="'.$arm_checkout_username.'" data-msg-required="'. esc_html__('API Username can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_username" type="text" name="payment_gateway_settings[2checkout][username]" value="'.$arm_checkout_username.'" data-msg-required="'. esc_html__('API Username cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('API Password', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_password" type="text" name="payment_gateway_settings[2checkout][password]" value="'.$arm_checkout_password.'" data-msg-required="'. esc_html__('API Password can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_password" type="text" name="payment_gateway_settings[2checkout][password]" value="'.$arm_checkout_password.'" data-msg-required="'. esc_html__('API Password cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('Seller Id (account number)', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_sellerid" type="text" name="payment_gateway_settings[2checkout][sellerid]" value="'.$arm_checkout_seller_id.'" data-msg-required="'. esc_html__('SellerId can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_sellerid" type="text" name="payment_gateway_settings[2checkout][sellerid]" value="'.$arm_checkout_seller_id.'" data-msg-required="'. esc_html__('SellerId cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                   
@@ -364,19 +388,19 @@ if (!class_exists('ARM_payment_gateways')) {
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('Private Key', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_private_key" type="text" name="payment_gateway_settings[2checkout][private_key]" value="'.$arm_checkout_private_key.'" data-msg-required="'. esc_html__('Private Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower(esc_attr($gateway_name)).' arm_margin_top_12" id="arm_2checkout_private_key" type="text" name="payment_gateway_settings[2checkout][private_key]" value="'.$arm_checkout_private_key.'" data-msg-required="'. esc_html__('Private Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('API Secret Key', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_api_secret_key" type="text" name="payment_gateway_settings[2checkout][api_secret_key]" value="'.$arm_checkout_api_secret_key.'" data-msg-required="'. esc_html__('API Secret Key can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_api_secret_key" type="text" name="payment_gateway_settings[2checkout][api_secret_key]" value="'.$arm_checkout_api_secret_key.'" data-msg-required="'. esc_html__('API Secret Key cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                         <div class="arm_form_field_block">
                                 <label class="arm-form-table-label">'. esc_html__('Secret Word', 'ARMember').' *</label>
                                 <div class="arm-form-table-content">
-                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_secret_word" type="text" name="payment_gateway_settings[2checkout][secret_word]" value="'.$arm_checkout_secret_word.'" data-msg-required="'. esc_html__('Secret Word can not be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
+                                    <input class="arm_active_payment_'. strtolower( esc_attr($gateway_name) ).' arm_margin_top_12" id="arm_2checkout_secret_word" type="text" name="payment_gateway_settings[2checkout][secret_word]" value="'.$arm_checkout_secret_word.'" data-msg-required="'. esc_html__('Secret Word cannot be left blank.', 'ARMember').'" '. $readonly_field_attr.'>
                                 </div>
                         </div>
                         <div class="arm_form_field_block">
@@ -424,10 +448,10 @@ if (!class_exists('ARM_payment_gateways')) {
                     $apiCallbackUrlInfo .= '</div>';
                     break;
                 case 'authorize_net':
-                    $apiCallbackUrl = $arm_global_settings->add_query_arg("arm-listener", "arm_authorizenet_api", ARM_HOME_URL . "/");
+                    $apiCallbackUrl = trailingslashit( ARM_HOME_URL );
                     $apiCallbackUrlInfo = '<div class="arm_margin_top_24 arm_info_text arm-note-message --alert">';
-                    $apiCallbackUrlInfo .= esc_html__('Please make sure you have set following callback URL in your Authorize.net account.', 'ARMember');
-                    $callbackTooltip = esc_html__('To get more information about how to set Silent Post URL from your Authorize.net account, please refer this', 'ARMember').' <a href="'.MEMBERSHIP_DOCUMENTATION_PAYMENT_GATEWAY_AUTHORIZE_URL.'" target="_blank">'.esc_html__('document', 'ARMember').'</a>';
+                    $apiCallbackUrlInfo .= esc_html__('Please make sure you have set following Webhook URL in your Authorize.Net account.', 'ARMember');
+                    $callbackTooltip = esc_html__('To get more information about how to set the Webhook URL in your Authorize.Net account, please refer this', 'ARMember').' <a href="'.MEMBERSHIP_DOCUMENTATION_PAYMENT_GATEWAY_AUTHORIZE_URL.'" target="_blank">'.esc_html__('document', 'ARMember').'</a>';
                     $apiCallbackUrlInfo .= '<i class="arm_helptip_icon armfa armfa-question-circle" title="'.htmlentities($callbackTooltip).'"></i>';
                     $apiCallbackUrlInfo .= '<br/><b>' . $apiCallbackUrl . '</b>';
                     break;
@@ -463,7 +487,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $titleTooltip = esc_html__('Your API keys are located in your', 'ARMember').' <a href="https://dashboard.stripe.com/account/apikeys" target="_blank">'.esc_html__('account settings', 'ARMember').'</a>. '.esc_html__('To get more details, please refer this', 'ARMember').' <a href="https://support.stripe.com/questions/where-do-i-find-my-api-keys" target="_blank">'.esc_html__('document', 'ARMember').'</a>';
                     break;
                 case 'authorize_net':
-                    $titleTooltip = esc_html__('You can find your Login ID & Transaction Key from your authorize.net account. To get more details, Please refer this', 'ARMember').' <a href="https://support.authorize.net/knowledgebase/Knowledgearticle/?code=000001271" target="_blank">'.esc_html__('document', 'ARMember').'.</a>';
+                    $titleTooltip = esc_html__('You can find your Login ID & Transaction Key from your Authorize.Net account. To get more details, Please refer this', 'ARMember').' <a href="https://support.authorize.net/knowledgebase/Knowledgearticle/?code=000001271" target="_blank">'.esc_html__('document', 'ARMember').'.</a>';
                     
                     break;
                 case '2checkout':
@@ -477,12 +501,12 @@ if (!class_exists('ARM_payment_gateways')) {
         }
 
         function arm_debug_log_download_file(){
-            if( !empty( $_REQUEST['arm_action'] ) && 'download_log' == $_REQUEST['arm_action'] ){
+            if( !empty( $_REQUEST['arm_action'] ) && 'download_log' == $_REQUEST['arm_action'] ){ //phpcs:ignore
                 global $wpdb, $ARMember, $arm_global_settings, $arm_capabilities_global;
                 
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1);
                 
-                $filename = !empty($_REQUEST['file']) ? basename( sanitize_file_name( $_REQUEST['file']) ) : '';
+                $filename = !empty($_REQUEST['file']) ? basename( sanitize_file_name( $_REQUEST['file']) ) : ''; //phpcs:ignore
                 if(!empty($filename))
                 {
                     $file_path = MEMBERSHIP_UPLOAD_DIR . '/' . $filename;
@@ -497,7 +521,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     if(!empty($ext) && in_array($ext, $allowexts) && !empty($filename) && file_exists($file_path))
                     {
                         ignore_user_abort();
-                        $now = gmdate("D, d M Y H:i:s");
+                        $now = date("D, d M Y H:i:s");
                         header("Expires: Tue, 03 Jul 2020 06:00:00 GMT");
                         header("Cache-Control: max-age=0, no-cache, must-revalidate, proxy-revalidate");
                         header("Last-Modified: {$now} GMT");
@@ -507,15 +531,15 @@ if (!class_exists('ARM_payment_gateways')) {
                         header("Content-Disposition: attachment;filename={$filename}");
                         header("Content-Transfer-Encoding: binary");
 
-                        readfile($file_path);
+                        readfile($file_path); //phpcs:ignore
 
-                        unlink( $file_path );
+                        unlink( $file_path ); //phpcs:ignore
 
                         $arm_txt_file_name = str_replace('.zip', '.txt', $filename);
                         $arm_txt_file_path = MEMBERSHIP_UPLOAD_DIR . '/' . $arm_txt_file_name;
                         if(file_exists($arm_txt_file_path))
                         {
-                            unlink($arm_txt_file_path);
+                            unlink($arm_txt_file_path); //phpcs:ignore
                         }
 
                         die;
@@ -543,15 +567,15 @@ if (!class_exists('ARM_payment_gateways')) {
                 $arm_debug_general_log_where_cond = "";
                 if(!empty($arm_custom_duration_start_date) && !empty($arm_custom_duration_end_date) && $arm_selected_download_duration == "custom")
                 {
-                    $arm_custom_duration_start_date = date('Y-m-d 00:00:00', strtotime($arm_custom_duration_start_date));
+                    $arm_custom_duration_start_date = date('Y-m-d 00:00:00', strtotime($arm_custom_duration_start_date)); //phpcs:ignore
 
-                    $arm_custom_duration_end_date = date('Y-m-d 23:59:59', strtotime($arm_custom_duration_end_date));
+                    $arm_custom_duration_end_date = date('Y-m-d 23:59:59', strtotime($arm_custom_duration_end_date)); //phpcs:ignore
 
                     $arm_debug_general_log_where_cond = $wpdb->prepare(" AND (arm_general_log_added_date >= %s AND arm_general_log_added_date <= %s)",$arm_custom_duration_start_date,$arm_custom_duration_end_date);
                 }
                 else if(!empty($arm_selected_download_duration) && $arm_selected_download_duration != "custom")
                 {
-                    $arm_last_selected_days = date('Y-m-d', strtotime('-'.$arm_selected_download_duration.' days'));
+                    $arm_last_selected_days = date('Y-m-d', strtotime('-'.$arm_selected_download_duration.' days')); //phpcs:ignore
 
                     $arm_debug_general_log_where_cond = $wpdb->prepare(" AND (arm_general_log_added_date >= %s)",$arm_last_selected_days);
                 }
@@ -617,6 +641,8 @@ if (!class_exists('ARM_payment_gateways')) {
                 WP_Filesystem();
                 global $wp_filesystem;
 
+                $arm_download_key = sanitize_file_name(basename($arm_download_key));
+
                 $arm_debug_log_file_name = "arm_debug_logs_" . $arm_download_key."_".$arm_selected_download_duration ;
                 $result = $wp_filesystem->put_contents( MEMBERSHIP_UPLOAD_DIR."/".$arm_debug_log_file_name.".txt", $arm_download_data, 0777 );
 
@@ -660,15 +686,15 @@ if (!class_exists('ARM_payment_gateways')) {
                 $arm_custom_duration_end_date = !empty($posted_data['arm_filter_pend_date']) ? $posted_data['arm_filter_pend_date'] : '';
                 if(!empty($arm_custom_duration_start_date) && !empty($arm_custom_duration_end_date) && $arm_selected_download_duration == "custom")
                 {
-                    $arm_custom_duration_start_date = date('Y-m-d 00:00:00', strtotime($arm_custom_duration_start_date));
+                    $arm_custom_duration_start_date = date('Y-m-d 00:00:00', strtotime($arm_custom_duration_start_date)); //phpcs:ignore
 
-                    $arm_custom_duration_end_date = date('Y-m-d 23:59:59', strtotime($arm_custom_duration_end_date));
+                    $arm_custom_duration_end_date = date('Y-m-d 23:59:59', strtotime($arm_custom_duration_end_date)); //phpcs:ignore
 
                     $arm_debug_payment_log_where_cond = $wpdb->prepare(" AND (arm_payment_log_added_date >= %s AND arm_payment_log_added_date <= %s)",$arm_custom_duration_start_date,$arm_custom_duration_end_date);
                 }
                 else if(!empty($arm_selected_download_duration) && $arm_selected_download_duration != "custom")
                 {
-                    $arm_last_selected_days = date('Y-m-d', strtotime('-'.$arm_selected_download_duration.' days'));
+                    $arm_last_selected_days = date('Y-m-d', strtotime('-'.$arm_selected_download_duration.' days')); //phpcs:ignore
                     $arm_debug_payment_log_where_cond = $wpdb->prepare(" AND (arm_payment_log_added_date >= %s)",$arm_last_selected_days);
                 }
 
@@ -734,9 +760,9 @@ if (!class_exists('ARM_payment_gateways')) {
 
                 $totalRecord = $wpdb->get_var( $wpdb->prepare("SELECT COUNT('arm_payment_log_id') FROM `" . $tbl_arm_debug_payment_log . "` WHERE `arm_payment_log_gateway` = %s AND `arm_payment_log_status`= %d ORDER BY arm_payment_log_id DESC",$arm_payment_debug_log_selector,1) ); //phpcs:ignore --Reason $tbl_arm_debug_payment_log is a table name
                 $where = $wpdb->prepare('WHERE `arm_payment_log_gateway` = %s AND `arm_payment_log_status`=%d',$arm_payment_debug_log_selector, 1);
-                if(!empty($_REQUEST['arm_search']))
+                if(!empty($_REQUEST['arm_search'])) //phpcs:ignore
 				{
-					$like_string = '%'.$_REQUEST['arm_search'].'%';
+					$like_string = '%'.$_REQUEST['arm_search'].'%'; //phpcs:ignore
                     $where = $wpdb->prepare('WHERE `arm_payment_log_gateway` = %s AND `arm_payment_log_status`= %d AND (`arm_payment_log_event` LIKE %s OR `arm_payment_log_raw_data` LIKE %s)',$arm_payment_debug_log_selector,1,$like_string,$like_string);
 					$totalRecord = $wpdb->get_var("SELECT COUNT('arm_payment_log_id') FROM `" . $tbl_arm_debug_payment_log . "` ".$where." ORDER BY arm_payment_log_id DESC" ); //phpcs:ignore --Reason $tbl_arm_debug_payment_log is a table name
 				}
@@ -759,7 +785,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $arm_payment_debug_log_html .= '<td>'.$arm_payment_debug_log_val['arm_payment_log_id'].'</td>';
                     $arm_payment_debug_log_html .= '<td>'.$arm_payment_debug_log_val['arm_payment_log_event'].'</td>';
                     //$arm_payment_debug_log_html .= '<td>'.$arm_payment_debug_log_val['arm_payment_log_gateway'].'</td>';
-                    $arm_payment_debug_log_html .= '<td class="arm_debug_log_raw_data">'.htmlspecialchars(utf8_encode($arm_payment_debug_log_val['arm_payment_log_raw_data'])).'</td>';
+                    $arm_payment_debug_log_html .= '<td class="arm_debug_log_raw_data">' . htmlspecialchars(mb_convert_encoding($arm_payment_debug_log_val['arm_payment_log_raw_data'], "UTF-8", "UTF-8")) . '</td>';
                 
                     $arm_created_date = date_i18n($date_time_format, strtotime($arm_payment_debug_log_val['arm_payment_log_added_date']));
                     $arm_payment_debug_log_html .= '<td>'.$arm_created_date.'</td>';
@@ -839,7 +865,7 @@ if (!class_exists('ARM_payment_gateways')) {
 
                 $arm_search_where = '';
                 if(!empty($posted_data['arm_search'])){
-                    $like_string = '%'.$_REQUEST['arm_search'].'%';
+                    $like_string = '%'.$_REQUEST['arm_search'].'%'; //phpcs:ignore
                     $arm_general_debug_log_selector_search .= $wpdb->prepare(' AND (`arm_general_log_event_name` LIKE %s OR `arm_general_log_raw_data` LIKE %s)',$like_string,$like_string); //phpcs:ignore
                 }
                 
@@ -864,7 +890,8 @@ if (!class_exists('ARM_payment_gateways')) {
                     foreach($arm_general_debug_log_data as $arm_general_debug_log_key => $arm_general_debug_log_val)
                     {
                         $arm_general_debug_log_val_raw_data = $arm_general_debug_log_val['arm_general_log_raw_data'];
-                        $arm_general_debug_log_val_raw_data = htmlspecialchars(utf8_encode($arm_general_debug_log_val_raw_data));
+                        $arm_general_debug_log_val_raw_data = htmlspecialchars(mb_convert_encoding($arm_general_debug_log_val_raw_data, "UTF-8", "UTF-8"));
+
                         if($arm_general_debug_log_val['arm_general_log_event']=='email')
                         {
                             $arm_general_debug_log_val_raw_data = str_replace(array("{ARMNL}"), "<br />", $arm_general_debug_log_val_raw_data);
@@ -911,7 +938,7 @@ if (!class_exists('ARM_payment_gateways')) {
         function arm_get_all_payment_gateways() {
             global $wpdb, $ARMember;
             $pay_get_settings_user = get_option('arm_payment_gateway_settings', array());
-            $pay_get_settings = maybe_unserialize($pay_get_settings_user);
+            $pay_get_settings = arm_maybe_unserialize($pay_get_settings_user);
             /* General Settings */
             $default_payment_gateway = array(
                 'paypal' => array('gateway_name' => $this->arm_gateway_name_by_key('paypal')),
@@ -935,7 +962,7 @@ if (!class_exists('ARM_payment_gateways')) {
         function arm_get_all_payment_gateways_for_setup() {
             global $wpdb, $ARMember;
             $pay_get_settings_unser = get_option('arm_payment_gateway_settings', array());
-            $pay_get_settings = maybe_unserialize($pay_get_settings_unser);
+            $pay_get_settings = arm_maybe_unserialize($pay_get_settings_unser);
             /* General Settings */
             $default_payment_gateway = array(
                 'paypal' => array('gateway_name' => $this->arm_gateway_name_by_key('paypal')),
@@ -958,9 +985,9 @@ if (!class_exists('ARM_payment_gateways')) {
 
         function arm_gateway_name_by_key($gateway_key = '') {
             $gatewayNames = array(
-                'paypal' => esc_html__('Paypal', 'ARMember'),
+                'paypal' => esc_html__('PayPal', 'ARMember'),
                 'stripe' => esc_html__('Stripe', 'ARMember'),
-                'authorize_net' => esc_html__('Authorize.net', 'ARMember'),
+                'authorize_net' => esc_html__('Authorize.Net', 'ARMember'),
                 '2checkout' => esc_html__('2Checkout', 'ARMember'),
                 'bank_transfer' => esc_html__('Bank Transfer', 'ARMember'),
                 'manual' => esc_html__('Manual', 'ARMember'),
@@ -974,7 +1001,7 @@ if (!class_exists('ARM_payment_gateways')) {
             global $wpdb, $ARMember;
             $payment_gateways = array();
             $pay_get_settings_unser = $this->arm_get_all_payment_gateways();
-            $pay_get_settings = maybe_unserialize($pay_get_settings_unser);
+            $pay_get_settings = arm_maybe_unserialize($pay_get_settings_unser);
             if (!empty($pay_get_settings)) {
                 foreach ($pay_get_settings as $key => $pg) {
                     if (isset($pg['status']) && $pg['status'] == 1) {
@@ -1081,7 +1108,7 @@ if (!class_exists('ARM_payment_gateways')) {
             //$posted_data = $_POST; //phpcs:ignore
             // sesion handling
             if(!empty($_SESSION['arm_file_upload_arr'])){
-                foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                     if($upload_key=='stripe_popup')
                     {
                         $upload_key = "stripe_popup_icon";
@@ -1142,7 +1169,7 @@ if (!class_exists('ARM_payment_gateways')) {
     
                             foreach($arm_plan_setup_data as $arm_setup_data_key => $arm_setup_data_val)
                             {
-                                $arm_setup_modules_data = maybe_unserialize($arm_setup_data_val->arm_setup_modules);
+                                $arm_setup_modules_data = arm_maybe_unserialize($arm_setup_data_val->arm_setup_modules);
                                 if((!empty($arm_setup_modules_data['modules']['plans']) && !empty($arm_setup_modules_data['modules']['gateways']) && !empty($arm_setup_modules_data['modules']['payment_mode']['stripe'])) && (in_array($arm_plan_id, $arm_setup_modules_data['modules']['plans']) && in_array('stripe', $arm_setup_modules_data['modules']['gateways']) && $arm_setup_modules_data['modules']['payment_mode']['stripe'] != "manual_subscription"))
                                 {
                                     if(!empty($arm_setup_modules_data['modules']['stripe_plans'][$arm_plan_id]))
@@ -1151,10 +1178,13 @@ if (!class_exists('ARM_payment_gateways')) {
                                         for($arm_new_plans = 0;$arm_new_plans < count($arm_plan_keys);$arm_new_plans++)
                                         {
                                             //Modify plan cycle data with stripe plan id.
-                                            $arm_new_setup_data[$arm_stripe_plan_keys[$arm_new_plans]] = $arm_fetch_new_stripe_plan_arr[$arm_new_plans];
+                                            if(!empty($arm_fetch_new_stripe_plan_arr[$arm_new_plans]))
+                                            {
+                                                $arm_new_setup_data[$arm_stripe_plan_keys[$arm_new_plans]] = $arm_fetch_new_stripe_plan_arr[$arm_new_plans];
+                                            }
                                         }
     
-                                        $arm_setup_modules_data['modules']['stripe_plans'][$arm_plan_id] = $arm_new_setup_data;
+                                        $arm_setup_modules_data['modules']['stripe_plans'][$arm_plan_id] = !empty($arm_new_setup_data) ? $arm_new_setup_data : array();
     
                                         $arm_setup_new_modules_data = maybe_serialize($arm_setup_modules_data);
                                         $arm_setup_modules_data_update = $wpdb->query($wpdb->prepare("UPDATE {$arm_membership_setup_tbl} SET `arm_setup_modules` = '{$arm_setup_new_modules_data}' WHERE arm_setup_id = %d", $arm_setup_data_val->arm_setup_id)); //phpcs:ignore --Reason $arm_membership_setup_tbl is a table name
@@ -1167,7 +1197,7 @@ if (!class_exists('ARM_payment_gateways')) {
             }
 
             $response = array('message' => 'success');
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -1178,7 +1208,7 @@ if (!class_exists('ARM_payment_gateways')) {
             $not_allow_payment = apply_filters('arm_check_currency_status', $not_allow_payment, $global_currency);
             if (!empty($not_allow_payment)) {
                 $pg_settings = get_option('arm_payment_gateway_settings', array());
-                $new_pg_settings = maybe_unserialize($pg_settings);
+                $new_pg_settings = arm_maybe_unserialize($pg_settings);
                 foreach ($not_allow_payment as $payment) {
                     if (isset($new_pg_settings[$payment])) {
                         $new_pg_settings[$payment]['status'] = 0;
@@ -1222,7 +1252,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 if(!empty($entry_id))
                 {
                     $entry_data = $wpdb->get_row($wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d",$entry_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
-                    $entry_values = maybe_unserialize($entry_data['arm_entry_value']); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                    $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
                 }
                 
                 $pgateway = isset($posted_data['payment_gateway']) ? sanitize_text_field($posted_data['payment_gateway']) : '';
@@ -1247,7 +1277,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     if(is_array($subscription_plan)){
                         foreach($subscription_plan as $pid){
                             if(!empty($pid)){ 
-                                $userPlanDatameta = get_user_meta($user_ID, 'arm_user_plan_'.$pid, true);
+                                $userPlanDatameta = arm_get_user_meta($user_ID, 'arm_user_plan_'.$pid, true);
                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                 $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                 $update = false;
@@ -1332,7 +1362,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                     }
                                 }
                                 
-                                $old_plan_ids = get_user_meta($user_ID, 'arm_user_plan_ids', true);
+                                $old_plan_ids = arm_get_user_meta($user_ID, 'arm_user_plan_ids', true);
                                 $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array(); 
                                 $expire_time = false;
                                 if ($pgateway == 'bank_transfer') {
@@ -1417,7 +1447,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                     $curPlanDetail['arm_user_selected_payment_cycle'] = $payment_cycle;
                                     if(!empty($curPlanDetail['arm_subscription_plan_options']))
                                     {
-                                        $arm_meta_plan_options = maybe_unserialize($curPlanDetail['arm_subscription_plan_options']);
+                                        $arm_meta_plan_options = arm_maybe_unserialize($curPlanDetail['arm_subscription_plan_options']);
                                     }
 									$arm_payment_cycles = array();
 									
@@ -1443,7 +1473,7 @@ if (!class_exists('ARM_payment_gateways')) {
 
                                     $userPlanData['arm_current_plan_detail'] = $curPlanDetail;
                                 }
-                                update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                                arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                                 if(!in_array($plan->ID, $old_plan_ids)){
                                     if($plan->is_recurring()/* && $payment_mode == 'manual_subscription'*/ )
                                     {
@@ -1455,7 +1485,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                         }
                                         $arm_next_payment_due_date = $arm_members_class->arm_get_next_due_date($user_ID, $plan->ID, $allow_trial, $payment_cycle, $start_time);  
                                         $userPlanData['arm_next_due_payment'] = $arm_next_payment_due_date;
-                                        update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                                        arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                                     }
                                 }
 
@@ -1484,7 +1514,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                         $upData['arm_first_name']=$arm_first_name;
                                         $upData['arm_last_name']=$arm_last_name;
                                         if ($pgateway != 'bank_transfer') {
-                                            $extra_vars = maybe_unserialize($log_detail->arm_extra_vars);
+                                            $extra_vars = arm_maybe_unserialize($log_detail->arm_extra_vars);
                                             if (isset($extra_vars['card_number']) && !empty($extra_vars['card_number'])) {
                                                 $extra_vars['card_number'] = $extra_vars['card_number'];
                                             } else {
@@ -1492,7 +1522,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                             }
                                             $upData['arm_extra_vars'] = maybe_serialize($extra_vars);
                                         }
-                                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id));
+                                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $armLogTable is a table name
                                         do_action('arm_after_new_user_update_transaction', $user_ID, $pid, $log_id, $pgateway);
                                         if ($pgateway == 'stripe') {
                                             $userPlanData['arm_stripe'] = array('customer_id' => $log_detail->arm_token, 'transaction_id' => $log_detail->arm_transaction_id);
@@ -1507,7 +1537,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                     }
                                     $posted_data['arm_entry_id'] = (!empty($payment_done['entry_id'])) ? $payment_done['entry_id'] : 0;
 
-                                    update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                                    arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                                     $arm_manage_coupons->arm_coupon_apply_to_subscription($user_ID, $log_detail, $pgateway, $userPlanData);
                                 }
 
@@ -1535,7 +1565,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                         $upData['arm_first_name']=$arm_first_name;
                                         $upData['arm_last_name']=$arm_last_name;
                                         if ($pgateway == 'stripe') {
-                                            $extra_vars = maybe_unserialize($log_detail->arm_extra_vars);
+                                            $extra_vars = arm_maybe_unserialize($log_detail->arm_extra_vars);
                                             if (isset($extra_vars['card_number']) && !empty($extra_vars['card_number'])) {
                                                 $extra_vars['card_number'] = $extra_vars['card_number'];
                                             } else {
@@ -1543,15 +1573,15 @@ if (!class_exists('ARM_payment_gateways')) {
                                             }
                                             $upData['arm_extra_vars'] = maybe_serialize($extra_vars);
                                         }
-                                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id));
+                                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $armLogTable is a table name
                                     }
-                                    update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                                    arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                                 }
                             }
                         }
                     }
                     else{
-                        $userPlanDatameta = get_user_meta($user_ID, 'arm_user_plan_'.$subscription_plan, true);
+                        $userPlanDatameta = arm_get_user_meta($user_ID, 'arm_user_plan_'.$subscription_plan, true);
                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                         $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -1616,7 +1646,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         }
 
                         
-                        $old_plan_ids = get_user_meta($user_ID, 'arm_user_plan_ids', true);
+                        $old_plan_ids = arm_get_user_meta($user_ID, 'arm_user_plan_ids', true);
                         $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array(); 
                         
                       
@@ -1702,7 +1732,7 @@ if (!class_exists('ARM_payment_gateways')) {
 
                         $curPlanDetail = (array) $plan->plan_detail;
                         $curPlanDetail['arm_user_selected_payment_cycle'] = $payment_cycle;
-                        $arm_meta_plan_options = maybe_unserialize($curPlanDetail['arm_subscription_plan_options']);
+                        $arm_meta_plan_options = arm_maybe_unserialize($curPlanDetail['arm_subscription_plan_options']);
                         $curPlanDetail['arm_subscription_plan_amount'] = !empty($curPlanDetail['arm_subscription_plan_amount']) ? $curPlanDetail['arm_subscription_plan_amount'] : 0;
                         $arm_subscription_plan_amount = !empty($arm_meta_plan_options['payment_cycles'][$payment_cycle]) ? $arm_meta_plan_options['payment_cycles'][$payment_cycle]['cycle_amount'] : $curPlanDetail['arm_subscription_plan_amount'];
 
@@ -1718,7 +1748,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         $userPlanData['arm_current_plan_detail'] = $curPlanDetail;
 
                     }
-                    update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                    arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                     if(!in_array($plan->ID, $old_plan_ids)){
                         if($plan->is_recurring()/* && $payment_mode == 'manual_subscription'*/ )
                         {
@@ -1735,7 +1765,7 @@ if (!class_exists('ARM_payment_gateways')) {
                             $userPlanData['arm_next_due_payment'] = $arm_next_payment_due_date;
 
 
-                            update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                            arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                         }
                     }
                     
@@ -1764,7 +1794,7 @@ if (!class_exists('ARM_payment_gateways')) {
                             $upData['arm_first_name']=$arm_first_name;
                             $upData['arm_last_name']=$arm_last_name;
                             if ($pgateway != 'bank_transfer') {
-                                $extra_vars = !empty($log_detail->arm_extra_vars) ? maybe_unserialize($log_detail->arm_extra_vars) : array();
+                                $extra_vars = !empty($log_detail->arm_extra_vars) ? arm_maybe_unserialize($log_detail->arm_extra_vars) : array();
                                 if (isset($extra_vars['card_number']) && !empty($extra_vars['card_number'])) {
                                     $extra_vars['card_number'] = $extra_vars['card_number'];
                                 } else {
@@ -1772,7 +1802,7 @@ if (!class_exists('ARM_payment_gateways')) {
                                 }
                                 $upData['arm_extra_vars'] = maybe_serialize($extra_vars);
                             }
-                            $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id));
+                            $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason: $armLogTable is a table name
                             do_action('arm_after_new_user_update_transaction', $user_ID, $plan->ID, $log_id, $pgateway);
                             if ($pgateway == 'stripe') {
                                 $userPlanData['arm_stripe'] = array('customer_id' => $log_detail->arm_token, 'transaction_id' => $log_detail->arm_transaction_id);
@@ -1788,7 +1818,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         }
                         $posted_data['arm_entry_id'] = (!empty($payment_done['entry_id'])) ? $payment_done['entry_id'] : 0;
 
-                        update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                        arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                         $arm_manage_coupons->arm_coupon_apply_to_subscription($user_ID, $log_detail, $pgateway, $userPlanData);
                     }
 
@@ -1816,7 +1846,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         $upData['arm_first_name']=$arm_first_name;
                         $upData['arm_last_name']=$arm_first_name;
                         if ($pgateway == 'stripe') {
-                            $extra_vars = maybe_unserialize($log_detail->arm_extra_vars);
+                            $extra_vars = arm_maybe_unserialize($log_detail->arm_extra_vars);
                             if (isset($extra_vars['card_number']) && !empty($extra_vars['card_number'])) {
                                 $extra_vars['card_number'] = $extra_vars['card_number'];
                             } else {
@@ -1824,9 +1854,9 @@ if (!class_exists('ARM_payment_gateways')) {
                             }
                             $upData['arm_extra_vars'] = maybe_serialize($extra_vars);
                         }
-                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id));
+                        $wpdb->update($armLogTable, $upData, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $armLogTable is a table name
                     }
-                    update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
+                    arm_update_user_meta($user_ID, 'arm_user_plan_'.$plan->ID, $userPlanData);
                 }
                 }
                 }
@@ -1848,7 +1878,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 $meta_key = "role";
                 $arm_form_id = isset($posted_data['arm_form_id']) ? intval($posted_data['arm_form_id']) : '';
                 
-                $user_form_id = !empty($arm_form_id) ? $arm_form_id : get_user_meta($user_ID, 'arm_form_id', true);
+                $user_form_id = !empty($arm_form_id) ? $arm_form_id : arm_get_user_meta($user_ID, 'arm_form_id', true);
 
                 $form = new ARM_Form('id', $user_form_id);
 
@@ -1859,7 +1889,8 @@ if (!class_exists('ARM_payment_gateways')) {
 
                 if ($form->exists() && !empty($form->fields)) 
                 {
-                    $arm_role_field_options = $arm_member_forms->arm_get_field_option_by_meta($meta_key, $user_form_id);
+                    $arm_form_id_field_cap_check = false;
+                    $arm_role_field_options = $arm_member_forms->arm_get_field_option_by_meta($meta_key, $user_form_id, $arm_form_id_field_cap_check);
                     $arm_role_field_option = isset($arm_role_field_options['options']) ? $arm_role_field_options['options'] : '';
                     if(!empty($arm_role_field_option))
                     {
@@ -1926,7 +1957,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 $meta_key = "roles";
                 $arm_form_id = isset($posted_data['arm_form_id']) ? $posted_data['arm_form_id'] : '';
                 
-                $user_form_id = !empty($arm_form_id) ? $arm_form_id : get_user_meta($user_ID, 'arm_form_id', true);
+                $user_form_id = !empty($arm_form_id) ? $arm_form_id : arm_get_user_meta($user_ID, 'arm_form_id', true);
 
                 $form = new ARM_Form('id', $user_form_id);
 
@@ -1937,7 +1968,8 @@ if (!class_exists('ARM_payment_gateways')) {
 
                 if ($form->exists() && !empty($form->fields)) 
                 {
-                    $arm_role_field_options = $arm_member_forms->arm_get_field_option_by_meta($meta_key, $user_form_id);
+                    $arm_form_id_field_cap_check = false;
+                    $arm_role_field_options = $arm_member_forms->arm_get_field_option_by_meta($meta_key, $user_form_id, $arm_form_id_field_cap_check);
                     $arm_role_field_option = isset($arm_role_field_options['options']) ? $arm_role_field_options['options'] : '';
                     if(!empty($arm_role_field_option))
                     {
@@ -2028,7 +2060,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $arm_return_data = apply_filters('arm_calculate_payment_gateway_submit_data', $arm_return_data, $payment_gateway, $payment_gateway_options, $posted_data, $entry_id);
                     
                     $user_id = $entry_data['arm_user_id'];
-                    $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                    $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                     do_action('arm_payment_log_entry', 'bank_transfer', 'Bank Transfer Entry values', 'armember', $entry_values, $arm_debug_payment_log_id);
                     $payment_cycle = $entry_values['arm_selected_payment_cycle']; 
                     $tax_percentage = isset($entry_values['tax_percentage']) ? $entry_values['tax_percentage'] : 0; 
@@ -2055,7 +2087,7 @@ if (!class_exists('ARM_payment_gateways')) {
                             $recurring_payment_flag = '1';
                             $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $plan_id, $payment_mode,$recurring_payment_flag);
                             if($is_recurring_payment){
-                                $planData = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                                 $oldPlanDetail = $planData['arm_current_plan_detail'];
                                 if (!empty($oldPlanDetail)) {
                                     $plan = new ARM_Plan(0);
@@ -2067,9 +2099,8 @@ if (!class_exists('ARM_payment_gateways')) {
                     
                     if($plan->is_recurring())
                     {
-                        $recurring_data = $plan->prepare_recurring_data($payment_cycle);
-                        $recurring_data = apply_filters('arm_modify_recurring_data_outside', $recurring_data, $plan, $plan->amount, $entry_id, $payment_cycle);
-                        $amount = $recurring_data['amount'];
+                        $recurring_data = $arm_return_data['arm_recurring_data'];
+                        $amount = $arm_return_data['arm_recurring_data']['amount'];
                     }
                     else{
                          $amount = $plan->amount;
@@ -2089,7 +2120,7 @@ if (!class_exists('ARM_payment_gateways')) {
                             $arm_is_trial = '1';
                             $arm_extra_vars['trial'] = $recurring_data['trial'];
                             $arm_extra_vars['arm_is_trial'] = $arm_is_trial;
-                            $amount = $plan->options['trial']['amount'];
+                            $amount = $arm_return_data['arm_trial_amount'];
                         }
                         $coupon_code = (!empty($posted_data['arm_coupon_code'])) ? $posted_data['arm_coupon_code'] : '';
                         $coupon_amount = 0;
@@ -2142,7 +2173,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         $amount = number_format((float)$amount , $arm_currency_decimal, '.', '');
                         $arm_extra_vars['paid_amount'] = $amount;
                         $arm_first_name = $arm_last_name ='';
-                        if(isset($posted_data['first_name']) && isset($posted_data['last_name'])){
+                        if(empty($user_id) && isset($posted_data['first_name']) && isset($posted_data['last_name'])){
                             $arm_first_name=$posted_data['first_name'];
                             $arm_last_name=$posted_data['last_name'];
                         }else if(!empty($user_id)){
@@ -2190,7 +2221,7 @@ if (!class_exists('ARM_payment_gateways')) {
                         
                         do_action('arm_payment_log_entry', 'bank_transfer', 'Save payment log data', 'armember', $payment_data, $arm_debug_payment_log_id);
 
-                        $payment_log = $wpdb->insert($ARMember->tbl_arm_payment_log, $payment_data);
+                        $payment_log = $wpdb->insert($ARMember->tbl_arm_payment_log, $payment_data); //phpcs:ignore --Reason: $ARMember->tbl_arm_payment_log is a table name
                         $payment_log_id = $wpdb->insert_id;
                         
                         $arm_manage_communication->arm_user_plan_status_action_mail(array('plan_id' => $payment_data['arm_plan_id'], 'user_id' => $user_id, 'action' => 'on_purchase_subscription_bank_transfer'));
@@ -2204,13 +2235,12 @@ if (!class_exists('ARM_payment_gateways')) {
                         if ($payment_log_id) {
                             update_option('arm_last_invoice_id', $arm_last_invoice_id);
                             if ($coupon_code != '') {
-
                                 $arm_manage_coupons->arm_update_coupon_used_count($coupon_code);
                             }
                             $payment_done = array('status' => TRUE, 'log_id' => $payment_log_id, 'entry_id' => $entry_id);
                         }
                     } else {
-                        $err_msg =  esc_html__('Selected plan is not valid for bank transfer.', 'ARMember');
+                        $err_msg =  esc_html__('The selected plan is not valid for bank transfer.', 'ARMember');
                         $payment_done = array('status' => FALSE, 'error' => $err_msg);
                     }
                 /* }
@@ -2227,10 +2257,13 @@ if (!class_exists('ARM_payment_gateways')) {
             if (!empty($entry_id) && $entry_id != 0) {
                 $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id` = %d LIMIT 1",$entry_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
                 if (!empty($entry_data)) {
-                    $entry_data['arm_description'] = maybe_unserialize($entry_data['arm_description']);
-                    $entry_data['arm_entry_value'] = maybe_unserialize($entry_data['arm_entry_value']);
+                    $entry_data['arm_description'] = arm_maybe_unserialize($entry_data['arm_description']);
+                    $entry_data['arm_entry_value'] = arm_maybe_unserialize($entry_data['arm_entry_value']);
                 }
             }
+	    
+            do_action('arm_after_get_entry_data_by_id', $entry_data, $entry_id);
+	    
             return $entry_data;
         }
 
@@ -2257,29 +2290,29 @@ if (!class_exists('ARM_payment_gateways')) {
                 switch ($key) {
                     case 'card_holder_name':
                         if($type == 'stripe' || $type == 'paypal_pro' || $type == 'online_worldpay' || in_array($type, $arm_card_holder_label_filter)) {
-                            $fieldLabel = !empty($gateways_opts['card_holder_name']) ? stripslashes($gateways_opts['card_holder_name']) : esc_html__('Card Holder Name', 'ARMember');
-                            $fieldDesc = !empty($gateways_opts['card_holder_name_description']) ? stripslashes($gateways_opts['card_holder_name_description']) : '';
+                            $fieldLabel = !empty($gateways_opts['card_holder_name']) ? wp_unslash($gateways_opts['card_holder_name']) : esc_html__('Card Holder Name', 'ARMember');
+                            $fieldDesc = !empty($gateways_opts['card_holder_name_description']) ? wp_unslash($gateways_opts['card_holder_name_description']) : '';
                             $fieldAttr = 'name="' . esc_attr($type) . '[' . esc_attr($key) . ']"';
                             $fieldid = 'arm_'.$type.'_card_holder_name';
                             $card_imgs = '';
                         }
                         break;
                     case 'card_number':
-                        $fieldLabel = !empty($gateways_opts['cc_label']) ? stripslashes($gateways_opts['cc_label']) : esc_html__('Credit Card Number', 'ARMember');
-                        $fieldDesc = !empty($gateways_opts['cc_desc']) ? stripslashes($gateways_opts['cc_desc']) : '';
-                        $field_min_length_msg=esc_html__('Please enter at least 13 digits.', 'ARMember');
-                        $field_mx_length_msg=esc_html__('Maximum 19 digits allowed.', 'ARMember');
+                        $fieldLabel = !empty($gateways_opts['cc_label']) ? wp_unslash($gateways_opts['cc_label']) : esc_html__('Credit Card Number', 'ARMember');
+                        $fieldDesc = !empty($gateways_opts['cc_desc']) ? wp_unslash($gateways_opts['cc_desc']) : '';
+                        $field_min_length_msg=esc_html__('Card number must be at least 13 digits.', 'ARMember');
+                        $field_mx_length_msg=esc_html__('Card number cannot exceed 19 digits.', 'ARMember');
                         $fieldAttr = 'name="' . esc_attr($type) . '[' . esc_attr($key) . ']" minlength="13" data-validation-minlength-message="'. esc_attr($field_min_length_msg) .'" maxlength="19" data-validation-maxlength-message="'. esc_attr($field_mx_length_msg) .'" onkeydown="armvalidatenumber(event);"';
                         $fieldAttr .= ' data-paymentgateway="'.esc_attr($type).'" ';
                         
                         $err_msg = !empty($common_message['arm_blank_credit_card_number']) ? $common_message['arm_blank_credit_card_number'] : '';
-                        $cc_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field can not be left blank', 'ARMember');
+                        $cc_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field cannot be left blank.', 'ARMember');
 
                         $fieldAttr .= ' required data-validation-required-message="'.esc_attr($cc_error).'"';
                         $fieldClass = ' cardNumber';
                         
                         $err_msg = $common_message['arm_invalid_credit_card'];
-                        $ec_error = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter correct card details.', 'ARMember');
+                        $ec_error = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter valid card details.', 'ARMember');
                         $fieldid = 'arm_'.esc_attr($type).'_card_number';
                         $arm_card_image_url = !empty($arm_card_image)?$arm_card_image : MEMBERSHIP_IMAGES_URL."/arm_default_card_image_url.png";
                         $card_imgs ='<div class="arm_module_gateway_card_images">
@@ -2287,12 +2320,12 @@ if (!class_exists('ARM_payment_gateways')) {
                         </div>';
                         break;
                     case 'cvc':
-                        $fieldLabel = !empty($gateways_opts['cvv_label']) ? stripslashes($gateways_opts['cvv_label']) : esc_html__('CVV Code', 'ARMember');
-                        $fieldDesc = !empty($gateways_opts['cvv_desc']) ? stripslashes($gateways_opts['cvv_desc']) : '';
-                        $field_mx_length_msg=esc_html__('Maximum 4 digits allowed.', 'ARMember');
+                        $fieldLabel = !empty($gateways_opts['cvv_label']) ? wp_unslash($gateways_opts['cvv_label']) : esc_html__('CVV Code', 'ARMember');
+                        $fieldDesc = !empty($gateways_opts['cvv_desc']) ? wp_unslash($gateways_opts['cvv_desc']) : '';
+                        $field_mx_length_msg=esc_html__('CVC cannot exceed 4 digits.', 'ARMember');
                         $fieldAttr = 'name="' . esc_attr($type) . '[' . esc_attr($key) . ']"  onkeydown="armvalidatenumber(event);" maxlength="4" data-validation-maxlength-message="'.esc_attr($field_mx_length_msg).'"';
                         $err_msg = !empty($common_message['arm_blank_cvc_number']) ? $common_message['arm_blank_cvc_number'] : '';
-                        $cvc_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field can not be left blank', 'ARMember');
+                        $cvc_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field cannot be left blank.', 'ARMember');
 
                         $fieldAttr .= ' required data-validation-required-message="'. esc_attr($cvc_error).'"';
                         $fieldClass = ' cardCVC';
@@ -2300,12 +2333,12 @@ if (!class_exists('ARM_payment_gateways')) {
                         $card_imgs = '';
                         break;
                     case 'exp_month':
-                        $fieldLabel = !empty($gateways_opts['em_label']) ? stripslashes($gateways_opts['em_label']) : esc_html__('Expiration Month', 'ARMember');
-                        $fieldDesc = !empty($gateways_opts['em_desc']) ? stripslashes($gateways_opts['em_desc']) : '';
-                        $field_mx_length_msg=esc_html__('Maximum 2 digits allowed.', 'ARMember');
+                        $fieldLabel = !empty($gateways_opts['em_label']) ? wp_unslash($gateways_opts['em_label']) : esc_html__('Expiration Month', 'ARMember');
+                        $fieldDesc = !empty($gateways_opts['em_desc']) ? wp_unslash($gateways_opts['em_desc']) : '';
+                        $field_mx_length_msg=esc_html__('Must not exceed 2 digits.', 'ARMember');
                         $fieldAttr = 'name="' . esc_attr($type) . '[' . esc_attr($key) . ']" onkeydown="armvalidatenumber(event);" maxlength="2" data-validation-maxlength-message="'.esc_attr($field_mx_length_msg).'" size="2"';
                         $err_msg = !empty($common_message['arm_blank_expire_month']) ? $common_message['arm_blank_expire_month'] : '';
-                        $em_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field can not be left blank', 'ARMember');
+                        $em_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field cannot be left blank.', 'ARMember');
                         $fieldAttr .= ' required data-validation-required-message="'.esc_attr($em_error).'"';
                         $fieldClass = ' card-expiry-month';
                         $fieldid = 'arm_'.esc_attr($type).'_exp_month';
@@ -2313,12 +2346,12 @@ if (!class_exists('ARM_payment_gateways')) {
                         $card_imgs = '';
                         break;
                     case 'exp_year':
-                        $fieldLabel = !empty($gateways_opts['ey_label']) ? stripslashes($gateways_opts['ey_label']) : esc_html__('Expiration Year', 'ARMember');
-                        $fieldDesc = !empty($gateways_opts['ey_desc']) ? stripslashes($gateways_opts['ey_desc']) : '';
-                        $field_mx_length_msg=esc_html__('Maximum 4 digits allowed.', 'ARMember');
+                        $fieldLabel = !empty($gateways_opts['ey_label']) ? wp_unslash($gateways_opts['ey_label']) : esc_html__('Expiration Year', 'ARMember');
+                        $fieldDesc = !empty($gateways_opts['ey_desc']) ? wp_unslash($gateways_opts['ey_desc']) : '';
+                        $field_mx_length_msg=esc_html__('CVC cannot exceed 4 digits.', 'ARMember');
                         $fieldAttr = 'name="' . esc_attr($type) . '[' . esc_attr($key) . ']" onkeydown="armvalidatenumber(event);" maxlength="4" data-validation-maxlength-message="'.esc_attr($field_mx_length_msg).'" size="4"';
                         $err_msg = !empty($common_message['arm_blank_expire_year']) ? $common_message['arm_blank_expire_year'] : '';
-                        $ey_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field can not be left blank', 'ARMember');
+                        $ey_error = (!empty($err_msg)) ? $err_msg : esc_html__('This field cannot be left blank.', 'ARMember');
                         $fieldAttr .= ' required data-validation-required-message="'.$ey_error.'"';
                         $fieldClass = ' card-expiry-year';
                         $fieldid = 'arm_'.$type.'_exp_year';
@@ -2384,7 +2417,7 @@ if (!class_exists('ARM_payment_gateways')) {
             $bt_form = '<div class="arm-df-wrapper arm_msg_pos_' . esc_attr($errPos) . '">';
             $bt_form .= '<div class="arm_bank_transfer_fields_container arm-df__fields-wrapper arm_field_position_' . $fieldPosition . '">';
             /* Transaction ID Input */
-            $transaction_id_field_label = !empty($gateways_opts['transaction_id_label']) ? stripslashes($gateways_opts['transaction_id_label']) : esc_html__('Transaction ID', 'ARMember');
+            $transaction_id_field_label = !empty($gateways_opts['transaction_id_label']) ? wp_unslash($gateways_opts['transaction_id_label']) : esc_html__('Transaction ID', 'ARMember');
 
             $field_random_id = arm_generate_random_code();
 
@@ -2445,7 +2478,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 
                 $field_random_id_html = 'arm_bank_transfer_bank_name_'.$form_id.'_'.$field_random_id;
                 
-                $bank_name_field_label = !empty($gateways_opts['bank_name_label']) ? stripslashes($gateways_opts['bank_name_label']) : esc_html__('Bank Name', 'ARMember');
+                $bank_name_field_label = !empty($gateways_opts['bank_name_label']) ? wp_unslash($gateways_opts['bank_name_label']) : esc_html__('Bank Name', 'ARMember');
                 
                 $arm_field_wrap_active_class = $ffield_label_html = $ffield_label = '';
                 if(!empty($arm_allow_notched_outline))
@@ -2493,7 +2526,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 
                 $field_random_id_html = 'arm_bank_transfer_account_name_'.$form_id.'_'.$field_random_id;
                 
-                $account_name_field_label = !empty($gateways_opts['account_name_label']) ? stripslashes($gateways_opts['account_name_label']) : esc_html__('Account Holder Name', 'ARMember');
+                $account_name_field_label = !empty($gateways_opts['account_name_label']) ? wp_unslash($gateways_opts['account_name_label']) : esc_html__('Account Holder Name', 'ARMember');
                 
                 $arm_field_wrap_active_class = $ffield_label_html = $ffield_label = '';
                 if(!empty($arm_allow_notched_outline))
@@ -2538,7 +2571,7 @@ if (!class_exists('ARM_payment_gateways')) {
             }
             if (isset($bt_fields['additional_info']) && $bt_fields['additional_info'] == '1') {
 
-                $additional_info_field_label = !empty($gateways_opts['additional_info_label']) ? stripslashes($gateways_opts['additional_info_label']) : esc_html__('Additional Note', 'ARMember');
+                $additional_info_field_label = !empty($gateways_opts['additional_info_label']) ? wp_unslash($gateways_opts['additional_info_label']) : esc_html__('Additional Note', 'ARMember');
                 $field_random_id_html = 'arm_bank_transfer_additional_info_'.$form_id.'_'.$field_random_id;
                 $arm_field_wrap_active_class = $ffield_label_html = $ffield_label = '';
                 if(!empty($arm_allow_notched_outline))
@@ -2611,7 +2644,7 @@ if (!class_exists('ARM_payment_gateways')) {
 
                 $ng_change_func = "";
                 $name = "bank_transfer[transfer_mode]";
-                $payment_mode_field_label = !empty($gateways_opts['transfer_mode_label']) ? stripslashes($gateways_opts['transfer_mode_label']) : esc_html__('Payment Mode', 'ARMember');
+                $payment_mode_field_label = !empty($gateways_opts['transfer_mode_label']) ? wp_unslash($gateways_opts['transfer_mode_label']) : esc_html__('Payment Mode', 'ARMember');
                 $arm_bk_active_class ="";
                 if( isset($formStyles['form_layout']) && ( $formStyles['form_layout'] == "writer" || $formStyles['form_layout'] == "writer_border" ) )
                 {
@@ -3176,7 +3209,7 @@ if (!class_exists('ARM_payment_gateways')) {
         function arm_check_currency_status($arm_currency = 'USD') {
             global $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_membership_setup, $arm_capabilities_global;
             $response = array('type' => 'error', 'msg' => esc_html__('Sorry, Something went wrong. Please try again.', 'ARMember'));
-            $currency = (isset($_REQUEST['arm_currency']) && !empty($_REQUEST['arm_currency'])) ? sanitize_text_field($_REQUEST['arm_currency']) : $arm_currency;
+            $currency = (isset($_REQUEST['arm_currency']) && !empty($_REQUEST['arm_currency'])) ? sanitize_text_field($_REQUEST['arm_currency']) : $arm_currency; //phpcs:ignore
             $message = '';
             $notAllow = $notAllowSetups = array();
             if (!empty($currency)) {
@@ -3200,7 +3233,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $setups = $wpdb->get_results("SELECT `arm_setup_name`, `arm_setup_modules` FROM `" . $ARMember->tbl_arm_membership_setup . "` ORDER BY `arm_setup_id` DESC", ARRAY_A); //phpcs:ignore  --Reason Query without where clauses
                     if (!empty($setups)) {
                         foreach ($setups as $setup) {
-                            $setupModules = maybe_unserialize($setup['arm_setup_modules']);
+                            $setupModules = arm_maybe_unserialize($setup['arm_setup_modules']);
                             if (isset($setupModules['modules']['gateways']) && !empty($setupModules['modules']['gateways'])) {
                                 $diffPG = array_diff($setupModules['modules']['gateways'], $notAllow);
                                 if (empty($diffPG) || count($diffPG) < 1) {
@@ -3217,9 +3250,9 @@ if (!class_exists('ARM_payment_gateways')) {
                 }
                 $response = array('type' => 'success', 'msg' => $message);
             }
-            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_check_currency_status') {
+            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_check_currency_status') { //phpcs:ignore
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_payment_gateways'], '1',1);
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 exit;
             }
             return $message;
@@ -3228,7 +3261,7 @@ if (!class_exists('ARM_payment_gateways')) {
         function arm_check_currency_status_for_gateways($arm_currency = 'USD') {
             global $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_membership_setup, $arm_capabilities_global;
             $response = array('type' => 'error', 'msg' => esc_html__('Sorry, Something went wrong. Please try again.', 'ARMember'));
-            $currency = (isset($_REQUEST['arm_currency']) && !empty($_REQUEST['arm_currency'])) ? sanitize_text_field($_REQUEST['arm_currency']) : $arm_currency;
+            $currency = (isset($_REQUEST['arm_currency']) && !empty($_REQUEST['arm_currency'])) ? sanitize_text_field($_REQUEST['arm_currency']) : $arm_currency; //phpcs:ignore
             $message = '';
             $notAllow = $notAllowSetups = array();
 
@@ -3253,7 +3286,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $setups = $wpdb->get_results("SELECT `arm_setup_name`, `arm_setup_modules` FROM `" . $ARMember->tbl_arm_membership_setup . "` ORDER BY `arm_setup_id` DESC", ARRAY_A); //phpcs:ignore --Reason Query without Where clauses
                     if (!empty($setups)) {
                         foreach ($setups as $setup) {
-                            $setupModules = maybe_unserialize($setup['arm_setup_modules']);
+                            $setupModules = arm_maybe_unserialize($setup['arm_setup_modules']);
                             if (isset($setupModules['modules']['gateways']) && !empty($setupModules['modules']['gateways'])) {
                                 $diffPG = array_diff($setupModules['modules']['gateways'], $notAllow);
                                 if (empty($diffPG) || count($diffPG) <= 1) {
@@ -3270,7 +3303,7 @@ if (!class_exists('ARM_payment_gateways')) {
                 }
                 $response = array('type' => 'success', 'msg' => $message);
             }
-            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_check_currency_status') {
+            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_check_currency_status') { //phpcs:ignore
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_payment_gateways'], '1',1);//phpcs:ignore --Reason:Verifying nonce
                 echo json_encode($response);
                 exit;
@@ -3586,7 +3619,7 @@ if (!class_exists('ARM_payment_gateways')) {
                     $statusRes = array('type' => 'error', 'message' => $message);
                 }
             }
-            echo arm_pattern_json_encode($statusRes);
+            echo arm_pattern_json_encode($statusRes); //phpcs:ignore
 	    die();			
         }
     }

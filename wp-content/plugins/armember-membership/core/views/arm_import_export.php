@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $armPrimaryStatus, $ARMemberLite, $arm_members_class, $arm_global_settings, $arm_subscription_plans,$arm_member_forms;
 $all_plans       = $arm_subscription_plans->arm_get_all_subscription_plans( 'arm_subscription_plan_id, arm_subscription_plan_name, arm_subscription_plan_status, arm_subscription_plan_type' );
 $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
@@ -27,7 +29,7 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 							<?php
 							if ( ! empty( $all_plans ) ) {
 								foreach ( $all_plans as $plan ) {
-									echo '<option value="' . intval($plan['arm_subscription_plan_id']) . '">' . stripslashes( $plan['arm_subscription_plan_name'] ) . '</option>'; //phpcs:ignore
+									echo '<option value="' . intval($plan['arm_subscription_plan_id']) . '">' . wp_unslash( $plan['arm_subscription_plan_name'] ) . '</option>'; //phpcs:ignore
 								}
 							}
 							?>
@@ -76,7 +78,12 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 							$defaultMetas = array();
 							if ( ! empty( $dbProfileFields['default'] ) ) {
 								foreach ( $dbProfileFields['default'] as $fieldMetaKey => $fieldOpt ) {
-									if ( ! in_array( $fieldMetaKey, array( 'user_login', 'user_email' ) ) ) {
+									array_push( $defaultMetas, $fieldMetaKey );
+								}
+							}
+							if ( ! empty( $dbProfileFields['other'] ) ) {
+								foreach ( $dbProfileFields['other'] as $fieldMetaKey => $fieldOpt ) {
+									if ( empty( $fieldMetaKey ) || in_array( $fieldOpt['type'], array( 'hidden', 'html', 'section', 'rememberme' ) ) ) {
 										continue;
 									}
 									array_push( $defaultMetas, $fieldMetaKey );
@@ -119,19 +126,19 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 										<div class="custom-file-wrapper">
 										<input type="file" name="import_user" id="arm_import_user" data-msg-required="<?php esc_attr_e( 'Please select a file.', 'armember-membership' ); ?>" class="armImportUpload" accept=".csv,.xml">
 										<input class="arm_file_url" type="hidden" name="import_user" value="">
-										<label for="arm_import_user" id="custom-file-label">Choose File</label>
+										<label class="arm_flex"  for="arm_import_user" id="custom-file-label">Choose File</label>
 										<input class="arm_file_url" type="hidden" name="import_user" value="">
 										<img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL) . '/arm_loader.gif'; //phpcs:ignore ?>" class="arm_loader_img_import_user arm_margin_left_10" style="display:none;" width="24" height="24"/>
 									</div>
 									
 									<div class="arm_info_text_style arm_padding_0 arm_margin_0 arm_margin_top_12">
-									<?php esc_html_e( 'Only ', 'armember-membership' ); ?><span class="file-type">.csv</span> <?php esc_html_e( 'and ', 'armember-membership' ); ?><span class="file-type">.xml</span> <?php esc_html_e( 'files are allowed.', 'armember-membership' ); ?>
+									<?php esc_html_e( 'Only', 'armember-membership' ); ?> <span class="file-type">.csv</span> <?php esc_html_e( 'and', 'armember-membership' ); ?> <span class="file-type">.xml</span> <?php esc_html_e( 'files are allowed.', 'armember-membership' ); ?>
 									</div>
 								</div>
 						</div>
-						<div class="arm_form_field_block arm_margin_top_32">
+						<div class="arm_form_field_block arm_margin_top_32" id="arm_user_plan_ul">
 							<label class="arm-form-table-label arm_margin_bottom_12"><?php esc_html_e( 'Assign Plan To User', 'armember-membership' ); ?></label>
-							<input type="hidden" id="arm_plan_id" name="plan_id" value="" data-msg-required="<?php esc_attr_e( 'Please select atleast one plan.', 'armember-membership' ); ?>" required/>
+							<input type="hidden" id="arm_plan_id" data-arm-plan-count="0" name="plan_id" class="arm_mm_user_plan_change_input_get_cycle" value="" data-msg-required="<?php esc_attr_e( 'Please select at least one plan.', 'armember-membership' ); ?>" required/>
 							<dl class="arm_selectbox column_level_dd arm_width_100_pct">
 								<dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>
 								<dd>
@@ -143,7 +150,7 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 												$p_id = $p['arm_subscription_plan_id'];
 												if ( $p['arm_subscription_plan_status'] == '1' ) {
 													?>
-													<li data-label="<?php echo esc_attr( stripslashes( $p['arm_subscription_plan_name']) ); ?>" data-value="<?php echo esc_attr($p_id); ?>"><?php echo esc_html( stripslashes( $p['arm_subscription_plan_name'] ) ); //phpcs:ignore ?></li>
+													<li data-label="<?php echo esc_attr( wp_unslash( $p['arm_subscription_plan_name']) ); ?>" data-value="<?php echo esc_attr($p_id); ?>"><?php echo esc_html( wp_unslash( $p['arm_subscription_plan_name'] ) ); //phpcs:ignore ?></li>
 																				<?php
 												}
 											}
@@ -152,26 +159,30 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 									</ul>
 								</dd>
 							</dl>
+							<div class="arm_choose_payment_cycle_label arm_margin_top_32 arm_margin_bottom_12 hidden_section"></div>
+							<div class="arm_selected_plan_cycle_0 arm_import_member_plan_cycle hidden_section"></div>
 						</div>
 
 						<div class="form-field arm_margin_top_32">			
-								<div class="arm-form-table-content arm_display_flex">
-								<span class="arm_display_flex arm_width_60_pct arm_sample_csv" style="align-items: center;"><?php esc_html_e( '', 'armember-membership' ); ?><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $arm_slugs->general_settings . '&action=import_export&arm_action=download_sample&_wpnonce='.wp_create_nonce('arm_wp_nonce') ) ); ?>" class="arm_download_sample_csv_link arm_display_flex" target="_blank">
-								<img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/download_sample_csv_icon.svg" alt="Download Log Icon"  class="arm-export-import-icon arm_width_20 arm_height_20"/>
-									<?php esc_html_e( 'Download sample csv', 'armember-membership' ); //phpcs:ignore ?></a>
-									</span>
+							<div class="arm-form-table-content arm_display_flex">
+								<span class="arm_display_flex arm_width_60_pct arm_sample_csv" style="align-items: center;">
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $arm_slugs->general_settings . '&action=import_export&arm_action=download_sample&_wpnonce='.wp_create_nonce('arm_wp_nonce') ) ); ?>" class="arm_download_sample_csv_link arm_display_flex" target="_blank">
+										<img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/download_sample_csv_icon.svg" alt="Download Log Icon"  class="arm-export-import-icon arm_width_20 arm_height_20"/>
+										<?php esc_html_e( 'Download sample csv', 'armember-membership' ); //phpcs:ignore ?>
+									</a>
+								</span>
 								<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
 								<input type="hidden" name="_wpnonce" value="<?php echo esc_attr($wpnonce);?>"/>
 								<input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>
 
-									<input type="hidden" name="arm_user_metas_to_import" id="arm_user_metas_to_import" value="" />
+								<input type="hidden" name="arm_user_metas_to_import" id="arm_user_metas_to_import" value="" />
 
-									<button id="arm_user_import_btn" class="armemailaddbtn arm_width_45_pct  import_export_btn" name="arm_action" value="user_import" type="submit">
-									<img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/import_icon.svg" alt="Download Log Icon"  class="arm-export-import-icon"/>
-										<?php esc_html_e( 'Import', 'armember-membership' ); ?></button>
-										<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
-										<input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>	
-									</div>
+								<button id="arm_user_import_btn" class="armemailaddbtn arm_width_45_pct  import_export_btn" name="arm_action" value="user_import" type="submit">
+								<img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/import_icon.svg" alt="Download Log Icon"  class="arm-export-import-icon"/>
+								<?php esc_html_e( 'Import', 'armember-membership' ); ?></button>
+								<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
+								<input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>	
+							</div>
 						</div>
 					</div>
 				</form>
@@ -283,7 +294,7 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 			</div>
 			<div class="popup_content_btn popup_footer arm_padding_top_0 arm_padding_bottom_0">
 				<div class="arm_user_import_password_section arm_padding_top_0">
-					<input type="radio" id="arm_user_password_fixed" name="arm_user_password_create" class="arm_form_field_settings_field_input arm_iradio"  value="set_fix" checked="checked"  onchange="arm_set_user_password('set_fix')" ><label for="arm_user_password_fixed" class="arm_user_import_type"><?php esc_html_e( 'Set fix password', 'armember-membership' ); ?></label>
+					<input type="radio" id="arm_user_password_fixed" name="arm_user_password_create" class="arm_form_field_settings_field_input arm_iradio"  value="set_fix" checked="checked"  onchange="arm_set_user_password('set_fix')" ><label for="arm_user_password_fixed" class="arm_user_import_type"><?php esc_html_e( 'Set fixed password', 'armember-membership' ); ?></label>
 
 					<input type="radio" id="arm_user_password_dynamically" name="arm_user_password_create" class="arm_form_field_settings_field_input arm_iradio"  value="create_dynamic"  onchange="arm_set_user_password('create_dynamic')"><label for="arm_user_password_dynamically"  class="arm_user_import_type"><?php esc_html_e( 'Generate dynamically', 'armember-membership' ); ?></label>
 				
@@ -301,8 +312,8 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 						
 						 <input type="radio" class="arm_form_field_settings_field_input arm_iradio" name="arm_password_type" id="arm_is_plain_password" value="plain"/><label for="arm_is_plain_password"><?php esc_html_e( 'Your password is plain text.', 'armember-membership' ); ?></label>
 					</div>
-				 </div>
-						<div class="armclear"></div>
+				</div>
+				<div class="armclear"></div>
 				<div class="arm_import_progressbar">
 					<div class="arm_import_progressbar_inner"></div>
 				</div>
@@ -331,21 +342,32 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 			<div class="popup_wrapper_inner"> 
 				<div class="arm_select_user_meta_close_btn arm_popup_close_btn"></div>
 				<div class="popup_header arm_padding_bottom_0"><?php esc_html_e( 'Select User Meta Fields', 'armember-membership' ); ?></div>
-				<div class="popup_content_text arm_select_user_meta_wrapper arm_padding_bottom_0">
+				<div class="popup_content_text arm_select_user_meta_wrapper arm_select_all_meta_wrapper arm_padding_bottom_0">
 					<?php
-
+				if(!empty($dbProfileFields)){
+						?>
+						<label class="account_detail_radio arm_account_detail_options">
+                            <input type="checkbox" class="arm_icheckbox arm_export_all_user_meta" name="arm_export_all_user_meta" id="arm_export_all_user_meta" checked="checked">
+                            <label for="arm_export_all_user_meta"><?php esc_html_e('Select All Meta','armember-membership');?></label>
+                            <div class="arm_list_sortable_icon"></div>
+                        </label>
+					<?php }
+				?>
+				</div>
+				<div class="popup_content_text arm_select_user_meta_wrapper arm_padding_bottom_0 arm_padding_top_10">
+					<?php
 					if ( ! empty( $dbProfileFields['default'] ) ) {
 
 						foreach ( $dbProfileFields['default'] as $fieldMetaKey => $fieldOpt ) {
 							if ( empty( $fieldMetaKey ) || in_array( $fieldOpt['type'], array( 'hidden', 'html', 'section', 'rememberme' ) ) ) {
 								continue;
 							}
-							$checkedDefault = " checked='checked' disabled='disabled' ";
-							if ( ! in_array( $fieldMetaKey, array( 'user_login', 'user_email' ) ) ) {
-								$checkedDefault = '';
+							$checkedDefault = " checked='checked' ";
+							if ( in_array( $fieldMetaKey, array( 'user_login', 'user_email' ) ) ) {
+								$checkedDefault .= "disabled='disabled'";
 							}
 							if(!empty($fieldOpt['label'])){
-								$fieldOpt['label'] = stripslashes_deep($fieldOpt['label']);
+								$fieldOpt['label'] = wp_unslash($fieldOpt['label']);
 							}							
 							?>
 							<label class = "account_detail_radio arm_account_detail_options">
@@ -365,11 +387,12 @@ $dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
 								continue;
 							}
 							if(!empty($fieldOpt['label'])){
-								$fieldOpt['label'] = stripslashes_deep($fieldOpt['label']);
+								$fieldOpt['label'] = wp_unslash($fieldOpt['label']);
 							}
+							$checkedOtherDefault = " checked='checked'";
 							?>
 							<label class = "account_detail_radio arm_account_detail_options">
-								<input type = "checkbox" value = "<?php echo esc_attr($fieldMetaKey); ?>" class = "arm_icheckbox arm_account_detail_fields" name = "export_user_meta[<?php echo esc_attr($fieldMetaKey); ?>]" id = "arm_profile_field_input_<?php echo esc_attr($fieldMetaKey); ?>"/>
+								<input type = "checkbox" value = "<?php echo esc_attr($fieldMetaKey); ?>" class = "arm_icheckbox arm_account_detail_fields" name = "export_user_meta[<?php echo esc_attr($fieldMetaKey); ?>]" id = "arm_profile_field_input_<?php echo esc_attr($fieldMetaKey); ?>" <?php echo $checkedOtherDefault;?>/>
 								<label for="arm_profile_field_input_<?php echo esc_attr($fieldMetaKey); ?>"><?php echo esc_html($fieldOpt['label']); ?></label>
 								<div class="arm_list_sortable_icon"></div>
 							</label>

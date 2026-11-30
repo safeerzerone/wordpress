@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_global_settings, $arm_member_forms;
 $arm_invoice_tax_feature = get_option('arm_is_invoice_tax_feature', 0);
 if($arm_invoice_tax_feature == 0) {
@@ -35,7 +36,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                         'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 
                                 );
-                                    wp_editor(stripslashes($general_settings['arm_invoice_template']), 'arm_invoice_content', $arm_invoice_content);
+                                    wp_editor(wp_unslash($general_settings['arm_invoice_template']), 'arm_invoice_content', $arm_invoice_content);
                                 ?>
                                 <span id="arm_comm_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'ARMember');?></span>
                             </div>
@@ -105,6 +106,9 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                     <div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Coupon Amount", 'ARMember'); ?>">
                                         <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_COUPONAMOUNT}"><?php esc_html_e("Coupon Amount", 'ARMember'); ?></span>
                                     </div>
+                                    <div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Coupon amount with code", 'ARMember'); ?>">
+                                        <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_COUPON_AMOUNT_CODE}"><?php esc_html_e("Coupon Amount with Code", 'ARMember'); ?></span>
+                                    </div>
                                     <?php if($enable_tax == 1){?>
                                     <div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Tax Percentage", 'ARMember'); ?>">
                                         <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_TAXPERCENTAGE}"><?php esc_html_e("Tax Percentage", 'ARMember'); ?></span>
@@ -112,13 +116,16 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                     <div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Tax Amount", 'ARMember'); ?>">
                                         <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_TAXAMOUNT}"><?php esc_html_e("Tax Amount", 'ARMember'); ?></span>
                                     </div>
+                                    <div class="arm_shortcode_row armhelptip" title="<?php esc_html_e("Display Tax Amount with percentage", 'ARMember'); ?>">
+                                        <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_TAX_PER_AMOUNT}"><?php esc_html_e("Tax Amount with Percentage", 'ARMember'); ?></span>
+                                    </div>
                                     <?php } ?>
 
                                     <?php
                                         $dbFormFields = $arm_member_forms->arm_get_db_form_fields(true);
                                         foreach ($dbFormFields as $meta_key => $field) {
             
-                                            $field_options = maybe_unserialize($field);
+                                            $field_options = arm_maybe_unserialize($field);
                                             $field_options = apply_filters('arm_change_field_options', $field_options);
                                             $exclude_keys = array(
                                                 'first_name', 'last_name', 'user_login', 'user_email', 'user_pass', 'repeat_pass',
@@ -131,8 +138,8 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                             
                                             if (!in_array($meta_key, $exclude_keys) && !in_array($type, array('section', 'roles', 'html', 'hidden', 'submit', 'repeat_pass', 'repeat_email','arm_captcha'))) {
                                     ?>
-                                                <div class="arm_shortcode_row armhelptip" title="ARM_INVOICE_<?php echo trim(esc_attr($meta_key)); //phpcs:ignore?>">
-                                                    <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_<?php echo trim( esc_attr($meta_key) ); //phpcs:ignore?>}"><?php echo esc_html($label); ?> (<?php echo trim( esc_html($meta_key) ); //phpcs:ignore?>)</span>
+                                                <div class="arm_shortcode_row armhelptip" title="ARM_INVOICE_<?php echo trim(esc_attr($meta_key)); //phpcs:ignore ?>">
+                                                    <span class="arm_variable_code arm_invoice_code" data-code="{ARM_INVOICE_<?php echo trim( esc_attr($meta_key) ); //phpcs:ignore ?>}"><?php echo esc_html($label); ?> (<?php echo trim( esc_html($meta_key) ); //phpcs:ignore ?>)</span>
                                                 </div>
                                     <?php
                                             }
@@ -144,7 +151,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                 </div>
                             </div>
                            
-                            <span class="arm-note-message --alert arm_margin_0 arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore?></span>
+                            <span class="arm-note-message --alert arm_margin_0 arm_margin_top_20"><?php printf( esc_html__('NOTE : Please add %sbr%s to use line break in plain text.','ARMember'),'&lt;','&gt;'); //phpcs:ignore ?></span>
                 
                         </div>
                        
@@ -152,7 +159,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
               
             </table>
             <div class="arm_submit_btn_container arm_apply_changes_btn_container">
-                <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button id="arm_invoice_settings_btn" class="arm_save_btn" name="arm_invoice_settings_btn" type="submit"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
+                <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button id="arm_invoice_settings_btn" class="arm_save_btn" name="arm_invoice_settings_btn" type="submit"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
             </div>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
 				<input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>

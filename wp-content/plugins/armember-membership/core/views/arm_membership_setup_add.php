@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $ARMemberLite, $arm_slugs, $arm_global_settings,  $arm_subscription_plans, $arm_membership_setup, $arm_member_forms, $arm_payment_gateways,$arm_common_lite;
 $posted_data = array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data'), $_POST ); //phpcs:ignore
 /*if ( isset( $posted_data['form_action'] ) && in_array( $posted_data['form_action'], array( 'add', 'update' ) ) ) {
@@ -107,7 +109,7 @@ $selectedPaymentModes = isset( $setup_modules['modules']['payment_mode'] ) ? $se
 $setup_modules = apply_filters('arm_additional_setup_modules_data',$setup_modules);
 
 $setup_modules['style'] = shortcode_atts( $default_setup_style, $setup_modules['style']);
-$setup_name             = ! empty( $setup_name ) ? esc_html( stripslashes( $setup_name ) ) : '';
+$setup_name             = ! empty( $setup_name ) ? esc_html( wp_unslash( $setup_name ) ) : '';
 $arm_setup_type = !empty($arm_setup_type) ? $arm_setup_type : 0;
 $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways();
 
@@ -139,7 +141,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
                 </div>
 				<div class="armclear"></div>
 				<div class="arm_setup_admin_form_container arm_admin_form_content">
-					<span class="arm_setup_main_error_msg error" style="display: none;"><?php esc_html_e( 'This membership setup can not be saved because in some cases, payment gateway will not be available. So setup cannot be processed.', 'armember-membership' ); ?></span>
+					<span class="arm_setup_main_error_msg error" style="display: none;"><?php esc_html_e( 'This membership setup cannot be saved because in some cases, payment gateway will not be available. So setup cannot be processed.', 'armember-membership' ); ?></span>
 					
 					<div class="arm_setup_modules_container">
 						<div class="arm_right_border"></div>
@@ -153,7 +155,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Setup Name', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input arm_setup_forms_container arm_width_100_pct">
 											<div class="arm_setup_module_box">
-												<input name="setup_data[setup_name]" id="setup_name"  class="arm_width_100_pct" type="text"  title="Setup name" value="<?php echo esc_attr($setup_name); ?>" data-msg-required="<?php esc_attr_e( 'Setup name can not be left blank.', 'armember-membership' ); ?>" placeholder="<?php esc_attr_e( 'Setup name', 'armember-membership' ); ?>" required />
+												<input name="setup_data[setup_name]" id="setup_name"  class="arm_width_100_pct" type="text"  title="Setup name" value="<?php echo esc_attr($setup_name); ?>" data-msg-required="<?php esc_attr_e( 'Setup name cannot be left blank.', 'armember-membership' ); ?>" placeholder="<?php esc_attr_e( 'Setup name', 'armember-membership' ); ?>" required />
 												<span class="arm_setup_error_msg"></span>
 											</div>
 											<div class="armclear"></div>
@@ -221,7 +223,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 												array_push( $plan_detail, $pddata );
 												$s_plan_name         = $pddata['arm_subscription_plan_name'];
 												$plan_type           = $pddata['arm_subscription_plan_type'];
-												$plan_options        = maybe_unserialize( $pddata['arm_subscription_plan_options'] );
+												$plan_options        = arm_maybe_unserialize( $pddata['arm_subscription_plan_options'] );
 												$plan_payment_cycles = ( isset( $plan_options['payment_cycles'] ) && ! empty( $plan_options['payment_cycles'] ) ) ? $plan_options['payment_cycles'] : array();
 												if ( empty( $plan_payment_cycles ) ) {
 													$plan_payment_cycles = array(
@@ -313,7 +315,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Submit Button Label', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][button_labels][submit]" value="<?php echo ( isset( $button_labels['submit'] ) ) ? esc_attr( stripslashes( $button_labels['submit'] ) ) : ''; ?>">
+												<input type="text" name="setup_data[setup_labels][button_labels][submit]" value="<?php echo ( isset( $button_labels['submit'] ) ) ? esc_attr( wp_unslash( $button_labels['submit'] ) ) : ''; ?>">
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -331,7 +333,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Payment Section Title', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][payment_section_title]" value="<?php echo isset( $setup_data['setup_labels']['payment_section_title'] ) ? esc_attr(stripslashes_deep( $setup_data['setup_labels']['payment_section_title'] )) : esc_html__( 'Select Your Payment Gateway', 'armember-membership' ); ?>">
+												<input type="text" name="setup_data[setup_labels][payment_section_title]" value="<?php echo isset( $setup_data['setup_labels']['payment_section_title'] ) ? esc_attr(wp_unslash( $setup_data['setup_labels']['payment_section_title'] )) : esc_html__( 'Select Your Payment Gateway', 'armember-membership' ); ?>">
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -348,7 +350,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php echo esc_html($default_label) . ' ' . esc_html__( 'Label', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][payment_gateway_labels][<?php echo esc_attr($pgkey); ?>]" value="<?php echo esc_attr(stripslashes_deep( $gateway_field_label ) ); //phpcs:ignore ?>" />
+												<input type="text" name="setup_data[setup_labels][payment_gateway_labels][<?php echo esc_attr($pgkey); ?>]" value="<?php echo esc_attr(wp_unslash( $gateway_field_label ) ); //phpcs:ignore ?>" />
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -361,7 +363,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Payment Mode Selection Title', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][payment_mode_selection]" value="<?php echo isset( $setup_data['setup_labels']['payment_mode_selection'] ) ? esc_attr(stripslashes_deep( $setup_data['setup_labels']['payment_mode_selection'] )) : esc_html__( 'How you want to pay?', 'armember-membership' ); //phpcs:ignore ?>">
+												<input type="text" name="setup_data[setup_labels][payment_mode_selection]" value="<?php echo isset( $setup_data['setup_labels']['payment_mode_selection'] ) ? esc_attr(wp_unslash( $setup_data['setup_labels']['payment_mode_selection'] )) : esc_html__( 'How you want to pay?', 'armember-membership' ); //phpcs:ignore ?>">
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -370,7 +372,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Automatic Subscription Label', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][automatic_subscription]" value="<?php echo isset( $setup_data['setup_labels']['automatic_subscription'] ) ? esc_attr(stripslashes_deep( $setup_data['setup_labels']['automatic_subscription'] )) : esc_html__( 'Auto Debit Payment', 'armember-membership' ); //phpcs:ignore ?>">
+												<input type="text" name="setup_data[setup_labels][automatic_subscription]" value="<?php echo isset( $setup_data['setup_labels']['automatic_subscription'] ) ? esc_attr(wp_unslash( $setup_data['setup_labels']['automatic_subscription'] )) : esc_html__( 'Auto Debit Payment', 'armember-membership' ); //phpcs:ignore ?>">
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -379,7 +381,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Semi Automatic Subscription Label', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<div class="arm_setup_module_box">
-												<input type="text" name="setup_data[setup_labels][semi_automatic_subscription]" value="<?php echo isset( $setup_data['setup_labels']['semi_automatic_subscription'] ) ? esc_attr(stripslashes_deep( $setup_data['setup_labels']['semi_automatic_subscription'] )) : esc_html__( 'Manual Payment', 'armember-membership' ); //phpcs:ignore ?>">
+												<input type="text" name="setup_data[setup_labels][semi_automatic_subscription]" value="<?php echo isset( $setup_data['setup_labels']['semi_automatic_subscription'] ) ? esc_attr(wp_unslash( $setup_data['setup_labels']['semi_automatic_subscription'] )) : esc_html__( 'Manual Payment', 'armember-membership' ); //phpcs:ignore ?>">
 												<span class="arm_setup_error_msg"></span>
 											</div>
 										</div>
@@ -406,7 +408,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 
 											$payment_summery = apply_filters('arm_payment_setup_summary_filter',$payment_summery);
 											
-											$summary_text_content = isset($setup_data['setup_labels']['summary_text']) ? stripslashes($setup_data['setup_labels']['summary_text']) : $payment_summery;
+											$summary_text_content = isset($setup_data['setup_labels']['summary_text']) ? wp_unslash($setup_data['setup_labels']['summary_text']) : $payment_summery;
 												$arm_message_editor = array(
 													'textarea_name' => 'setup_data[setup_labels][summary_text]',
 													'editor_class' => 'arm_setup_summary_text',
@@ -459,7 +461,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 										$arm_is_pro_two_step_enabled_style = apply_filters('arm_two_step_feature_enabled',$arm_is_pro_two_step_enabled_style,$setup_modules); //phpcs:ignore
 									}
 									?>
-									<div class="arm_setup_option_field plan_area_position" <?php echo $arm_is_pro_two_step_enabled_style; //phpcs:ignore?>>
+									<div class="arm_setup_option_field plan_area_position" <?php echo $arm_is_pro_two_step_enabled_style; //phpcs:ignore ?>>
 										<div class="arm_setup_option_label"><?php esc_html_e( 'Plan Selection Area Position', 'armember-membership' ); ?></div>
 										<div class="arm_setup_option_input">
 											<input type='hidden' id="arm_setup_plan_area_position" name="setup_data[setup_modules][style][plan_area_position]" class="arm_setup_plan_area_position" value="<?php echo ( isset( $setup_modules['style']['plan_area_position'] ) ) ? esc_attr($setup_modules['style']['plan_area_position']) : 'before'; ?>" />
@@ -510,8 +512,15 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 											<label class="armswitch_label" for="arm_setup_hide_plans"></label>
 										</div>
 										<label class="arm_global_setting_switch_label" for="arm_setup_hide_plans"><?php esc_html_e( 'Hide Plan Selection Area', 'armember-membership' ); ?></label>
-										
 									</div>
+									<?php
+										$arm_setup_additional_settings ='';
+										$arm_setup_additional_settings = apply_filters('arm_setup_form_additional_fields_settings',$arm_setup_additional_settings,$setup_data,$setup_modules); //phpcs:ignore
+										if(!empty($arm_setup_additional_settings))
+										{
+											echo $arm_setup_additional_settings; //phpcs:ignore
+										}
+									?>
 								</div>
 								<div class="arm_setup_section_title arm_margin_top_22 arm_margin_bottom_24 arm_font_size_16"><?php esc_html_e( 'Layouts', 'armember-membership' ); ?></div>
 								<div class="arm_form_input_section_field_grid arm_width_100_pct">
@@ -533,20 +542,21 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 											?>
 											<div class="arm_column_layout_types_container arm_form_align">
 												<label class="arm_flex arm_active_label">
-													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_left.svg" alt="">
-													<img class="arm_active_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_left_hover.svg" alt="">
+													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_align_left.svg" alt="">
+													<img class="arm_active_img" src="<?php echo esc_url( MEMBERSHIPLITE_IMAGES_URL . '/arm_align_left_hover.svg' ); ?>" alt="">
 													<input type="radio" class="arm_iradio arm_setup_form_position_radio" name="setup_data[setup_modules][style][form_position]" value="left" <?php checked( $formPosition, 'left', true ); ?> id="arm_setup_form_position_left"><span><?php esc_html_e('Left','armember-membership');?></span>
 												</label>
+
 												<label class="arm_flex arm_active_label">
-													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_center.svg" alt="">
-													<img class="arm_active_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_center_hover.svg" alt="">
-													<input type="radio" class="arm_iradio arm_setup_form_position_radio" name="setup_data[setup_modules][style][form_position]" value="center" <?php checked( $formPosition, 'center', true ); ?> id="arm_setup_form_position_center"><span><?php esc_html_e('Center','armember-membership');?></span>
+													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_align_center.svg" alt="">
+													<img class="arm_active_img"   src="<?php echo esc_url( MEMBERSHIPLITE_IMAGES_URL . '/arm_align_center_hover.svg' ); ?>" alt="">
+													<input type="radio" class="arm_iradio arm_setup_form_position_radio" name="setup_data[setup_modules][style][form_position]" value="center" <?php checked( $formPosition, 'center', true ); ?> id="arm_setup_form_position_center"><span><?php esc_html_e('Center','armember-membership'); ?></span>
 												</label>
-		
+
 												<label class="arm_flex arm_active_label">
-													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_right.svg" alt="">
-													<img class="arm_active_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL?>/arm_align_right_hover.svg" alt="">
-													<input type="radio" class="arm_iradio arm_setup_form_position_radio" name="setup_data[setup_modules][style][form_position]" value="right" <?php checked( $formPosition, 'right', true ); ?> id="arm_setup_form_position_right"><span><?php esc_html_e('Right','armember-membership');?></span>
+													<img class="arm_inactive_img" src="<?php echo MEMBERSHIPLITE_IMAGES_URL;//phpcs:ignore ?>/arm_align_right.svg" alt="">
+													<img class="arm_active_img"   src="<?php echo esc_url( MEMBERSHIPLITE_IMAGES_URL . '/arm_align_right_hover.svg' ); ?>" alt="">
+													<input type="radio" class="arm_iradio arm_setup_form_position_radio" name="setup_data[setup_modules][style][form_position]" value="right" <?php checked( $formPosition, 'right', true ); ?> id="arm_setup_form_position_right"><span><?php esc_html_e('Right','armember-membership'); ?></span>
 												</label>
 											</div>
 											
@@ -647,7 +657,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 													?>
 													<li class="arm_membership_setup_sub_li arm_membership_setup_gateways_li <?php echo esc_attr($gateweyClass); ?>">
 														<div class="arm_membership_setup_sortable_icon"></div>
-														<span><?php echo esc_html($pg['gateway_name']); ?></span>
+														<span title="<?php echo esc_html($pg['gateway_name']); ?>"><?php echo esc_html($pg['gateway_name']); ?></span>
 														<input type="hidden" name="setup_data[setup_modules][modules][gateways_order][<?php echo esc_attr($key); ?>]" value="<?php echo intval($gi); ?>" class="arm_module_options_order">
 													</li>
 													<?php
@@ -673,7 +683,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 						<div class="arm_membership_setup_shortcode_box">
 							<span class="arm_font_size_15 arm_margin_right_10 arm-black-350"><?php esc_html_e('Shortcode','armember-membership');?></span>
 							<span class="arm_shortcode_text">
-								<span style="display: block;font-size: 12px;line-height: normal;text-align: left;"><?php esc_html_e('Shortcode will be display here once you save current setup.','armember-membership');?></span>
+								<span style="display: block;font-size: 12px;line-height: normal;text-align: left;"><?php esc_html_e('Shortcode will be displayed here once you save current setup.','armember-membership');?></span>
 							</span>
 						</div>
 						<div class="arm_membership_setup_action_box">
@@ -685,7 +695,7 @@ $all_payment_gateways   = $arm_payment_gateways->arm_get_active_payment_gateways
 								}
 	
 							?>
-							<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_add_setup_loader" class="arm_loader_img arm_submit_btn_loader" style="display: none;" width="20" height="20" />
+							<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_add_setup_loader" class="arm_loader_img arm_submit_btn_loader" style="display: none;" width="20" height="20" />
 							<a href="javascript:void(0)" class="arm_setup_preview_btn armemailaddbtn <?php echo esc_attr($arm_is_pro_btn_class); ?>"><?php esc_html_e( 'Preview', 'armember-membership' ); ?></a>
 							<a class="arm_cancel_btn arm_setup_cancel_btn" href="javascript:void(0)"><?php esc_html_e( 'Close', 'armember-membership' ); ?></a>
 							<button class="arm_save_btn arm_setup_save_btn" name="SetupSubmit" type="submit"><?php esc_html_e( 'Save', 'armember-membership' ); ?></button>
@@ -743,8 +753,8 @@ function arm_setup_skin_default_color_array(){
 	arm_setup_skin_array = '<?php echo wp_json_encode( $arm_membership_setup->arm_setup_skin_default_color_array() ); ?>';
 	return arm_setup_skin_array;
 }
-var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>
 
 <?php

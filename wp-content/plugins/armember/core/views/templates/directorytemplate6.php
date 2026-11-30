@@ -1,9 +1,12 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (isset($user) && !empty($user))
 {
 	global $arm_member_forms,$arm_members_directory, $arm_shortcodes;
     $tempopt = $templateOpt['arm_options'];
+    $tempSlug = $templateOpt['arm_slug'];
+    $tempId = !empty($templateOpt['arm_id']) ? $templateOpt['arm_id'] : 0;
     $fileContent .= '<div class="arm_user_block">';
     if(preg_match("@^http@", $user['profile_cover'])){
     $temp_data = explode("://", $user['profile_cover']);
@@ -35,16 +38,18 @@ if (isset($user) && !empty($user))
                 } else {
                     $spfMetaKey = 'arm_social_field_'.$skey;
                     if (in_array($skey, $slected_social_fields)) {
-                        $skey_field = get_user_meta($user['ID'],$spfMetaKey,true);
+                        $skey_field = arm_get_user_meta($user['ID'],$spfMetaKey,true);
                         $skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
                         $skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
                         if( isset($skey_field) && !empty($skey_field) ) {
-                            $fileContent .= "<div class='arm_social_prof_div arm_user_social_fields arm_social_field_".esc_attr($skey)."'><a target='_blank' href='".esc_attr($skey_field)."'></a></div>";
+                            $fileContent .= "<div class='arm_social_prof_div arm_user_social_fields arm_social_field_".esc_attr($skey)."'><a target='_blank' href='".esc_url($skey_field)."'></a></div>";
                         }
                     }
                 }
             }
         }
 		$fileContent .= "</div>";
+        $fileContent = apply_filters( 'arm_modify_member_directory_content_before_profile_btn', $fileContent, $tempopt, $tempId, $tempSlug, $user['ID'] );
+        $fileContent = apply_filters( 'arm_modify_member_directory_content_after_profile_btn', $fileContent, $tempopt, $tempId, $tempSlug, $user['ID'] );
 	$fileContent .= '</div>';
 }

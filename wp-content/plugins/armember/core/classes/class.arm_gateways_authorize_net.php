@@ -1,8 +1,13 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_authorize_net')) {
 
     class ARM_authorize_net {
+
+        var $arm_autho_pending_checked = false;
+        var $arm_autho_pending_rechecking = false;
+        var $arm_autho_api_request_failed = false;
 
         function __construct() {
             add_action('arm_payment_gateway_validation_from_setup', array($this, 'arm_payment_gateway_form_submit_action'), 10, 4);
@@ -16,6 +21,8 @@ if (!class_exists('ARM_authorize_net')) {
             add_filter('arm_refund_payment_subscription_authorize_net',array($this,'arm_refund_payment_subscription'),10,2);
 
             add_filter('arm_display_refund_button_from_outside',array($this,'arm_display_refund_button_from_outside'),10,2);
+
+            add_filter('arm_auto_debit_skip_failed_payment', array($this, 'arm_authorize_net_before_auto_debit_failed_payment'), 10, 4);
         }
         function arm_display_refund_button_from_outside($display,$pg)
         {
@@ -175,10 +182,19 @@ if (!class_exists('ARM_authorize_net')) {
                     $request->setRefId($refId);
 
                     $response = $request->cancelSubscription($subscr_id);
+
+                    $arm_cancel_response_log = array(
+                        'subscr_id' => $subscr_id,
+                        'result_code' => is_object($response) ? $response->getResultCode() : '',
+                        'message_code' => is_object($response) ? $response->getMessageCode() : '',
+                        'message_text' => is_object($response) ? $response->getMessageText() : '',
+                    );
+                    do_action('arm_payment_log_entry', 'authorize_net', 'cancel subscription response', 'armember', $arm_cancel_response_log, $arm_debug_payment_log_id);
+
                     if ($response->isOk()) 
                     {
                         $planData['subscription_id'] = '';
-                        update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
+                        arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
                     }
                 }
                 catch(Exception $e)
@@ -187,7 +203,7 @@ if (!class_exists('ARM_authorize_net')) {
                     $arm_enable_debug_mode = isset($autho_options['enable_debug_mode']) ? $autho_options['enable_debug_mode'] : 0;
                     if($arm_enable_debug_mode)
                     {
-                        $arm_subscription_cancel_msg = esc_html__("Error in cancel subscription from Authorize.net.", "ARMember")." ".$e->getMessage();
+                        $arm_subscription_cancel_msg = esc_html__("Error in cancel subscription from Authorize.Net.", "ARMember")." ".$e->getMessage();
                     }
                     else
                     {
@@ -248,7 +264,7 @@ if (!class_exists('ARM_authorize_net')) {
                             $user_country = !empty($posted_data['country']) ? $posted_data['country'] : '';
                         }
                         
-                        $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                        $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                         $payment_cycle = $entry_values['arm_selected_payment_cycle']; 
                         $tax_percentage = isset($entry_values['tax_percentage']) ? $entry_values['tax_percentage'] : 0;
 
@@ -264,7 +280,7 @@ if (!class_exists('ARM_authorize_net')) {
                         do_action('arm_payment_log_entry', 'authorize_net', 'form submit log', 'armember', $arm_return_data, $arm_debug_payment_log_id);
 
                         $plan_id = !empty($arm_return_data['arm_plan_id']) ? $arm_return_data['arm_plan_id'] : 0;
-                        $plan = !empty($arm_return_data['arm_plan_obj']) ? $arm_return_data['arm_plan_obj'] : array();
+                        $plan = !empty($arm_return_data['arm_plan_obj']) ? $arm_return_data['arm_plan_obj'] : new ARM_Plan($plan_id);
                         if(empty($plan_id)){
                             $plan_id = (!empty($posted_data['_subscription_plan'])) ? $posted_data['_subscription_plan'] : 0;
                             $plan = new ARM_Plan($plan_id);
@@ -283,9 +299,11 @@ if (!class_exists('ARM_authorize_net')) {
                         $plan_action = !empty($arm_return_data['arm_plan_action']) ? $arm_return_data['arm_plan_action'] : 'new_subscription';
 
                         $plan_payment_type = $plan->payment_type;
+
                         if($plan->is_recurring())
                         {
-                            $amount = !empty($arm_return_data['arm_recurring_data']) ? $arm_return_data['arm_recurring_data']['amount'] : 0;
+                            $plan_recurring_data = $arm_return_data['arm_recurring_data'];
+                            $amount = !empty($plan_recurring_data) ? $plan_recurring_data['amount'] : 0;
                         }
                         else{
                             $amount = !empty($plan->amount) ? $plan->amount : 0;
@@ -343,14 +361,17 @@ if (!class_exists('ARM_authorize_net')) {
                                     'amount' => $coupon_amount,
                                     'arm_coupon_on_each_subscriptions' => $arm_coupon_on_each_subscriptions,
                                 );
-                                if(!empty($arm_coupon_on_each_subscriptions))
+                                if(!empty($arm_coupon_on_each_subscriptions) && $arm_coupon_discount == 100 && $arm_coupon_discount_type == '%' && $payment_mode == 'auto_debit_subscription')
                                 {
-                                    $extraParam['coupon'] = array(
+                                    $err_msg = esc_html__('Authorize.Net does not allow 100% discounts on recurring subscriptions due to payment gateway limitation. Please modify the coupon or select other coupon.', 'ARMember');
+                                    return $payment_done = array('status' => FALSE, 'error' => $err_msg);
+                                }
+				$extraParam['coupon'] = array(
                                         'coupon_code' => $arm_return_data['arm_coupon_data']['arm_coupon_code'],
-                                        'paid_amount' => $arm_return_data['arm_coupon_amount_on_each_subs'],
+                                        'paid_amount' => $discount_amt,
                                         'arm_coupon_on_each_subscriptions' => $arm_coupon_on_each_subscriptions,
                                     );
-                                    
+                                if ( empty($arm_return_data['arm_tax_data']) && !empty($arm_coupon_on_each_subscriptions) ) {
                                     if($arm_coupon_discount_type == '%')
                                     {
                                         $plan_amount = $plan_amount - ($plan_amount * ($arm_coupon_discount /100));
@@ -401,13 +422,13 @@ if (!class_exists('ARM_authorize_net')) {
                                 if ($plan_action == 'new_subscription') {
                                     $arm_startdate_with_trial = true;
                                 }
-                                $startDate = date('Y-m-d', $arm_members_class->arm_get_start_date_for_auto_debit_plan($plan_id, $arm_startdate_with_trial, $payment_cycle, $plan_action, $user_id));
+                                $startDate = date('Y-m-d', $arm_members_class->arm_get_start_date_for_auto_debit_plan($plan_id, $arm_startdate_with_trial, $payment_cycle, $plan_action, $user_id)); //phpcs:ignore
 
                                 $subscription = new AuthorizeNet_Subscription;
                                 $plan_name = preg_replace('/[^A-Za-z0-9]/', '', $plan->name);
                                 $subscription->name = substr($plan_name, 0, 30);
 
-                                if($tax_percentage > 0){
+                                if($tax_percentage > 0 && empty($arm_coupon_on_each_subscriptions)){
                                     if( empty( $tax_display_type ) )
                                     {
                                         $tax_amount = !empty($arm_return_data['arm_tax_data']['tax_amount']) ? $arm_return_data['arm_tax_data']['tax_amount'] : 0;
@@ -417,7 +438,7 @@ if (!class_exists('ARM_authorize_net')) {
                                         /* calculate tax for plan amount*/
                                         $plan_tax_amount = ($tax_percentage * $plan_amount)/100;
                                         $plan_tax_amount = number_format((float)$plan_tax_amount, 2, '.', '');
-                                        $plan_amount = $plan_amount + $plan_tax_amount;
+                                        $plan_amount = $amount;
                                         $plan_amount = number_format((float)$plan_amount, 2, '.', '');
                                     }
                                     else
@@ -427,7 +448,6 @@ if (!class_exists('ARM_authorize_net')) {
                                     }
                                     $extraParam['paid_amount'] = $amount;
                                 }
-
 
                                 $subscription->amount = trim($plan_amount);
                                 $subscription->intervalLength = $recur_interval;
@@ -485,9 +505,8 @@ if (!class_exists('ARM_authorize_net')) {
 
                                 //======================= First Payment Start ====================================//
                                     if (class_exists('AuthorizeNetAIM')) {
-                                        $trial_amount = $amount;
+                                        $trial_amount = !empty($discount_amt) ? $discount_amt : $amount;
                                         $is_first_trial = $tax_again = false;
-
                                         if ($plan_action == 'new_subscription') {
                                             if (!empty($arm_return_data['arm_recurring_data']['trial'])) {
                                                 $is_first_trial = $tax_again = true;
@@ -504,8 +523,15 @@ if (!class_exists('ARM_authorize_net')) {
                                             }
                                         }
 
-                                        if (!empty($coupon_amount) && $coupon_amount > 0) {
-                                            $trial_amount = $discount_amt;
+                                        if (!empty($coupon_amount) && $coupon_amount > 0 && !empty($is_first_trial)) {
+                                            if($arm_coupon_discount_type == '%')
+                                            {
+                                                $trial_amount = $trial_amount - ($trial_amount * ($arm_coupon_discount /100));
+                                            }
+                                            else
+                                            {
+                                                $trial_amount = $trial_amount - $arm_coupon_discount;
+                                            }
                                             if ($is_first_trial) {
                                                 $extraFirstParam['coupon'] = array(
                                                     'coupon_code' => $posted_data['arm_coupon_code'],
@@ -541,7 +567,7 @@ if (!class_exists('ARM_authorize_net')) {
 										
 
                                         $trial_amount = str_replace(",", "", $trial_amount);
-                                        if($tax_percentage > 0 && $tax_again) {
+                                        if($tax_percentage > 0) {
                                             if( empty( $tax_display_type ) )
                                             {
                                                 $tax_amount = ($tax_percentage * $trial_amount)/100;
@@ -654,7 +680,7 @@ if (!class_exists('ARM_authorize_net')) {
                                                     $actual_error = !empty($actual_error) ? $actual_error.' '.$arm_help_link : '';
                                                     $actualmsg = ($arm_authorise_enable_debug_mode == '1') ? $actual_error : $err_msg;
 
-                                                    $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter correct card details.', 'ARMember');
+                                                    $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter valid card details.', 'ARMember');
                                                     $err_msg = (!empty($actualmsg)) ? $actualmsg : $err_msg;
                                                     return $payment_done = array('status' => FALSE, 'error' => $err_msg);
                                                 }
@@ -673,14 +699,13 @@ if (!class_exists('ARM_authorize_net')) {
 
                                                 $actualmsg = ($arm_authorise_enable_debug_mode == '1') ? $actual_error : $err_msg;
 
-                                                $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Card details could not be authorized, please use other card detail.', 'ARMember');
+                                                $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Your card could not be authorized. Please use a different card.', 'ARMember');
                                                 $err_msg = (!empty($actualmsg)) ? $actualmsg : $err_msg;
                                                 return $payment_done = array('status' => FALSE, 'error' => $err_msg);
                                             }
                                         }
                                     } else {
                                         // ================ Cancel above subsctription =================== //
-
                                         
                                         $refId = 'ref' . time();
                                         $request->setRefId($refId);
@@ -794,7 +819,7 @@ if (!class_exists('ARM_authorize_net')) {
                                     $allow_trial = true;
                                     if (is_user_logged_in()) {
                                         $user_id = get_current_user_id();
-                                        $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                        $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                      
                                         if (!empty($user_plan)) {
                                             $allow_trial = false;
@@ -838,7 +863,14 @@ if (!class_exists('ARM_authorize_net')) {
                                         if( empty( $tax_display_type ) )
                                         {
                                             $amount = $arm_return_data['arm_tax_data']['tax_final_amount'];
-                                            $extraParam['tax_amount'] = $arm_return_data['arm_tax_data']['tax_amount'];
+                                            $tax_amt = 0;
+                                            if(!empty($discount_amt))
+                                            {
+                                                $tax_percent = $arm_return_data['arm_tax_data']['tax_percentage'];
+                                                $tax_amt = ($tax_percent * $discount_amt)/100;
+                                                $amount = $discount_amt + $tax_amt;
+                                            }
+                                            $extraParam['tax_amount'] = !empty($tax_amt) ? $tax_amt : $arm_return_data['arm_tax_data']['tax_amount'];
                                         }
                                         else
                                         {
@@ -846,7 +878,6 @@ if (!class_exists('ARM_authorize_net')) {
                                         }
                                     }
                                 }
-                                
                                 $amount = str_replace(",", "", $amount);
                                 $amount = number_format((float)$amount, $arm_currency_decimal, '.', '');
 
@@ -1031,116 +1062,559 @@ if (!class_exists('ARM_authorize_net')) {
         }
 
         function arm_authorize_net_api_handle_response() {
-            global $wpdb, $ARMember, $arm_global_settings, $arm_subscription_plans, $arm_member_forms, $arm_payment_gateways, $arm_members_class, $arm_debug_payment_log_id;
-            
-            if (isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_authorizenet_api', 'arm_authorizenet_notify'))) {
+            global $arm_payment_gateways, $arm_debug_payment_log_id;
 
-                do_action('arm_payment_log_entry', 'authorize_net', 'webhook', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id);
-                
-                $subscription_id = 0;
-                $response_code = (int) $_POST['x_response_code']; //phpcs:ignore
-                // Get the response code. 1 is success, 2 is decline, 3 is error
-                
-                
-                $reason_code = (int) $_POST['x_response_reason_code']; //phpcs:ignore
-                // Get the reason code. 8 is expired card.
+            $arm_request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+            $arm_is_listener    = ( ! empty( $_REQUEST['arm-listener'] ) && in_array( $_REQUEST['arm-listener'], array( 'arm_authorizenet_api', 'arm_authorizenet_notify' ), true ) ); //phpcs:ignore
+            $arm_has_signature  = ! empty( $_SERVER['HTTP_X_ANET_SIGNATURE'] );
+            $arm_content_type   = isset( $_SERVER['CONTENT_TYPE'] ) ? strtolower( sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) ) ) : '';
+            $arm_is_json_post   = ( false !== strpos( $arm_content_type, 'json' ) ) || empty( $_POST ); //phpcs:ignore
 
-                $arm_subscription_field_name = "";
-                $arm_token_field_name = "";
-                $arm_transaction_id_field_name = "";
-               
-                $response_reason_text = sanitize_text_field($_POST['x_response_reason_text']);//phpcs:ignore
-                $payment_type = sanitize_text_field($_POST['x_type']);//phpcs:ignore
-                if (isset($_POST['x_MD5_Hash']) && isset($_POST['x_subscription_id']) && isset($_POST['x_response_code'])) {//phpcs:ignore
-                    $subscription_id = (int) $_POST['x_subscription_id'];//phpcs:ignore
-                    $subscription_paynum = (int) $_POST['x_subscription_paynum']; //phpcs:ignore
-                    // Subscription Payment Number, Starts at 1 for the first payment.
-                    $arm_subscription_field_name = $arm_token_field_name = $arm_transaction_id_field_name = "x_subscription_id";
-                } else if (isset($_POST['x_MD5_Hash']) && isset($_POST['x_response_code']) && !empty($_POST['x_cust_id'])) {//phpcs:ignore
-                    $subscription_id = sanitize_text_field($_POST['x_cust_id']);//phpcs:ignore
-                    $arm_subscription_field_name = $arm_token_field_name = $arm_transaction_id_field_name = "x_subscription_id";
+            // Authorize.Net allows no query string, so detect the webhook by its JSON body.
+            if ( 'POST' !== $arm_request_method || ( ! $arm_is_listener && ! $arm_has_signature && ! $arm_is_json_post ) ) {
+                if ( $arm_is_listener ) {
+                    status_header( 200 );
+                    exit;
                 }
-
-                if(!empty($subscription_id)){
-                    $arm_webhook_save_membership_data = array();
-                    $arm_webhook_save_membership_data = apply_filters('arm_modify_payment_webhook_data', $arm_webhook_save_membership_data, $_POST, 'authorize_net', $subscription_id, $subscription_id, 0, $subscription_id, $arm_subscription_field_name, $arm_token_field_name, $arm_transaction_id_field_name);//phpcs:ignore
-
-                    $user_subsdata = !empty($arm_webhook_save_membership_data['arm_subs_data']['user_subs_data']) ? $arm_webhook_save_membership_data['arm_subs_data']['user_subs_data'] : array();
-                    $payment_mode = !empty($arm_webhook_save_membership_data['arm_subs_data']['payment_mode']) ? $arm_webhook_save_membership_data['arm_subs_data']['payment_mode'] : '';
-
-                    $arm_paylog_data = !empty($arm_webhook_save_membership_data['arm_subs_data']['paylog_data']) ? $arm_webhook_save_membership_data['arm_subs_data']['paylog_data'] : '';
-                    $user_id = !empty($arm_paylog_data->arm_user_id) ? $arm_paylog_data->arm_user_id : 0;
-
-                    $plan_id = !empty($arm_webhook_save_membership_data['arm_subs_data']['paylog_plan_id']) ? $arm_webhook_save_membership_data['arm_subs_data']['paylog_plan_id'] : 0;
-
-                    $arm_extra_vars_data = !empty($arm_webhook_save_membership_data['arm_subs_data']['extra_vars']) ? $arm_webhook_save_membership_data['arm_subs_data']['extra_vars'] : array();
-
-                    $amount = !empty($arm_extra_vars_data) ? $arm_extra_vars_data['plan_amount'] : 0;
-                    if($response_code == 1){
-                        do_action('arm_after_recurring_payment_success_outside',$user_id,$plan_id,'authorize.net',$payment_mode,$user_subsdata);
-                    } else if ($response_code == 2 || $response_code == 3 || $response_code == 4) {
-                        if($response_code == 2 || $response_code == 3){
-                            $arm_debug_log_data = array(
-                                'response_code' => $response_code,
-                                'user_id' => $user_id,
-                                'plan_id' => $plan_id,
-                            );
-                            do_action('arm_payment_log_entry', 'authorize_net', 'webhook failed notification', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
-                            $_POST['payment_status'] = 'failed';
-                            $arm_subscription_plans->arm_user_plan_status_action(array('plan_id' => $plan_id, 'user_id' => $user_id, 'action' => 'failed_payment'), true);
-                            $arm_manage_communication->arm_user_plan_status_action_mail(array('plan_id' => $plan_id, 'user_id' => $user_id, 'action' => 'failed_payment'));
-                            
-                            
-                            do_action('arm_after_recurring_payment_failed_outside',$user_id,$plan_id,'authorize.net',$payment_mode,$user_subsdata);
-                        }else if($response_code == 4){
-                            $arm_debug_log_data = array(
-                                'response_code' => $response_code,
-                                'user_id' => $user_id,
-                                'plan_id' => $plan_id,
-                            );
-                            do_action('arm_payment_log_entry', 'authorize_net', 'webhook transaction held notification', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
-                            /* Transaction is held for review */
-                            do_action('arm_handle_authorize_net_review_transaction',$user_id,$plan_id,$payment_mode,$user_subsdata);
-                        }
-                    } else {
-                        /* Other error */
-                        do_action('arm_handle_authorize_net_unknown_error_from_outside',$user_id,$plan_id,$response_code,$reason_code);
-                    }
-
-
-                    if (!empty($arm_paylog_data) && !empty($user_id) && $user_id != 0) {
-                        $extraVars['paid_amount'] = $amount;
-                        $payment_data = array(
-                            'arm_user_id' => $user_id,
-                            'arm_first_name'=>$arm_paylog_data->arm_first_name,
-                            'arm_last_name'=>$arm_paylog_data->arm_last_name,
-                            'arm_plan_id' => $plan_id,
-                            'arm_payment_gateway' => 'authorize_net',
-                            'arm_payment_type' => $payment_type,
-                            'arm_token' => $subscription_id,
-                            'arm_payer_email' => $arm_paylog_data->arm_payer_email,
-                            'arm_receiver_email' => '',
-                            'arm_transaction_id' => $subscription_id,
-                            'arm_transaction_payment_type' => $payment_type,
-                            'arm_transaction_status' => sanitize_text_field($_POST['payment_status']),//phpcs:ignore
-                            'arm_payment_mode' => $payment_mode,
-                            'arm_payment_date' => current_time('mysql'),
-                            'arm_amount' => $amount,
-                            'arm_currency' => $arm_paylog_data->arm_currency,
-                            'arm_coupon_code' => '',
-                            'arm_extra_vars' => maybe_serialize($extraVars),
-                            'arm_is_trial' => '0',
-                            'arm_created_date' => current_time('mysql')
-                        );
-
-                        do_action('arm_payment_log_entry', 'authorize_net', 'webhook payment log', 'payment_gateway', $payment_data, $arm_debug_payment_log_id);
-
-                        $arm_payment_gateways->arm_save_payment_log($payment_data);
-                    }
-                }
-
+                return;
             }
-            return;
+
+            $arm_raw_body     = file_get_contents( 'php://input' );
+            $arm_notification = json_decode( $arm_raw_body, true );
+
+            if ( ! is_array( $arm_notification ) || empty( $arm_notification['eventType'] ) || empty( $arm_notification['notificationId'] ) || ! is_string( $arm_notification['eventType'] ) || strpos( $arm_notification['eventType'], 'net.authorize.' ) !== 0 || ! isset( $arm_notification['payload'] ) ) {
+                if ( $arm_is_listener ) {
+                    status_header( 200 );
+                    exit;
+                }
+                return;
+            }
+
+            $arm_signature_header = isset( $_SERVER['HTTP_X_ANET_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_ANET_SIGNATURE'] ) ) : '';
+
+            do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook', 'payment_gateway', $arm_raw_body, $arm_debug_payment_log_id );
+
+            $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
+            $autho_options        = ! empty( $all_payment_gateways['authorize_net'] ) ? $all_payment_gateways['authorize_net'] : array();
+            if ( empty( $autho_options ) ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook ignored - gateway inactive', 'payment_gateway', '', $arm_debug_payment_log_id );
+                status_header( 200 );
+                exit;
+            }
+
+            $arm_signature_verified = false;
+            if ( ! empty( $autho_options['autho_signature_key'] ) ) {
+                if ( ! $this->arm_authorize_net_verify_webhook_signature( $arm_raw_body, $arm_signature_header, $autho_options ) ) {
+                    do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook signature verification failed', 'payment_gateway', array( 'signature_header' => $arm_signature_header ), $arm_debug_payment_log_id );
+                    status_header( 401 );
+                    exit;
+                }
+                $arm_signature_verified = true;
+            }
+
+            if ( empty( $arm_notification['payload']['id'] ) ) {
+                status_header( 200 );
+                exit;
+            }
+
+            $arm_event_type      = sanitize_text_field( $arm_notification['eventType'] );
+            $arm_payload         = $arm_notification['payload'];
+            $arm_entity_id       = sanitize_text_field( $arm_payload['id'] );
+            $arm_notification_id = ! empty( $arm_notification['notificationId'] ) ? sanitize_text_field( $arm_notification['notificationId'] ) : '';
+
+            $arm_transaction_events = array(
+                'net.authorize.payment.authcapture.created',
+                'net.authorize.payment.capture.created',
+                'net.authorize.payment.priorAuthCapture.created',
+                'net.authorize.payment.fraud.approved',
+                'net.authorize.payment.fraud.declined',
+            );
+            $arm_subscription_failed_events = array(
+                'net.authorize.customer.subscription.suspended',
+                'net.authorize.customer.subscription.failed',
+            );
+
+            if ( in_array( $arm_event_type, $arm_transaction_events, true ) ) {
+
+                $arm_result = $this->arm_authorize_net_handle_transaction( $arm_entity_id, $arm_event_type, $arm_notification_id, $autho_options );
+
+                // Subscription not linked yet: let Authorize.Net resend the notification (limited, so the webhook is never disabled).
+                if ( 'pending' === $arm_result && $this->arm_authorize_net_request_resend( $arm_entity_id ) ) {
+                    status_header( 503 );
+                    exit;
+                }
+
+            } elseif ( in_array( $arm_event_type, $arm_subscription_failed_events, true ) ) {
+
+                if ( ! $arm_signature_verified ) {
+                    $arm_subscription_status = $this->arm_authorize_net_get_subscription_status( $arm_entity_id, $autho_options );
+                    if ( empty( $arm_subscription_status ) || 'active' === $arm_subscription_status ) {
+                        do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook ignored - subscription status not confirmed', 'payment_gateway', array( 'subscription_id' => $arm_entity_id, 'status' => $arm_subscription_status ), $arm_debug_payment_log_id );
+                        status_header( 200 );
+                        exit;
+                    }
+                }
+
+                $arm_response = array(
+                    'x_response_code'          => 2,
+                    'x_response_reason_code'   => 0,
+                    'x_response_reason_text'   => $arm_event_type,
+                    'x_trans_id'               => '',
+                    'x_subscription_id'        => $arm_entity_id,
+                    'x_subscription_paynum'    => 0,
+                    'x_type'                   => 'auth_capture',
+                    'x_amount'                 => ! empty( $arm_payload['amount'] ) ? $arm_payload['amount'] : 0,
+                    'x_email'                  => '',
+                    'arm_webhook_event_type'   => $arm_event_type,
+                    'arm_webhook_notification' => $arm_notification_id,
+                );
+
+                $this->arm_authorize_net_process_recurring_notification( $arm_response );
+            } else {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook event not handled', 'payment_gateway', $arm_event_type, $arm_debug_payment_log_id );
+            }
+
+            status_header( 200 );
+            exit;
+        }
+
+        /* Process a transaction event. Returns processed, ignored, not_found or pending (subscription not linked yet). */
+        function arm_authorize_net_handle_transaction( $arm_trans_id, $arm_event_type, $arm_notification_id, $autho_options ) {
+            global $wpdb, $ARMember, $arm_debug_payment_log_id;
+
+            $arm_transaction = $this->arm_authorize_net_get_transaction_details( $arm_trans_id, $autho_options );
+
+            if ( empty( $arm_transaction ) ) {
+                // Authorize.Net has no such transaction (e.g. "Test Webhook"), so nothing to wait for.
+                if ( ! $this->arm_autho_api_request_failed ) {
+                    return 'not_found';
+                }
+
+                // Request did not reach Authorize.Net: keep it for a later check.
+                $this->arm_authorize_net_add_pending_transaction( $arm_trans_id, $arm_event_type );
+                return 'pending';
+            }
+
+            $arm_subscription_id = ! empty( $arm_transaction['subscription']['id'] ) ? sanitize_text_field( $arm_transaction['subscription']['id'] ) : '';
+
+            if ( empty( $arm_subscription_id ) ) {
+                // First (checkout) payments are already logged by ARMember.
+                $arm_known_trans = $wpdb->get_var( $wpdb->prepare( "SELECT `arm_log_id` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_payment_gateway` = %s AND `arm_transaction_id` = %s LIMIT 1", 'authorize_net', $arm_trans_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+                if ( ! empty( $arm_known_trans ) ) {
+                    $this->arm_authorize_net_remove_pending_transaction( $arm_trans_id );
+                    do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook ignored - not a subscription transaction', 'payment_gateway', $arm_trans_id, $arm_debug_payment_log_id );
+                    return 'ignored';
+                }
+
+                // Keep it for the check before the failed payment.
+                $this->arm_authorize_net_add_pending_transaction( $arm_trans_id, $arm_event_type );
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook subscription id not received', 'payment_gateway', $arm_trans_id, $arm_debug_payment_log_id );
+                return 'pending';
+            }
+
+            $this->arm_authorize_net_remove_pending_transaction( $arm_trans_id );
+
+            $arm_response_code = ! empty( $arm_transaction['responseCode'] ) ? (int) $arm_transaction['responseCode'] : 0;
+            if ( 'net.authorize.payment.fraud.declined' === $arm_event_type ) {
+                $arm_response_code = 2;
+            }
+
+            $arm_amount = ! empty( $arm_transaction['settleAmount'] ) ? $arm_transaction['settleAmount'] : ( ! empty( $arm_transaction['authAmount'] ) ? $arm_transaction['authAmount'] : 0 );
+
+            // Map to legacy Silent Post keys used by the shared flow.
+            $arm_response = array(
+                'x_response_code'          => $arm_response_code,
+                'x_response_reason_code'   => ! empty( $arm_transaction['responseReasonCode'] ) ? (int) $arm_transaction['responseReasonCode'] : 0,
+                'x_response_reason_text'   => ! empty( $arm_transaction['responseReasonDescription'] ) ? sanitize_text_field( $arm_transaction['responseReasonDescription'] ) : '',
+                'x_trans_id'               => sanitize_text_field( $arm_transaction['transId'] ),
+                'x_subscription_id'        => $arm_subscription_id,
+                'x_subscription_paynum'    => ! empty( $arm_transaction['subscription']['payNum'] ) ? (int) $arm_transaction['subscription']['payNum'] : 0,
+                'x_type'                   => 'auth_capture',
+                'x_amount'                 => $arm_amount,
+                'x_email'                  => ! empty( $arm_transaction['customer']['email'] ) ? sanitize_email( $arm_transaction['customer']['email'] ) : '',
+                'arm_webhook_event_type'   => $arm_event_type,
+                'arm_webhook_notification' => $arm_notification_id,
+            );
+
+            $this->arm_authorize_net_process_recurring_notification( $arm_response );
+
+            // A renewal arrived: also recover earlier cycles that are still waiting (kept small to answer the webhook quickly).
+            if ( 1 === $arm_response_code ) {
+                $this->arm_authorize_net_recheck_pending_transactions( $autho_options, 5 );
+            }
+
+            return 'processed';
+        }
+
+        /* Answer 503 for the first deliveries of a notification so Authorize.Net resends it (3 x 3 min, then 8 h apart). */
+        function arm_authorize_net_request_resend( $arm_trans_id ) {
+            global $arm_debug_payment_log_id;
+
+            // Authorize.Net disables the webhook after 10 failed retries, so stay well below that.
+            $arm_max_resend = (int) apply_filters( 'arm_authorize_net_webhook_max_resend', 6 );
+            $arm_key        = 'arm_autho_resend_' . md5( $arm_trans_id );
+            $arm_count      = (int) get_transient( $arm_key );
+
+            if ( $arm_count >= $arm_max_resend ) {
+                return false;
+            }
+
+            set_transient( $arm_key, $arm_count + 1, 4 * DAY_IN_SECONDS );
+            do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook resend requested', 'payment_gateway', array( 'trans_id' => $arm_trans_id, 'resend' => $arm_count + 1 ), $arm_debug_payment_log_id );
+
+            return true;
+        }
+
+        /* Re-check transactions whose subscription ID was not received (newest first). */
+        function arm_authorize_net_recheck_pending_transactions( $autho_options, $arm_limit = 10 ) {
+            if ( $this->arm_autho_pending_rechecking ) {
+                return;
+            }
+
+            $arm_pending = get_option( 'arm_authorize_net_pending_transactions', array() );
+            if ( empty( $arm_pending ) || ! is_array( $arm_pending ) ) {
+                return;
+            }
+
+            $this->arm_autho_pending_rechecking = true;
+            foreach ( array_slice( array_reverse( $arm_pending, true ), 0, $arm_limit, true ) as $arm_pending_id => $arm_pending_data ) {
+                $arm_pending_event = ! empty( $arm_pending_data['event'] ) ? $arm_pending_data['event'] : 'net.authorize.payment.authcapture.created';
+                $this->arm_authorize_net_handle_transaction( (string) $arm_pending_id, $arm_pending_event, '', $autho_options );
+            }
+            $this->arm_autho_pending_rechecking = false;
+        }
+
+        /* Re-process one Authorize.Net transaction (e.g. a renewal that could not be matched). */
+        function arm_authorize_net_reprocess_transaction( $arm_trans_id ) {
+            global $arm_payment_gateways;
+
+            $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
+            if ( empty( $arm_trans_id ) || empty( $all_payment_gateways['authorize_net'] ) ) {
+                return 'inactive';
+            }
+
+            return $this->arm_authorize_net_handle_transaction( sanitize_text_field( $arm_trans_id ), 'net.authorize.payment.authcapture.created', '', $all_payment_gateways['authorize_net'] );
+        }
+
+        function arm_authorize_net_add_pending_transaction( $arm_trans_id, $arm_event_type ) {
+            $arm_pending = get_option( 'arm_authorize_net_pending_transactions', array() );
+            $arm_pending = is_array( $arm_pending ) ? $arm_pending : array();
+
+            if ( ! isset( $arm_pending[ $arm_trans_id ] ) ) {
+                $arm_pending[ $arm_trans_id ] = array( 'event' => $arm_event_type, 'time' => time() );
+            }
+
+            // Keep the list small.
+            foreach ( $arm_pending as $arm_pending_id => $arm_pending_data ) {
+                if ( empty( $arm_pending_data['time'] ) || $arm_pending_data['time'] < time() - 100 * DAY_IN_SECONDS ) {
+                    unset( $arm_pending[ $arm_pending_id ] );
+                }
+            }
+            if ( count( $arm_pending ) > 100 ) {
+                $arm_pending = array_slice( $arm_pending, -100, null, true );
+            }
+
+            update_option( 'arm_authorize_net_pending_transactions', $arm_pending, false );
+        }
+
+        function arm_authorize_net_remove_pending_transaction( $arm_trans_id ) {
+            $arm_pending = get_option( 'arm_authorize_net_pending_transactions', array() );
+            if ( is_array( $arm_pending ) && isset( $arm_pending[ $arm_trans_id ] ) ) {
+                unset( $arm_pending[ $arm_trans_id ] );
+                update_option( 'arm_authorize_net_pending_transactions', $arm_pending, false );
+            }
+        }
+
+        /* Before an Authorize.Net plan is marked as failed, re-check renewals whose subscription ID was not received. */
+        function arm_authorize_net_before_auto_debit_failed_payment( $arm_skip, $user_id, $plan_id, $planData ) {
+            global $arm_payment_gateways, $arm_debug_payment_log_id;
+
+            if ( $arm_skip || empty( $planData['arm_user_gateway'] ) || 'authorize_net' !== $planData['arm_user_gateway'] ) {
+                return $arm_skip;
+            }
+
+            // Check only when the payment is about to fail or the grace period has ended.
+            if ( ! empty( $planData['arm_is_user_in_grace'] ) && ! empty( $planData['arm_grace_period_end'] ) && $planData['arm_grace_period_end'] > current_time( 'timestamp' ) ) {
+                return $arm_skip;
+            }
+
+            if ( empty( $this->arm_autho_pending_checked ) ) {
+                $this->arm_autho_pending_checked = true;
+
+                $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
+                if ( ! empty( $all_payment_gateways['authorize_net'] ) ) {
+                    $this->arm_authorize_net_recheck_pending_transactions( $all_payment_gateways['authorize_net'] );
+                }
+            }
+
+            $arm_current_plan = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+            if ( ! empty( $arm_current_plan['arm_next_due_payment'] ) && $arm_current_plan['arm_next_due_payment'] > $planData['arm_next_due_payment'] ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'failed payment skipped - renewal received', 'payment_gateway', array( 'user_id' => $user_id, 'plan_id' => $plan_id ), $arm_debug_payment_log_id );
+                return true;
+            }
+
+            return $arm_skip;
+        }
+
+        function arm_authorize_net_verify_webhook_signature( $arm_raw_body, $arm_signature_header, $autho_options ) {
+            $arm_signature_key = ! empty( $autho_options['autho_signature_key'] ) ? trim( $autho_options['autho_signature_key'] ) : '';
+            if ( empty( $arm_signature_key ) || empty( $arm_signature_header ) || '' === $arm_raw_body ) {
+                return false;
+            }
+
+            $arm_received_hash = strtoupper( trim( preg_replace( '/^sha512=/i', '', $arm_signature_header ) ) );
+            $arm_expected_hash = strtoupper( hash_hmac( 'sha512', $arm_raw_body, $arm_signature_key ) );
+
+            return hash_equals( $arm_expected_hash, $arm_received_hash );
+        }
+
+        function arm_authorize_net_get_transaction_details( $arm_trans_id, $autho_options ) {
+            global $arm_debug_payment_log_id;
+
+            $this->arm_autho_api_request_failed = false;
+
+            if ( empty( $arm_trans_id ) || empty( $autho_options['autho_api_login_id'] ) || empty( $autho_options['autho_transaction_key'] ) ) {
+                return array();
+            }
+            $arm_api_url = ( ! empty( $autho_options['autho_mode'] ) && 'live' === $autho_options['autho_mode'] ) ? 'https://api.authorize.net/xml/v1/request.api' : 'https://apitest.authorize.net/xml/v1/request.api';
+            $arm_request_body = array(
+                'getTransactionDetailsRequest' => array(
+                    'merchantAuthentication' => array(
+                        'name'           => $autho_options['autho_api_login_id'],
+                        'transactionKey' => $autho_options['autho_transaction_key'],
+                    ),
+                    'transId'                => $arm_trans_id,
+                ),
+            );
+            $arm_api_response = wp_remote_post(
+                $arm_api_url,
+                array(
+                    'timeout' => 30,
+                    'headers' => array( 'Content-Type' => 'application/json' ),
+                    'body'    => wp_json_encode( $arm_request_body ),
+                )
+            );
+            if ( is_wp_error( $arm_api_response ) ) {
+                $this->arm_autho_api_request_failed = true;
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook transaction details request error', 'payment_gateway', $arm_api_response->get_error_message(), $arm_debug_payment_log_id );
+                return array();
+            }
+            $arm_body = preg_replace( '/^\xEF\xBB\xBF/', '', wp_remote_retrieve_body( $arm_api_response ) );
+            $arm_data = json_decode( $arm_body, true );
+            if ( empty( $arm_data['messages']['resultCode'] ) ) {
+                // No valid API answer (e.g. gateway error page).
+                $this->arm_autho_api_request_failed = true;
+            }
+            if ( empty( $arm_data['messages']['resultCode'] ) || 'Ok' !== $arm_data['messages']['resultCode'] || empty( $arm_data['transaction'] ) ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook transaction details not found', 'payment_gateway', array( 'trans_id' => $arm_trans_id, 'response' => ! empty( $arm_data['messages'] ) ? $arm_data['messages'] : $arm_body ), $arm_debug_payment_log_id );
+                return array();
+            }
+            do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook transaction details', 'payment_gateway', $arm_data['transaction'], $arm_debug_payment_log_id );
+            return $arm_data['transaction'];
+        }
+
+        function arm_authorize_net_get_subscription_status( $arm_subscription_id, $autho_options ) {
+            global $arm_debug_payment_log_id;
+
+            if ( empty( $arm_subscription_id ) || empty( $autho_options['autho_api_login_id'] ) || empty( $autho_options['autho_transaction_key'] ) ) {
+                return '';
+            }
+            $arm_api_url = ( ! empty( $autho_options['autho_mode'] ) && 'live' === $autho_options['autho_mode'] ) ? 'https://api.authorize.net/xml/v1/request.api' : 'https://apitest.authorize.net/xml/v1/request.api';
+            $arm_api_response = wp_remote_post(
+                $arm_api_url,
+                array(
+                    'timeout' => 30,
+                    'headers' => array( 'Content-Type' => 'application/json' ),
+                    'body'    => wp_json_encode(
+                        array(
+                            'ARBGetSubscriptionStatusRequest' => array(
+                                'merchantAuthentication' => array(
+                                    'name'           => $autho_options['autho_api_login_id'],
+                                    'transactionKey' => $autho_options['autho_transaction_key'],
+                                ),
+                                'subscriptionId'         => $arm_subscription_id,
+                            ),
+                        )
+                    ),
+                )
+            );
+            if ( is_wp_error( $arm_api_response ) ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook subscription status request error', 'payment_gateway', $arm_api_response->get_error_message(), $arm_debug_payment_log_id );
+                return '';
+            }
+            $arm_data = json_decode( preg_replace( '/^\xEF\xBB\xBF/', '', wp_remote_retrieve_body( $arm_api_response ) ), true );
+            if ( empty( $arm_data['messages']['resultCode'] ) || 'Ok' !== $arm_data['messages']['resultCode'] || empty( $arm_data['status'] ) ) {
+                return '';
+            }
+
+            return strtolower( sanitize_text_field( $arm_data['status'] ) );
+        }
+
+        function arm_authorize_net_process_recurring_notification( $arm_response ) {
+            global $wpdb, $ARMember, $arm_subscription_plans, $arm_payment_gateways, $arm_debug_payment_log_id, $arm_manage_communication;
+
+            $subscription_id = ! empty( $arm_response['x_subscription_id'] ) ? sanitize_text_field( $arm_response['x_subscription_id'] ) : '';
+            if ( empty( $subscription_id ) ) {
+                return;
+            }
+
+            $response_code   = (int) $arm_response['x_response_code'];
+            $reason_code     = (int) $arm_response['x_response_reason_code'];
+            $payment_type    = $arm_response['x_type'];
+            $x_trans_id      = $arm_response['x_trans_id'];
+            $transaction_id  = ! empty( $x_trans_id ) ? $x_trans_id : $subscription_id;
+
+            $arm_subscription_field_name   = 'x_subscription_id';
+            $arm_token_field_name          = 'x_subscription_id';
+            $arm_transaction_id_field_name = ! empty( $x_trans_id ) ? 'x_trans_id' : 'x_subscription_id';
+
+            $payLog = $wpdb->get_row( $wpdb->prepare( "SELECT `arm_log_id`, `arm_user_id`, `arm_plan_id`, `arm_token`, `arm_amount`, `arm_currency`, `arm_payer_email`, `arm_extra_vars`, `arm_first_name`, `arm_last_name`, `arm_payment_mode` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_token`= %s ORDER BY `arm_log_id` DESC", $subscription_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+            if ( empty( $payLog ) ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook ignored - subscription not found in ARMember', 'payment_gateway', $subscription_id, $arm_debug_payment_log_id );
+                return;
+            }
+
+            $user_id = (int) $payLog->arm_user_id;
+            $plan_id = (int) $payLog->arm_plan_id;
+
+            $arm_entry_id = 0;
+            if ( ! empty( $user_id ) && ! empty( $plan_id ) ) {
+                $entry_data   = $wpdb->get_row( $wpdb->prepare( "SELECT `arm_entry_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_value` LIKE '%authorize_net%' AND `arm_user_id`=%d AND arm_plan_id=%d ORDER BY arm_entry_id DESC", $user_id, $plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                $arm_entry_id = ! empty( $entry_data ) ? $entry_data->arm_entry_id : 0;
+                if ( empty( $arm_entry_id ) ) {
+                    $user_info = get_userdata( $user_id );
+                    if ( ! empty( $user_info ) ) {
+                        $entry_data   = $wpdb->get_row( $wpdb->prepare( "SELECT `arm_entry_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_value` LIKE '%authorize_net%' AND `arm_entry_email`=%s AND arm_plan_id=%d ORDER BY arm_entry_id DESC", $user_info->user_email, $plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                        $arm_entry_id = ! empty( $entry_data ) ? $entry_data->arm_entry_id : 0;
+                    }
+                }
+            }
+
+            if ( 1 === $response_code ) {
+                // Skip already processed transaction.
+                if ( ! empty( $x_trans_id ) ) {
+                    $arm_already_logged = $wpdb->get_var( $wpdb->prepare( "SELECT `arm_log_id` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_payment_gateway` = %s AND `arm_transaction_id` = %s LIMIT 1", 'authorize_net', $x_trans_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+                    if ( ! empty( $arm_already_logged ) ) {
+                        do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook duplicate transaction ignored', 'payment_gateway', $x_trans_id, $arm_debug_payment_log_id );
+                        return;
+                    }
+                }
+
+                // Shared flow stops (die) on a transaction it has already seen.
+                if ( ! empty( $x_trans_id ) && get_transient( 'arm_authorize_net_trans_' . $x_trans_id ) ) {
+                    do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook duplicate transaction ignored', 'payment_gateway', $x_trans_id, $arm_debug_payment_log_id );
+                    return;
+                }
+
+                $_POST['payment_status'] = 'success';
+
+                $arm_webhook_save_membership_data = apply_filters( 'arm_modify_payment_webhook_data', array(), $arm_response, 'authorize_net', $subscription_id, $transaction_id, $arm_entry_id, $subscription_id, $arm_subscription_field_name, $arm_token_field_name, $arm_transaction_id_field_name );
+
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook membership data', 'payment_gateway', $arm_webhook_save_membership_data, $arm_debug_payment_log_id );
+
+                if ( ! empty( $arm_entry_id ) && ! empty( $user_id ) && ! empty( $plan_id ) ) {
+                    global $arm_membership_setup, $arm_payment_gateways;
+
+                    $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
+                    $autho_mode           = ! empty( $all_payment_gateways['authorize_net']['autho_mode'] ) ? $all_payment_gateways['authorize_net']['autho_mode'] : 'sandbox';
+                    $payment_mode         = ! empty( $payLog->arm_payment_mode ) ? $payLog->arm_payment_mode : 'auto_debit_subscription';
+                    $arm_paid_amount      = ( isset( $arm_response['x_amount'] ) && '' !== $arm_response['x_amount'] ) ? $arm_response['x_amount'] : $payLog->arm_amount;
+
+                    $arm_renewal_response = array(
+                        'arm_payment_gateway_trans_id' => $transaction_id,
+                        'arm_payment_gateway_token'    => $subscription_id,
+                        'arm_payment_gateway_subs_id'  => $subscription_id,
+                        'arm_payment_type'             => 'subscription',
+                        'payment_type'                 => 'subscription',
+                        'payment_status'               => 'success',
+                        'arm_payment_mode'             => $payment_mode,
+                        'arm_payer_email'              => $payLog->arm_payer_email,
+                        'arm_first_name'               => $payLog->arm_first_name,
+                        'arm_last_name'                => $payLog->arm_last_name,
+                        'arm_coupon_code'              => '',
+                        'arm_is_trial'                 => '0',
+                        'currency'                     => $payLog->arm_currency,
+                        'payment_amount'               => $arm_paid_amount,
+                        'plan_action'                  => 'recurring_subscription',
+                    );
+                    $arm_renewal_extra_vars = array(
+                        'payment_type' => 'authorize_net',
+                        'payment_mode' => $autho_mode,
+                        'paid_amount'  => $arm_paid_amount,
+                        'subs_id'      => $subscription_id,
+                        'trans_id'     => $transaction_id,
+                        'pay_num'      => $arm_response['x_subscription_paynum'],
+                        'date'         => current_time( 'mysql' ),
+                    );
+
+                    $payment_log_id = $arm_membership_setup->arm_store_payment_log( $arm_renewal_response, $user_id, $plan_id, $arm_renewal_extra_vars, '1', 'authorize_net' );
+
+                    do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook renewal payment log', 'payment_gateway', array( 'payment_log_id' => $payment_log_id, 'user_id' => $user_id, 'plan_id' => $plan_id, 'trans_id' => $transaction_id ), $arm_debug_payment_log_id );
+                } else {
+                    do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook renewal not recorded - entry/user/plan missing', 'payment_gateway', array( 'entry_id' => $arm_entry_id, 'user_id' => $user_id, 'plan_id' => $plan_id ), $arm_debug_payment_log_id );
+                }
+                return;
+            }
+
+            if ( empty( $user_id ) || empty( $plan_id ) ) {
+                return;
+            }
+
+            $arm_failed_key = 'arm_autho_whk_' . md5( $subscription_id . '|' . gmdate( 'Ymd' ) . '|' . ( 4 === $response_code ? 'held' : 'failed' ) );
+            if ( get_transient( $arm_failed_key ) ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook duplicate failure notification ignored', 'payment_gateway', $arm_response, $arm_debug_payment_log_id );
+                return;
+            }
+            set_transient( $arm_failed_key, 1, DAY_IN_SECONDS );
+
+            $payment_mode  = ! empty( $payLog->arm_payment_mode ) ? $payLog->arm_payment_mode : 'auto_debit_subscription';
+            $user_subsdata = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+            $arm_debug_log_data = array(
+                'response_code' => $response_code,
+                'reason_code'   => $reason_code,
+                'user_id'       => $user_id,
+                'plan_id'       => $plan_id,
+                'event'         => $arm_response['arm_webhook_event_type'],
+            );
+
+            if ( 2 === $response_code || 3 === $response_code ) {
+                do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook failed notification', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id );
+                $_POST['payment_status'] = 'failed';
+                $arm_subscription_plans->arm_user_plan_status_action( array( 'plan_id' => $plan_id, 'user_id' => $user_id, 'action' => 'failed_payment' ), true );
+                do_action( 'arm_after_recurring_payment_failed_outside', $user_id, $plan_id, 'authorize.net', $payment_mode, $user_subsdata );
+            } else if( 1 !== $response_code ) {
+                $_POST['payment_status'] = 'failed';
+                do_action( 'arm_handle_authorize_net_unknown_error_from_outside', $user_id, $plan_id, $response_code, $reason_code );
+            }
+
+            $payment_data = array(
+                'arm_user_id'                  => $user_id,
+                'arm_first_name'               => $payLog->arm_first_name,
+                'arm_last_name'                => $payLog->arm_last_name,
+                'arm_plan_id'                  => $plan_id,
+                'arm_payment_gateway'          => 'authorize_net',
+                'arm_payment_type'             => 'subscription',
+                'arm_token'                    => $subscription_id,
+                'arm_payer_email'              => $payLog->arm_payer_email,
+                'arm_receiver_email'           => '',
+                'arm_transaction_id'           => $transaction_id,
+                'arm_transaction_payment_type' => $payment_type,
+                'arm_transaction_status'       => sanitize_text_field( $_POST['payment_status'] ), //phpcs:ignore
+                'arm_payment_mode'             => $payment_mode,
+                'arm_payment_date'             => current_time( 'mysql' ),
+                'arm_amount'                   => ! empty( $arm_response['x_amount'] ) ? $arm_response['x_amount'] : $payLog->arm_amount,
+                'arm_currency'                 => $payLog->arm_currency,
+                'arm_coupon_code'              => '',
+                'arm_extra_vars'               => maybe_serialize( array( 'paid_amount' => 0, 'webhook_event' => $arm_response['arm_webhook_event_type'] ) ),
+                'arm_is_trial'                 => '0',
+                'arm_created_date'             => current_time( 'mysql' ),
+            );
+
+            do_action( 'arm_payment_log_entry', 'authorize_net', 'webhook payment log', 'payment_gateway', $payment_data, $arm_debug_payment_log_id );
+
+            if ( 1 === $response_code ) {
+                $arm_payment_gateways->arm_save_payment_log( $payment_data );
+            }
         }
 
     }

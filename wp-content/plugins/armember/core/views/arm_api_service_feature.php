@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $arm_global_settings, $arm_api_service_feature;
 if(!$arm_api_service_feature->isAPIServiceFeature):
 	wp_redirect(admin_url('admin.php?page=arm_general_settings'));
@@ -43,7 +45,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 				<div class="arm_row_wrapper arm_row_wrapper_padding_after arm_display_block ">
 					<div class="arm_width_100_pct arm_display_flex">
 						<input id="arm_api_security_key" class="arm_max_width_85_pct arm_margin_right_20" type="text" name="arm_general_settings[arm_api_security_key]" value="<?php echo esc_attr($arm_api_key); ?>" data-old_value="<?php echo esc_attr($arm_api_key); ?>">
-						<button id="arm_generate_security_key" class="arm_button armemailaddbtn" onclick="generate_security_key()" type="button"><?php esc_html_e('Generate', 'ARMember'); ?></button>&nbsp;<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_generate_security_key_img" style="position: relative; top: 5px; left: 5px; display: none;" width="20" height="20">
+						<button id="arm_generate_security_key" class="arm_button armemailaddbtn" onclick="generate_security_key()" type="button"><?php esc_html_e('Generate', 'ARMember'); ?></button>&nbsp;<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_generate_security_key_img" style="position: relative; top: 5px; left: 5px; display: none;" width="24" height="24">
 					</div>
 				</div>
 			</div>
@@ -71,7 +73,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_html($arm_api_uri).'arm_memberships?arm_api_key='.esc_html($arm_api_key); ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_memberships?arm_api_key='.esc_attr($arm_api_key); ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						<div class="armclear"></div>
 					</div>
@@ -101,7 +103,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_membership_details?arm_api_key='.esc_attr($arm_api_key).'&arm_plan_id={PLAN_ID}'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_membership_details?arm_api_key='.esc_attr($arm_api_key).'&arm_plan_id={PLAN_ID}'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						</div>
 						<div class="armclear"></div>
@@ -144,7 +146,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_member_details?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_metakeys={FIELD_METAKEYS}'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_member_details?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_metakeys={FIELD_METAKEYS}'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -194,7 +196,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_member_memberships?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_member_memberships?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -249,7 +251,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_member_paid_posts?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_member_paid_posts?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -304,7 +306,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_member_payments?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_member_payments?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -359,7 +361,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_member_paid_post_payments?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_member_paid_post_payments?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_page=1&arm_perpage=5'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -414,7 +416,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_check_coupon_code?arm_api_key='.esc_attr($arm_api_key).'&coupon_code={CODE}&plan_id={PLAN_ID}&gateway={GATEWAY}'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_check_coupon_code?arm_api_key='.esc_attr($arm_api_key).'&coupon_code={CODE}&plan_id={PLAN_ID}&gateway={GATEWAY}'; ?>"><?php esc_html_e('Click to copy', 'ARMember');?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember');?></span>
 							</div>
 						
 						<div class="armclear"></div>
@@ -467,7 +469,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_add_member_membership?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_plan_id={PLAN_ID}'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_add_member_membership?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&arm_plan_id={PLAN_ID}'; ?>"><?php esc_html_e('Click to copy', 'ARMember'); ?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember'); ?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember'); ?></span>
 							</div>
 					
 						<div class="armclear"></div>
@@ -515,7 +517,7 @@ $general_settings['arm_check_member_membership'] = !empty($general_settings['arm
 							<div class="arm_shortcode_text arm_form_shortcode_box">
 								<span class="armCopyText arm_api_key_data_text" style="font-size: 13px;"><?php echo esc_attr($arm_api_uri).'arm_add_member_transaction?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&plan_id={PLAN_ID}&arm_trans_id={TRANSACTION_ID}&gateway={GATEWAY}&arm_status={STATUS}&arm_amount={AMOUNT}&arm_total={TOTAL}&arm_tax_amount={TAX}&coupon_code={COUPON}&is_paid_post_payment=0&arm_paid_post_id=0'; ?></span>
 								<span class="arm_click_to_copy_text arm_api_key_data" data-code="<?php echo esc_attr($arm_api_uri).'arm_add_member_transaction?arm_api_key='.esc_attr($arm_api_key).'&arm_user_id={USER_ID}&plan_id={PLAN_ID}&arm_trans_id={TRANSACTION_ID}&gateway={GATEWAY}&arm_status={STATUS}&arm_amount={AMOUNT}&arm_total={TOTAL}&arm_tax_amount={TAX}&coupon_code={COUPON}&is_paid_post_payment=0&arm_paid_post_id=0'; ?>"><?php esc_html_e('Click to copy', 'ARMember'); ?></span>
-								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember'); ?></span>
+								<span class="arm_copied_text"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/copied_ok.png" alt="ok"><?php esc_html_e('Code Copied', 'ARMember'); ?></span>
 							</div>
 						<div class="armclear"></div>
 						<div class="arm_margin_top_24">

@@ -1,9 +1,11 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_global_settings, $arm_access_rules, $arm_drip_rules, $arm_subscription_plans, $arm_member_forms, $arm_social_feature,$arm_pay_per_post_feature;
 
 
 $redirection_settings = get_option('arm_redirection_settings');
-$redirection_settings = maybe_unserialize($redirection_settings);
+$redirection_settings = arm_maybe_unserialize($redirection_settings);
 
 $arm_forms = $arm_member_forms->arm_get_member_forms_and_fields_by_type('registration', 'arm_form_id, arm_form_type, arm_form_label', false);
 
@@ -213,15 +215,15 @@ if($section == 'after_edit_profile_selection_section')
 
         $arm_redirection_rule_html .='<div id="arm_redirection_edit_profile_settings_url" class="arm_redirection_edit_profile_common_settings arm_redirection_settings_edit_profile arm_edit_profile_settings_common '.$arm_edit_profile_common_section.' arm_margin_top_32">
                 <div class="arm_default_redirection_lbl arm_info_text arm_padding_0 ">'. esc_html__('Add URL', 'ARMember').'</div>
-                <div class="arm_default_redirection_txt arm_width_57_pct">
-                    <input type="text" name="arm_redirection_settings[edit_profile][url]" value="'. esc_attr($arm_redirection_edit_profile_url).'" data-msg-required="'. esc_html__('Please enter URL.', 'ARMember') .'" class="arm_member_form_input arm_edit_profile_redirection_url arm_margin_top_12 arm_max_width_57_pct">
-                    <span class="arm_redirection_edit_profile_url_selection">'. esc_html__('Please enter URL.', 'ARMember').'</span>           
+                <div class="arm_default_redirection_txt arm_width_57_pct arm_redirection_setting_opts">
+                    <input type="text" name="arm_redirection_settings[edit_profile][url]" value="'. esc_attr($arm_redirection_edit_profile_url).'" data-msg-required="'. esc_html__('Please enter URL.', 'ARMember') .'" class="arm_member_form_input arm_edit_profile_redirection_url arm_margin_top_12 arm_max_width_57_pct ">
+                    <span class="arm_redirection_edit_profile_url_selection arm_required_redirection_err">'. esc_html__('Please enter URL.', 'ARMember').'</span>           
                     <span class="arm_info_text arm_margin_top_12">'. esc_html__('Enter URL with http:// or https://.', 'ARMember').'</span>
                     <span class="arm_info_text arm_margin_top_12">';
-                    $arm_redirection_rule_html .= sprintf( esc_html__('Use %s to add current user\'s usrename in url.', 'ARMember'),"<strong>{ARMCURRENTUSERNAME}</strong>"); //phpcs:ignore
+                    $arm_redirection_rule_html .= sprintf( esc_html__('Use %s to add current user\'s username in the URL.', 'ARMember'),"<strong>{ARMCURRENTUSERNAME}</strong>"); //phpcs:ignore
                     $arm_redirection_rule_html .='</span>
                     <span class="arm_info_text arm_margin_top_12">';
-                    $arm_redirection_rule_html .= sprintf(esc_html__('Use %s to add current user\'s id in url.', 'ARMember'),"<strong>{ARMCURRENTUSERID}</strong>");//phpcs:ignore
+                    $arm_redirection_rule_html .= sprintf(esc_html__('Use %s to add current user\'s id in the URL.', 'ARMember'),"<strong>{ARMCURRENTUSERID}</strong>");//phpcs:ignore
                     $arm_redirection_rule_html .='</span>
                     </div>
         </div></div></div>'; //phpcs:ignore
@@ -254,7 +256,7 @@ if($section == 'after_edit_profile_selection_section')
                                                         <li data-label="'. esc_html__('All Forms','ARMember').'" data-value="-2">'. esc_html__('All Forms', 'ARMember').'</li>';
                                                     if(!empty($arm_edit_profile_forms)):
                                                         foreach($arm_edit_profile_forms as $_form):
-                                                            $formTitle = strip_tags(stripslashes($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')';
+                                                            $formTitle = strip_tags(wp_unslash($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')'; //phpcs:ignore
                                                             $arm_redirection_rule_html .='<li class="arm_shortcode_form_id_li '. esc_attr($_form['arm_form_type']).'" data-label="'. esc_attr($_form['arm_form_label']).'" data-value="'. intval($_form['arm_form_id']).'">'. esc_html($formTitle).'</li>';
                                                         endforeach;
                                                     endif;
@@ -321,7 +323,7 @@ if($section == 'after_edit_profile_selection_section')
                                                     <li data-label="'. esc_html__('All Forms','ARMember').'" data-value="-2">'. esc_html__('All Forms', 'ARMember').'</li>';
                                                     if(!empty($arm_edit_profile_forms)):
                                                         foreach($arm_edit_profile_forms as $_form):
-                                                            $formTitle = strip_tags(stripslashes($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')';
+                                                            $formTitle = strip_tags(wp_unslash($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')'; //phpcs:ignore
 
                                                             $arm_redirection_rule_html .='<li class="arm_shortcode_form_id_li '. esc_attr($_form['arm_form_type']).'" data-label="'. esc_attr($formTitle).'" data-value="'. intval($_form['arm_form_id']).'">'. esc_html($formTitle).'</li>';
                                                         endforeach;
@@ -377,9 +379,9 @@ if($section == 'after_edit_profile_selection_section')
                     <label class="arm_default_redirection_lbl arm_width_100_pct arm_paddin_0">
                         '. esc_html__('Default Redirect URL', 'ARMember').' 
                     </label>
-                    <div class="arm_default_redirection_txt arm_default_redirection_full">
+                    <div class="arm_default_redirection_txt arm_default_redirection_full arm_redirection_setting_opts">
                         <input type="text" name="arm_redirection_settings[edit_profile][default]" value="'. esc_attr($arm_default_edit_profile_url).'" data-msg-required="'. esc_html__('Please enter URL.', 'ARMember').'" class="arm_member_form_input arm_edit_profile_redirection_conditional_redirection arm_max_width_50_pct arm_margin_top_12">
-                        <span class="arm_redirection_edit_profile_conditional_redirection_selection">
+                        <span class="arm_redirection_edit_profile_conditional_redirection_selection arm_required_redirection_err">
                             '. esc_html__('Please enter URL.', 'ARMember').'
                         </span>   
                         <div class="arm_info_text_style arm_padding_0 arm_margin_bottom_0 arm_font_size_14">'. esc_html__('Default Redirect to above url if any of above conditions do not match.', 'ARMember').'</div>
@@ -502,10 +504,10 @@ if($arm_social_feature->isSocialLoginFeature && $section =='after_social_login_s
                         <span class="arm_redirection_social_url_selection arm_margin_top_10">'. esc_html__('Please enter URL.', 'ARMember').'</span>
                         <span class="arm_info_text_style arm_padding_0 arm_margin_bottom_0 arm_font_size_14">'. esc_html__('Enter URL with http:// or https://.', 'ARMember') .'</span>
                         <span class="arm_info_text_style arm_padding_0 arm_margin_bottom_0 arm_font_size_14">';
-                        $arm_redirection_rule_html .=sprintf( esc_html__('Use %s to add current user\'s usrename in url.', 'ARMember'),"<strong>{ARMCURRENTUSERNAME}</strong>"); //phpcs:ignore
+                        $arm_redirection_rule_html .=sprintf( esc_html__('Use %s to add current user\'s username in the URL.', 'ARMember'),"<strong>{ARMCURRENTUSERNAME}</strong>"); //phpcs:ignore
                         $arm_redirection_rule_html .='</span>
                         <span class="arm_info_text_style arm_padding_0 arm_margin_bottom_0 arm_font_size_14">';
-                        $arm_redirection_rule_html .= sprintf(esc_html__('Use %s to add current user\'s id in url.', 'ARMember'),"<strong>{ARMCURRENTUSERID}</strong>"); //phpcs:ignore
+                        $arm_redirection_rule_html .= sprintf(esc_html__('Use %s to add current user\'s id in URL.', 'ARMember'),"<strong>{ARMCURRENTUSERID}</strong>"); //phpcs:ignore
                         $arm_redirection_rule_html .='</span>
                     </div>  
                 </div>

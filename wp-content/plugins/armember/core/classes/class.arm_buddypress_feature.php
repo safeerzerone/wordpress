@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_buddypress_feature'))
 {
 	class ARM_buddypress_feature
@@ -17,7 +19,7 @@ if (!class_exists('ARM_buddypress_feature'))
                             $serialized_bp_settings = get_option('arm_buddypress_options');
                             $this->map_with_buddypress_avatar = $this->map_with_buddypress_profile_cover = $this->show_armember_profile = 0;
                             if(!empty($serialized_bp_settings)){
-                               $unserialized_bp_settings = maybe_unserialize($serialized_bp_settings);
+                               $unserialized_bp_settings = arm_maybe_unserialize($serialized_bp_settings);
                                     $this->map_with_buddypress_avatar = isset($unserialized_bp_settings['avatar_map']) ? $unserialized_bp_settings['avatar_map'] : '';
                                     $this->map_with_buddypress_profile_cover = isset($unserialized_bp_settings['profile_cover_map']) ? $unserialized_bp_settings['profile_cover_map'] : '';
                                     $this->show_armember_profile = isset($unserialized_bp_settings['show_armember_profile']) ? $unserialized_bp_settings['show_armember_profile'] : 0;
@@ -75,7 +77,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                     $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$ARMember->tbl_arm_member_templates} WHERE arm_type = %s", 'profile')); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                                     $display_admin_user = 0;
                                     if (!empty($templateOptions)) {
-                                        $templateOptions = maybe_unserialize($templateOptions);
+                                        $templateOptions = arm_maybe_unserialize($templateOptions);
                                         $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : '';
                                     }
                                     $bp_core_get_user_domain = $arm_global_settings->arm_get_user_profile_url($user_id, $display_admin_user);
@@ -107,7 +109,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                 $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$ARMember->tbl_arm_member_templates} WHERE arm_type = %s", 'profile')); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                                 $display_admin_user = 0;
                                 if (!empty($templateOptions)) {
-                                    $templateOptions = maybe_unserialize($templateOptions);
+                                    $templateOptions = arm_maybe_unserialize($templateOptions);
                                     $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : '';
                                 }
                                 $bp_core_get_user_domain = $arm_global_settings->arm_get_user_profile_url($user_id, $display_admin_user);
@@ -129,7 +131,7 @@ if (!class_exists('ARM_buddypress_feature'))
                    global $ARMember, $wpdb, $arm_social_feature, $arm_capabilities_global;
                    $ARMember->arm_session_start();
                    $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-                   @set_time_limit(0);
+                   @set_time_limit(0); //phpcs:ignore
                    $sync_type = isset($_POST['sync_type']) ? sanitize_text_field($_POST['sync_type']) : ''; //phpcs:ignore
                     $response = array('type' => 'error', 'msg' => esc_html__('Something went wrong.', 'ARMember'));
                     $_SESSION['arm_bp_sync_users'] = 0;
@@ -150,7 +152,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                                             $data = $wpdb->get_results("SELECT `arm_form_field_option`, `arm_form_field_slug`  FROM " . $ARMember->tbl_arm_form_field . " WHERE `arm_form_field_bp_field_id` =%d", $posted_field_id);//phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
                                                             if(!empty($data)){
                                                                 foreach($data as $d){
-                                                                    $arm_form_field_option = maybe_unserialize($d->arm_form_field_option);
+                                                                    $arm_form_field_option = arm_maybe_unserialize($d->arm_form_field_option);
                                                                     $arm_form_field_slug = $d->arm_form_field_slug;
                                                                     $field_type = $arm_form_field_option['type']; 
 
@@ -191,7 +193,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                                                             @$write_file = $wp_filesystem->put_contents($arm_upload_file_path, $img, FS_CHMOD_FILE);
                                                                         }
                                                                         
-                                                                            update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);
+                                                                            arm_update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);
                                                                         }
                                                                     }
                                                                 }
@@ -210,7 +212,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                         
                                         $this->arm_xprofile_cover_image_uploaded_func($user_id);
                                     }
-                                    $_SESSION['arm_bp_sync_users'] ++;
+                                    $_SESSION['arm_bp_sync_users'] ++; //phpcs:ignore
                                     @session_write_close();
                                     $ARMember->arm_session_start(true);
                                 }
@@ -219,13 +221,13 @@ if (!class_exists('ARM_buddypress_feature'))
                                 
                                 foreach ($amTotalUsers as $usr) {
                                     $user_id = $usr->ID;
-                                    $arm_form_id = get_user_meta($user_id,'arm_form_id', true);
+                                    $arm_form_id = arm_get_user_meta($user_id,'arm_form_id', true);
                                         //$data = $wpdb->get_results("SELECT `arm_form_field_option`, `arm_form_field_bp_field_id`, `arm_form_field_slug` FROM " . $ARMember->tbl_arm_form_field . " WHERE `arm_form_field_slug` != '' AND `arm_form_field_status` = '1'");
                                         $data = $wpdb->get_results( $wpdb->prepare("SELECT `arm_form_field_option`, `arm_form_field_bp_field_id`, `arm_form_field_slug` FROM " . $ARMember->tbl_arm_form_field . " WHERE `arm_form_field_slug` != %s AND `arm_form_field_bp_field_id` != %d AND `arm_form_field_status` = %d",'',0,1) ); //phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
                                       
                                         if(!empty($data)){
                                             foreach($data as $d){
-                                                $arm_form_field_option = maybe_unserialize($d->arm_form_field_option);
+                                                $arm_form_field_option = arm_maybe_unserialize($d->arm_form_field_option);
                                                 $arm_from_field_bp_field_id = $d->arm_form_field_bp_field_id;
                                                 $arm_form_field_slug = $d->arm_form_field_slug;
                                                 $arm_bp_map_field_type = $arm_form_field_option['type']; 
@@ -235,12 +237,12 @@ if (!class_exists('ARM_buddypress_feature'))
                                                         $arm_val = get_userdata($user_id)->{$arm_form_field_slug};
                                                     }
                                                     else {
-                                                        $arm_val = get_user_meta($user_id, $arm_form_field_slug, true); 
+                                                        $arm_val = arm_get_user_meta($user_id, $arm_form_field_slug, true); 
                                                     }
 
                                                     
                                                     if ($arm_bp_map_field_type == 'checkbox') {
-                                                        $arm_val = maybe_unserialize($arm_val);
+                                                        $arm_val = arm_maybe_unserialize($arm_val);
                                                         if(is_array($arm_val)){
                                                             foreach ($arm_val as $key => $val) {
                                                                 if ($val == '') {
@@ -270,7 +272,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                                                 $arm_val = $date->format('Y-m-d H:i:s');
                                                             }
                                                             else{
-                                                                $arm_val = date("Y-m-d H:i:s", strtotime($arm_val));
+                                                                $arm_val = date("Y-m-d H:i:s", strtotime($arm_val)); //phpcs:ignore
                                                             }
                                                         }
                                                     }
@@ -293,7 +295,7 @@ if (!class_exists('ARM_buddypress_feature'))
 
                                                             $bp_upload_dir = bp_core_avatar_upload_path().'/profiles/'.$user_id;
                                                             if(!file_exists($bp_upload_dir)){
-                                                                @mkdir($bp_upload_dir);
+                                                                @mkdir($bp_upload_dir); //phpcs:ignore
                                                             }
 
                                                             @$img = $wp_filesystem->get_contents($uploaded_file_dir);
@@ -311,7 +313,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                             }
                                         }
                                     if($this->map_with_buddypress_avatar){
-                                        $user_avatar = get_user_meta($user_id, 'avatar', true);
+                                        $user_avatar = arm_get_user_meta($user_id, 'avatar', true);
                                         if(!empty($user_avatar)){
                                             $this->arm_upload_bp_avatar_func($user_id);
                                         }
@@ -321,7 +323,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                     }
 
                                     if($this->map_with_buddypress_profile_cover){
-                                        $user_profile_cover = get_user_meta($user_id, 'profile_cover', true);
+                                        $user_profile_cover = arm_get_user_meta($user_id, 'profile_cover', true);
                                         if(!empty($user_profile_cover)){
                                       
                                             $this->arm_upload_bp_profile_cover_func($user_id);
@@ -329,7 +331,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                             $this->arm_remove_bp_profile_cover_func($user_id);
                                         }
                                     }
-                                    $_SESSION['arm_bp_sync_users'] ++;
+                                    $_SESSION['arm_bp_sync_users'] ++; //phpcs:ignore
                                     @session_write_close();
                                     $ARMember->arm_session_start(true);
                                 }
@@ -337,7 +339,7 @@ if (!class_exists('ARM_buddypress_feature'))
                         }
                         $response = array('type' => 'success', 'msg' => esc_html__('Synced with buddypress successfully.', 'ARMember'));
                     }
-                    echo arm_pattern_json_encode($response);
+                    echo arm_pattern_json_encode($response); //phpcs:ignore
                     die();
                 }
 
@@ -393,23 +395,11 @@ if (!class_exists('ARM_buddypress_feature'))
                             foreach ($buddpress_field_ids as $field_id => $bp_field_id){
                                 $arm_field_options = $wpdb->get_var( $wpdb->prepare("select `arm_form_field_option` from ".$ARMember->tbl_arm_form_field." Where `arm_form_field_id` =%d", $field_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
                                 
-                                $unserialized_options = maybe_unserialize($arm_field_options); 
+                                $unserialized_options = arm_maybe_unserialize($arm_field_options); 
                                 $unserialized_options['mapfield'] = $bp_field_id;
                                 
                                 $serialized_field_options = maybe_serialize($unserialized_options); 
-                                $wpdb->update( 
-                                        $ARMember->tbl_arm_form_field, 
-                                        array( 
-                                            'arm_form_field_bp_field_id' => $bp_field_id,
-                                            'arm_form_field_option' => $serialized_field_options,
-                                        ), 
-                                        array( 'arm_form_field_id' => $field_id ), 
-                                        array( 
-                                                '%d',
-                                            '%s',// value1
-                                        ), 
-                                        array( '%d' ) 
-                                );
+                                $wpdb->update(  $ARMember->tbl_arm_form_field,  array(  'arm_form_field_bp_field_id' => $bp_field_id, 'arm_form_field_option' => $serialized_field_options, ),  array( 'arm_form_field_id' => $field_id ),  array(  '%d', '%s', ), array( '%d' )  ); //phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
                                 
                             }
                         }
@@ -428,7 +418,7 @@ if (!class_exists('ARM_buddypress_feature'))
                     else{
                         $response = array('type' => 'error', 'msg' => esc_html__('Something went wrong.', 'ARMember'));
                     }
-                    echo arm_pattern_json_encode($response);
+                    echo arm_pattern_json_encode($response); //phpcs:ignore
                     die();
                     
                 }
@@ -437,20 +427,20 @@ if (!class_exists('ARM_buddypress_feature'))
                     global $arm_members_activity;
                     if(!empty($user_id)){
                            
-                            $user_old_avatar = get_user_meta($user_id, 'profile_cover', true);
+                            $user_old_avatar = arm_get_user_meta($user_id, 'profile_cover', true);
                             if(!empty($user_old_avatar)){
                                 $explode_user_avatar = explode('/', $user_old_avatar);
                                 $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                 $user_avatar_url = MEMBERSHIP_UPLOAD_DIR . '/'.$user_avatar_name;
                                 
-                                $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                 $file_name_arm = substr($user_avatar_name, 0,3);
 
                                 $checkext = explode(".", $user_avatar_name);
                                 $ext = strtolower( $checkext[count($checkext) - 1] );
 
                                 if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && $file_name_arm=='arm' && file_exists($user_avatar_url)){
-                                    unlink($user_avatar_url);    
+                                    unlink($user_avatar_url); //phpcs:ignore
                                 }
                                 
                             }
@@ -465,7 +455,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                 $file = $arm_members_activity->arm_upload_file_function($user_avatar_url, MEMBERSHIP_UPLOAD_DIR."/".$avatar_name);
                                 
                                 if (TRUE === $file) {
-                                    update_user_meta($user_id, 'profile_cover', MEMBERSHIP_UPLOAD_URL."/".$avatar_name);
+                                    arm_update_user_meta($user_id, 'profile_cover', MEMBERSHIP_UPLOAD_URL."/".$avatar_name);
                                 }
                             }
                     }
@@ -473,7 +463,7 @@ if (!class_exists('ARM_buddypress_feature'))
                 
                 function arm_upload_bp_profile_cover_func( $user_id ){
                     if(!empty($user_id)){
-                        $get_user_avatar = get_user_meta($user_id, 'profile_cover', true);
+                        $get_user_avatar = arm_get_user_meta($user_id, 'profile_cover', true);
                             if(!empty($get_user_avatar)){
                                 global $wp_filesystem, $ARMember;
                                 $exploded_avatar = explode('/', $get_user_avatar);
@@ -508,20 +498,20 @@ if (!class_exists('ARM_buddypress_feature'))
                                         $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                         $user_avatar_url = bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image/'. $user_avatar_name;
 
-                                        $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                        $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                         $checkext = explode(".", $user_avatar_name);
                                         $ext = strtolower( $checkext[count($checkext) - 1] );
                                         if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) {
-                                            @unlink($user_avatar_url);
+                                            @unlink($user_avatar_url); //phpcs:ignore
                                         }
                                     }
                                 }else{
                                     if(!file_exists(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id)){
-                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id);
-                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image');
+                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id); //phpcs:ignore
+                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image'); //phpcs:ignore
                                     }
                                     else{
-                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image');
+                                        @mkdir(bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image'); //phpcs:ignore
                                     }
                                 }
                                 
@@ -557,12 +547,12 @@ if (!class_exists('ARM_buddypress_feature'))
                                     $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                     $user_avatar_url = bp_core_avatar_upload_path() . '/buddypress/members/'.$user_id.'/cover-image/'. $user_avatar_name;
 
-                                    $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                    $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                     $checkext = explode(".", $user_avatar_name);
                                     $ext = strtolower( $checkext[count($checkext) - 1] );
                                     if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                     {
-                                        @unlink($user_avatar_url);
+                                        @unlink($user_avatar_url); //phpcs:ignore
                                     }
                                 }
                     }
@@ -570,7 +560,7 @@ if (!class_exists('ARM_buddypress_feature'))
               
                 function arm_upload_bp_avatar_func( $user_id ){
                     if(!empty($user_id)){
-                        $get_user_avatar = get_user_meta($user_id, 'avatar', true);
+                        $get_user_avatar = arm_get_user_meta($user_id, 'avatar', true);
                             if(!empty($get_user_avatar)){
                                 global $wp_filesystem;
                                 $exploded_avatar = explode('/', $get_user_avatar);
@@ -580,7 +570,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                 $arm_avatar_path = MEMBERSHIP_UPLOAD_DIR."/".$avatar_image;
 
                                 $bp_avatar_dir_main = bp_core_avatar_upload_path() . '/avatars/';
-                                @mkdir($bp_avatar_dir_main);
+                                @mkdir($bp_avatar_dir_main); //phpcs:ignore
                                 
                                 $bp_avatar_dir = $bp_avatar_dir_main.$user_id;
                                 $bp_avatar_path = bp_core_avatar_upload_path() . '/avatars/'.$user_id.'/'.$avatar_img_name.'-bpfull.'.$avatar_img_ext[1];
@@ -617,12 +607,12 @@ if (!class_exists('ARM_buddypress_feature'))
                                         $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                         $user_avatar_url = bp_core_avatar_upload_path() . '/avatars/'.$user_id.'/'. $user_avatar_name;
 
-                                        $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                        $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                         $checkext = explode(".", $user_avatar_name);
                                         $ext = strtolower( $checkext[count($checkext) - 1] );
                                         if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                         {
-                                            @unlink($user_avatar_url);
+                                            @unlink($user_avatar_url); //phpcs:ignore
                                         }
                                     }
 
@@ -631,17 +621,17 @@ if (!class_exists('ARM_buddypress_feature'))
                                         $user_thumb_name = $explode_user_thumb[count($explode_user_thumb)-1];
                                         $user_thumb_url = bp_core_avatar_upload_path() . '/avatars/'.$user_id.'/'. $user_thumb_name;
 
-                                        $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                        $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                         $checkext = explode(".", $user_thumb_name);
                                         $ext = strtolower( $checkext[count($checkext) - 1] );
                                         if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_thumb_name) && file_exists($user_thumb_url)) 
                                         {
-                                            @unlink($user_thumb_url);
+                                            @unlink($user_thumb_url); //phpcs:ignore
                                         }
                                     }
                                     $remove = $wp_filesystem->rmdir($bp_avatar_dir);
                                 }
-                                @mkdir($bp_avatar_dir);
+                                @mkdir($bp_avatar_dir); //phpcs:ignore
                                 $thumb_width = bp_core_avatar_thumb_width();
                                 $thumb_height = bp_core_avatar_thumb_height();
                                 $full_width = bp_core_avatar_full_width();
@@ -722,12 +712,12 @@ if (!class_exists('ARM_buddypress_feature'))
                                     $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                     $user_avatar_url = bp_core_avatar_upload_path() . '/avatars/'.$user_id.'/'. $user_avatar_name;
 
-                                    $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                    $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                     $checkext = explode(".", $user_avatar_name);
                                     $ext = strtolower( $checkext[count($checkext) - 1] );
                                     if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                     {
-                                        @unlink($user_avatar_url);
+                                        @unlink($user_avatar_url); //phpcs:ignore
                                     }
                                 }
 
@@ -736,12 +726,12 @@ if (!class_exists('ARM_buddypress_feature'))
                                     $user_thumb_name = $explode_user_thumb[count($explode_user_thumb)-1];
                                     $user_thumb_url = bp_core_avatar_upload_path() . '/avatars/'.$user_id.'/'. $user_thumb_name;
 
-                                    $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                    $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                     $checkext = explode(".", $user_thumb_name);
                                     $ext = strtolower( $checkext[count($checkext) - 1] );
                                     if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_thumb_name) && file_exists($user_thumb_url)) 
                                     {
-                                        @unlink($user_thumb_url);
+                                        @unlink($user_thumb_url); //phpcs:ignore
                                     }
                                 }
 
@@ -759,7 +749,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                     $data = $wpdb->get_results( $wpdb->prepare("SELECT `arm_form_field_option`, `arm_form_field_slug`  FROM " . $ARMember->tbl_arm_form_field . " WHERE `arm_form_field_bp_field_id` = %d", $posted_field_id) );//phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
                                     if(!empty($data)){
                                         foreach($data as $d){
-                                            $arm_form_field_option = maybe_unserialize($d->arm_form_field_option);
+                                            $arm_form_field_option = arm_maybe_unserialize($d->arm_form_field_option);
                                             $arm_form_field_slug = $d->arm_form_field_slug;
                                             $field_type = $arm_form_field_option['type']; 
                                             $field = new BP_XProfile_Field( $posted_field_id );
@@ -798,10 +788,10 @@ if (!class_exists('ARM_buddypress_feature'))
                                                     @$write_file = $wp_filesystem->put_contents($arm_upload_file_path, $img, FS_CHMOD_FILE);
                                                 }
                                                 if($field_type == 'checkbox'){
-                                                    $user_meta_val = maybe_unserialize($user_meta_val);
-                                                    update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);    
+                                                    $user_meta_val = arm_maybe_unserialize($user_meta_val);
+                                                    arm_update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);    
                                                 } else {
-                                                    update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);
+                                                    arm_update_user_meta($user_id, $arm_form_field_slug, $user_meta_val);
                                                 }
                                             }
                                         }
@@ -828,7 +818,7 @@ if (!class_exists('ARM_buddypress_feature'))
                             $arm_form_id = $posted_data['arm_form_id'];
                     } else {
                             $unser_array[] = 'roles';
-                            $arm_form_id = get_user_meta($user_id, 'arm_form_id', true);
+                            $arm_form_id = arm_get_user_meta($user_id, 'arm_form_id', true);
                     }
 
                     foreach ($unser_array as $key) {
@@ -843,14 +833,14 @@ if (!class_exists('ARM_buddypress_feature'))
                                 if (!empty($data)) {
                                     foreach($data as $d){
                                     
-                                    $arm_form_field_option = maybe_unserialize($d->arm_form_field_option);
+                                    $arm_form_field_option = arm_maybe_unserialize($d->arm_form_field_option);
                                     $arm_bp_field_map_id = $d->arm_form_field_bp_field_id;
                                     if (!empty($arm_bp_field_map_id)) {
                                             $arm_bp_map_field_id = $arm_bp_field_map_id;
                                             $arm_bp_map_field_type = $arm_form_field_option['type'];
 
                                             if ($arm_bp_map_field_type == 'checkbox') {
-                                                $arm_val = maybe_unserialize($arm_val);
+                                                $arm_val = arm_maybe_unserialize($arm_val);
                                                 if(is_array($arm_val)){
                                                     foreach ($arm_val as $key => $val) {
                                                         if ($val == '') {
@@ -881,7 +871,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                                         $arm_val = $date->format('Y-m-d H:i:s');
                                                     }
                                                     else{
-                                                        $arm_val = date("Y-m-d H:i:s", strtotime($arm_val));
+                                                        $arm_val = date("Y-m-d H:i:s", strtotime($arm_val)); //phpcs:ignore
                                                     }
                                                 }
                                             }
@@ -904,7 +894,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                                     
                                                     $bp_upload_dir = bp_core_avatar_upload_path().'/profiles/'.$user_id;
                                                     if(!file_exists($bp_upload_dir)){
-                                                        @mkdir($bp_upload_dir);
+                                                        @mkdir($bp_upload_dir); //phpcs:ignore
                                                     }
                                               
                                                     @$img = $wp_filesystem->get_contents($uploaded_file_dir);
@@ -947,19 +937,19 @@ if (!class_exists('ARM_buddypress_feature'))
                         $item_type = $args['object'];
                         if($item_type == 'user'){
                             $item_id = $args['item_id'];
-                            $user_avatar = get_user_meta($item_id, 'avatar', true);
+                            $user_avatar = arm_get_user_meta($item_id, 'avatar', true);
                             if(!empty($user_avatar)){
                                
                                 $explode_user_avatar = explode('/', $user_avatar);
                                 $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                 $user_avatar_url = MEMBERSHIP_UPLOAD_DIR. '/' . $user_avatar_name;
 
-                                $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                 $checkext = explode(".", $user_avatar_name);
                                 $ext = strtolower( $checkext[count($checkext) - 1] );
                                 if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                 {
-                                    @unlink($user_avatar_url);
+                                    @unlink($user_avatar_url); //phpcs:ignore
                                 }
                                 delete_user_meta($item_id, 'avatar');
                             }
@@ -969,19 +959,19 @@ if (!class_exists('ARM_buddypress_feature'))
                 
                 function arm_bp_core_delete_existing_profile_cover( $user_id ){
                     if(!empty($user_id)){
-                            $user_avatar = get_user_meta($user_id, 'profile_cover', true);
+                            $user_avatar = arm_get_user_meta($user_id, 'profile_cover', true);
                             if(!empty($user_avatar)){
                                
                                 $explode_user_avatar = explode('/', $user_avatar);
                                 $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                 $user_avatar_url = MEMBERSHIP_UPLOAD_DIR. '/' . $user_avatar_name;
 
-                                $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                 $checkext = explode(".", $user_avatar_name);
                                 $ext = strtolower( $checkext[count($checkext) - 1] );
                                 if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                 {
-                                    @unlink($user_avatar_url);
+                                    @unlink($user_avatar_url); //phpcs:ignore
                                 }
                                 delete_user_meta($user_id, 'profile_cover');
                             }
@@ -993,18 +983,18 @@ if (!class_exists('ARM_buddypress_feature'))
                     
                     if(!empty($item_id)){
                         if($avatar_data['object'] == 'user'){
-                            $user_old_avatar = get_user_meta($item_id, 'avatar', true);
+                            $user_old_avatar = arm_get_user_meta($item_id, 'avatar', true);
                             if(!empty($user_old_avatar)){
                                 $explode_user_avatar = explode('/', $user_old_avatar);
                                 $user_avatar_name = $explode_user_avatar[count($explode_user_avatar)-1];
                                 $user_avatar_url = MEMBERSHIP_UPLOAD_DIR . '/'.$user_avatar_name;
 
-                                $denyExts = array("php", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm");
+                                $denyExts = array( 'php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phtml', 'phps', 'phar','pl', 'py', 'jsp', 'asp', 'aspx', 'exe', 'cgi', 'css', 'js', 'mjs', 'html', 'htm', 'shtml', 'xhtml', 'dhtml', 'htaccess' );
                                 $checkext = explode(".", $user_avatar_name);
                                 $ext = strtolower( $checkext[count($checkext) - 1] );
                                 if(!empty($ext) && !in_array($ext, $denyExts) && !empty($user_avatar_name) && file_exists($user_avatar_url)) 
                                 {
-                                    @unlink($user_avatar_url);
+                                    @unlink($user_avatar_url); //phpcs:ignore
                                 }
                             }
 
@@ -1024,7 +1014,7 @@ if (!class_exists('ARM_buddypress_feature'))
                                 
                                 if (TRUE === $file) {
 
-                                    update_user_meta($item_id, 'avatar', MEMBERSHIP_UPLOAD_URL."/".$avatar_name);
+                                    arm_update_user_meta($item_id, 'avatar', MEMBERSHIP_UPLOAD_URL."/".$avatar_name);
                                 }
                             }
                         }
@@ -1176,10 +1166,10 @@ if (!class_exists('ARM_buddypress_feature'))
 			$bp_add_group_protection = $bp_add_group['protection'];
 			if ($bp_add_group_protection == 1) {
                             $user_id = get_current_user_id();
-                            $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
                             
-                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
 
 
@@ -1221,10 +1211,10 @@ if (!class_exists('ARM_buddypress_feature'))
 			$bp_friendship_protection = $bp_friendship['protection'];
 			if ($bp_friendship_protection == '1') {
 				$user_id = get_current_user_id();
-                            $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
                             
-                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
 
                             if(!empty($current_user_plan) && is_array($current_user_plan)){
@@ -1264,10 +1254,10 @@ if (!class_exists('ARM_buddypress_feature'))
 			$bp_priv_msg_protection = $bp_priv_msg['protection'];
 			if ($bp_priv_msg_protection == 1) {
                             $user_id = get_current_user_id();
-                            $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
                             
-                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
 
                             if(!empty($current_user_plan) && is_array($current_user_plan)){
@@ -1311,10 +1301,10 @@ if (!class_exists('ARM_buddypress_feature'))
                         
                         if(is_user_logged_in()){
                                            
-                            $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
                             
-                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
                             if(!empty($current_user_plan) && is_array($current_user_plan)){
                                 foreach($current_user_plan as $cp){

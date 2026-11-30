@@ -1,11 +1,13 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_global_settings, $arm_subscription_plans, $arm_members_activity, $check_sorting;
 $setact = 0;
 $setact = $arm_members_activity->$check_sorting();
 
 
 $page_title = "";
-if ( isset($_GET['action']) && $_GET['action'] == 'login_history' ) {
+if ( isset($_GET['action']) && $_GET['action'] == 'login_history' ) { //phpcs:ignore
     $page_title = esc_html__("Login Reports", "ARMember");
 }
 
@@ -27,9 +29,9 @@ if(!empty($_POST['arm_export_login_history']) && $_POST['arm_export_login_histor
             <div class="armclear"></div>
             <div class="sltstandard">
                 <div class="arm_report_chart_type">
-                    <a href="javascript:void(0);" class="btn_chart_type active" id="login_history" onclick="javascript:arm_change_login_hisotry_report('login_history');"><?php echo addslashes(esc_html__('Loggedin History', 'ARMember')); //phpcs:ignore?></a>
+                    <a href="javascript:void(0);" class="btn_chart_type active" id="login_history" onclick="javascript:arm_change_login_hisotry_report('login_history');"><?php echo addslashes(esc_html__('Loggedin History', 'ARMember')); //phpcs:ignore ?></a>
                 
-                    <a href="javascript:void(0);" class="btn_chart_type" id="fail_login_history" onclick="javascript:arm_change_login_hisotry_report('fail_login_history');"><?php echo addslashes(esc_html__('Fail Login Attempt History', 'ARMember')); //phpcs:ignore?></a>
+                    <a href="javascript:void(0);" class="btn_chart_type" id="fail_login_history" onclick="javascript:arm_change_login_hisotry_report('fail_login_history');"><?php echo addslashes(esc_html__('Failed Login Attempt History', 'ARMember')); //phpcs:ignore ?></a>
                 </div>
                 <div class="arm_report_analtics_filter_div">
                     <div class="arm_filter_div">
@@ -47,7 +49,7 @@ if(!empty($_POST['arm_export_login_history']) && $_POST['arm_export_login_histor
         <div class="armclear"></div>
 
     <?php
-    if(isset($_GET['action']) && $_GET['action'] == 'login_history') {
+    if(isset($_GET['action']) && $_GET['action'] == 'login_history') { //phpcs:ignore
     ?>
         <form  method="post" action="#" id="arm_login_history_page_form" class="arm_block_settings arm_admin_form">
         <table class="form-table">
@@ -62,7 +64,7 @@ if(!empty($_POST['arm_export_login_history']) && $_POST['arm_export_login_histor
                 
                     <div class="arm_view_member_sub_content arm_membership_history_list armPageContainer">
                         <div class="arm_all_loginhistory_main_wrapper" id="arm_all_loginhistory_page_main_wrapper"> 
-                            <?php echo $login_history; //phpcs:ignore?>
+                            <?php echo $login_history; //phpcs:ignore ?>
                         </div>
                     </div>
                 <?php
@@ -89,11 +91,11 @@ if(!empty($_POST['arm_export_login_history']) && $_POST['arm_export_login_histor
 </div>
 <script type="text/javascript">
     jQuery(document).on('mouseover','#arm_login_history_page_export_btn',function(){
-        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL; ?>/arm_export_icon_pg_hover.svg');
+        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL;  //phpcs:ignore ?>/arm_export_icon_pg_hover.svg');
     });
 
     jQuery(document).on('mouseout','#arm_login_history_page_export_btn',function(){
-        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL; ?>/arm_export_icon_pg.svg');
+        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL;  //phpcs:ignore ?>/arm_export_icon_pg.svg');
     });
 </script>
 <?php require_once(MEMBERSHIPLITE_VIEWS_DIR.'/arm_view_member_details.php')?>

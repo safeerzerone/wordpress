@@ -1,4 +1,5 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
 
 if ( ! class_exists( 'ARM_social_feature_Lite' ) ) {
 
@@ -7,14 +8,10 @@ if ( ! class_exists( 'ARM_social_feature_Lite' ) ) {
 		var $social_settings;
 		var $isSocialFeature;
 
-
 		function __construct() {
 			global $wpdb, $ARMemberLite, $arm_slugs;
 			$is_social_feature     = get_option( 'arm_is_social_feature', 0 );
 			$this->isSocialFeature = ( $is_social_feature == '1' ) ? true : false;
-
-			//add_action( 'wp_ajax_arm_update_social_settings', array( $this, 'arm_update_social_settings_func' ) );
-			add_action( 'wp_ajax_arm_update_social_network_from_form', array( $this, 'arm_update_social_network_from_form_func' ) );
 
 			add_filter( 'plugins_api_args', array( $this, 'arm_plugin_api_args' ), 100000, 2 );
 			add_filter( 'plugins_api', array( $this, 'arm_plugin_api' ), 100000, 3 );
@@ -66,7 +63,7 @@ if ( ! class_exists( 'ARM_social_feature_Lite' ) ) {
 		function arm_get_social_settings() {
 			global $wpdb, $ARMemberLite, $arm_members_class, $arm_member_forms;
 			$social_settings = get_option( 'arm_social_settings' );
-			$social_settings = maybe_unserialize( $social_settings );
+			$social_settings = arm_maybe_unserialize( $social_settings );
 			if ( ! empty( $social_settings['options'] ) ) {
 				$options                      = $social_settings['options'];
 				$options['facebook']['label'] = esc_html__( 'Facebook', 'armember-membership' );
@@ -92,70 +89,7 @@ if ( ! class_exists( 'ARM_social_feature_Lite' ) ) {
 			}
 			$active_opts = apply_filters( 'arm_get_active_social_options', $active_opts );
 			return $active_opts;
-		}
-
-		/* function arm_update_social_settings_func() {
-			global $wp, $wpdb, $ARMemberLite, $arm_slugs, $arm_global_settings;
-			$post_data = $_POST; //phpcs:ignore
-			if ( isset( $post_data['s_action'] ) && $post_data['s_action'] == 'arm_update_social_settings' ) {
-				$social_settings            = $post_data['arm_social_settings'];
-				$social_settings            = arm_array_map( $social_settings );
-				$new_social_settings_result = $social_settings;
-				update_option( 'arm_social_settings', $new_social_settings_result );
-				$response = array(
-					'type' => 'success',
-					'msg'  => esc_html__( 'Social Setting(s) has been Saved Successfully.', 'armember-membership' ),
-				);
-			} else {
-				$response = array(
-					'type' => 'error',
-					'msg'  => esc_html__( 'There is a error while updating settings, please try again.', 'armember-membership' ),
-				);
-			}
-			echo arm_pattern_json_encode( $response );
-			die();
-		} */
-
-		function arm_update_social_network_from_form_func() {
-			$response = array(
-				'type'         => 'error',
-				'msg'          => esc_html__( 'There is a error while updating settings, please try again.', 'armember-membership' ),
-				'old_settings' => '',
-			);
-			global $wp, $wpdb, $ARMemberLite, $arm_slugs, $arm_global_settings;
-			if ( isset( $_POST['action'] ) && $_POST['action'] == 'arm_update_social_network_from_form' ) { //phpcs:ignore
-				$socialOptions = isset( $_POST['arm_social_settings']['options'] ) ? array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data'), $_POST['arm_social_settings']['options'] ) : array(); //phpcs:ignore
-				if ( ! empty( $socialOptions ) ) {
-					foreach ( $socialOptions as $snk => $snv ) {
-						if ( ! empty( $snv ) ) {
-							$icons = get_option( 'arm_social_icons_' . $snk, array() );
-							$icons = maybe_unserialize( $icons );
-							if ( ! empty( $snv['custom_icon'] ) ) {
-								foreach ( $snv['custom_icon'] as $custom_icon ) {
-									$baseName = basename( $custom_icon );
-									if ( isset( $snv['icon'] ) && $snv['icon'] == 'custom' ) {
-										$snv['icon'] = $baseName;
-									}
-									$icons[ $baseName ] = $custom_icon;
-									update_option( 'arm_social_icons_' . $snk, $icons );
-								}
-							}
-						}
-					}
-				}
-				$response = array(
-					'type'         => 'success',
-					'msg'          => esc_html__( 'Social Setting(s) has been Saved Successfully.', 'armember-membership' ),
-					'old_settings' => maybe_serialize( $socialOptions ),
-				);
-			}
-			echo arm_pattern_json_encode( $response );
-			die();
-		}
-
-
-
-
+		}	
 
 		function arm_get_user_id_by_meta( $meta_key = '', $meta_value = '' ) {
 			global $wp, $wpdb, $ARMemberLite, $arm_slugs, $arm_global_settings, $arm_member_forms;
@@ -534,260 +468,6 @@ if ( ! class_exists( 'ARM_social_feature_Lite' ) ) {
 }
 global $arm_social_feature;
 $arm_social_feature = new ARM_social_feature_Lite();
-
-/*
-  wp_unslash function to remove slashes. default in WordPress 4.6
- */
-
-if ( ! function_exists( 'wp_unslash' ) ) {
-
-	function wp_unslash( $value ) {
-		return stripslashes_deep( $value );
-	}
-}
-
-if ( ! class_exists( 'Automatic_Upgrader_Skin' ) ) {
-	if ( version_compare( $GLOBALS['wp_version'], '4.6', '<' ) ) {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-	} else {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader-skin.php';
-	}
-
-	if ( version_compare( $GLOBALS['wp_version'], '3.8', '<' ) ) {
-
-		class Automatic_Upgrader_Skin extends WP_Upgrader_Skin {
-
-			protected $messages = array();
-
-			/**
-			 * Determines whether the upgrader needs FTP/SSH details in order to connect
-			 * to the filesystem.
-			 *
-			 * @since 3.7.0
-			 * @since 4.6.0 The `$context` parameter default changed from `false` to an empty string.
-			 *
-			 * @see request_filesystem_credentials()
-			 *
-			 * @param bool   $error                        Optional. Whether the current request has failed to connect.
-			 *                                             Default false.
-			 * @param string $context                      Optional. Full path to the directory that is tested
-			 *                                             for being writable. Default empty.
-			 * @param bool   $allow_relaxed_file_ownership Optional. Whether to allow Group/World writable. Default false.
-			 * @return bool True on success, false on failure.
-			 */
-			public function request_filesystem_credentials( $error = false, $context = '', $allow_relaxed_file_ownership = false ) {
-				if ( $context ) {
-					$this->options['context'] = $context;
-				}
-				// TODO: fix up request_filesystem_credentials(), or split it, to allow us to request a no-output version
-				// This will output a credentials form in event of failure, We don't want that, so just hide with a buffer
-				$result = parent::request_filesystem_credentials( $error, $context, $allow_relaxed_file_ownership );
-				ob_end_clean();
-				return $result;
-			}
-
-			/**
-			 * @access public
-			 *
-			 * @return array
-			 */
-			public function get_upgrade_messages() {
-				return $this->messages;
-			}
-
-			/**
-			 * @param string|array|WP_Error $data
-			 */
-			public function feedback( $data ) {
-				if ( is_wp_error( $data ) ) {
-					$string = $data->get_error_message();
-				} elseif ( is_array( $data ) ) {
-					return;
-				} else {
-					$string = $data;
-				}
-				if ( ! empty( $this->upgrader->strings[ $string ] ) ) {
-					$string = $this->upgrader->strings[ $string ];
-				}
-
-				if ( strpos( $string, '%' ) !== false ) {
-					$args = func_get_args();
-					$args = array_splice( $args, 1 );
-					if ( ! empty( $args ) ) {
-						$string = vsprintf( $string, $args );
-					}
-				}
-
-				$string = trim( $string );
-
-				// Only allow basic HTML in the messages, as it'll be used in emails/logs rather than direct browser output.
-				$string = wp_kses(
-					$string,
-					array(
-						'a'      => array(
-							'href' => true,
-						),
-						'br'     => true,
-						'em'     => true,
-						'strong' => true,
-					)
-				);
-
-				if ( empty( $string ) ) {
-					return;
-				}
-
-				$this->messages[] = $string;
-			}
-
-			/**
-			 * @access public
-			 */
-			public function header() {
-			}
-
-			/**
-			 * @access public
-			 */
-			public function footer() {
-				$output = ob_get_clean();
-				if ( ! empty( $output ) ) {
-					$this->feedback( $output );
-				}
-			}
-
-		}
-
-	}
-}
-
-if ( ! class_exists( 'WP_Ajax_Upgrader_Skin' ) ) {
-	if ( version_compare( $GLOBALS['wp_version'], '4.6', '<' ) ) {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-	} else {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader-skin.php';
-	}
-	if ( version_compare( $GLOBALS['wp_version'], '4.6', '<' ) ) {
-
-		class WP_Ajax_Upgrader_Skin extends Automatic_Upgrader_Skin {
-
-			/**
-			 * Holds the WP_Error object.
-			 *
-			 * @since 4.6.0
-			 * @access protected
-			 * @var null|WP_Error
-			 */
-			protected $errors = null;
-
-			/**
-			 * Constructor.
-			 *
-			 * @since 4.6.0
-			 * @access public
-			 *
-			 * @param array $args Options for the upgrader, see WP_Upgrader_Skin::__construct().
-			 */
-			public function __construct( $args = array() ) {
-				parent::__construct( $args );
-
-				$this->errors = new WP_Error();
-			}
-
-			/**
-			 * Retrieves the list of errors.
-			 *
-			 * @since 4.6.0
-			 * @access public
-			 *
-			 * @return WP_Error Errors during an upgrade.
-			 */
-			public function get_errors() {
-				return $this->errors;
-			}
-
-			/**
-			 * Retrieves a string for error messages.
-			 *
-			 * @since 4.6.0
-			 * @access public
-			 *
-			 * @return string Error messages during an upgrade.
-			 */
-			public function get_error_messages() {
-				$messages = array();
-
-				foreach ( $this->errors->get_error_codes() as $error_code ) {
-					if ( $this->errors->get_error_data( $error_code ) && is_string( $this->errors->get_error_data( $error_code ) ) ) {
-						$messages[] = $this->errors->get_error_message( $error_code ) . ' ' . esc_html( wp_strip_all_tags( $this->errors->get_error_data( $error_code ) ) );
-					} else {
-						$messages[] = $this->errors->get_error_message( $error_code );
-					}
-				}
-
-				return implode( ', ', $messages );
-			}
-
-			/**
-			 * Stores a log entry for an error.
-			 *
-			 * @since 4.6.0
-			 * @access public
-			 *
-			 * @param string|WP_Error $errors Errors.
-			 */
-			public function error( $errors ) {
-				if ( is_string( $errors ) ) {
-					$string = $errors;
-					if ( ! empty( $this->upgrader->strings[ $string ] ) ) {
-						$string = $this->upgrader->strings[ $string ];
-					}
-
-					if ( false !== strpos( $string, '%' ) ) {
-						$args = func_get_args();
-						$args = array_splice( $args, 1 );
-						if ( ! empty( $args ) ) {
-							$string = vsprintf( $string, $args );
-						}
-					}
-
-					// Count existing errors to generate an unique error code.
-					$errors_count          = count( $errors->get_error_codes() );
-					$errors_count_plus_one = $errors_count + 1;
-					$this->errors->add( 'unknown_upgrade_error_' . $errors_count_plus_one, $string );
-				} elseif ( is_wp_error( $errors ) ) {
-					foreach ( $errors->get_error_codes() as $error_code ) {
-						$this->errors->add( $error_code, $errors->get_error_message( $error_code ), $errors->get_error_data( $error_code ) );
-					}
-				}
-
-				$args = func_get_args();
-				call_user_func_array( array( $this, 'parent::error' ), $args );
-			}
-
-			/**
-			 * Stores a log entry.
-			 *
-			 * @since 4.6.0
-			 * @access public
-			 *
-			 * @param string|array|WP_Error $data Log entry data.
-			 */
-			public function feedback( $data ) {
-				if ( is_wp_error( $data ) ) {
-					foreach ( $data->get_error_codes() as $error_code ) {
-						$this->errors->add( $error_code, $data->get_error_message( $error_code ), $data->get_error_data( $error_code ) );
-					}
-				}
-
-				$args = func_get_args();
-				call_user_func_array( array( $this, 'parent::feedback' ), $args );
-			}
-
-		}
-
-	}
-}
 
 if ( ! function_exists( 'wp_register_plugin_realpath' ) ) {
 

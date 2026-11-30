@@ -1,16 +1,20 @@
-<?php
-global $arm_common_lite;
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+global $arm_common_lite,$arm_version;
 $filter_search = (!empty($_POST['sSearch'])) ? sanitize_text_field($_POST['sSearch']) : '';//phpcs:ignore
-if (isset($_REQUEST['arm_default_paid_post_save'])) {
-	do_action('arm_save_default_paid_post', $_REQUEST);
+if (isset($_REQUEST['arm_default_paid_post_save'])) { //phpcs:ignore
+	do_action('arm_save_default_paid_post', $_REQUEST); //phpcs:ignore
 }
 
 if(!wp_style_is( 'arm_lite_post_metabox_css', 'enqueued' ) && defined('MEMBERSHIPLITE_URL')){
     wp_enqueue_style('arm_lite_post_metabox_css', MEMBERSHIPLITE_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
 }
-wp_enqueue_style('arm_post_metaboxes_css', MEMBERSHIP_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
-wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION);
+wp_enqueue_style('arm_post_metaboxes_css', MEMBERSHIP_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION); //phpcs:ignore
+wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION); //phpcs:ignore
 
+$arm_is_pro_latest = version_compare($arm_version, '7.2', '>' ) ? 'true' : 'false';
+$arm_is_pro_active = 'true';
 ?>
 
 <style type="text/css" title="currentStyle">
@@ -21,6 +25,9 @@ wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', a
 
 <script type="text/javascript" charset="utf-8">
 // <![CDATA[
+    var __ARM_PRO_ACTIVE = "<?php echo esc_html($arm_is_pro_active); ?>";
+    var __ARM_PRO_LATEST = "<?php echo esc_html($arm_is_pro_latest) ?>";
+    var __ARM_SEPERATOR = "|~|ARM|~|";
 jQuery(document).ready( function () {
     arm_load_paid_post_list_grid(false);
 });
@@ -58,20 +65,20 @@ function show_grid_loader() {
 
 function arm_load_paid_post_list_grid(is_filtered){
 
-	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('Posts','ARMember')); //phpcs:ignore?>';
+	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('Posts','ARMember')); //phpcs:ignore ?>';
     var __ARM_to = '-';
-    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-    var __ARM_Entries = ' <?php echo addslashes(esc_html__('Posts','ARMember')); //phpcs:ignore?>';
-    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?> ';
-    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No paid post found.','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore?>';
+    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Entries = ' <?php echo addslashes(esc_html__('Posts','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?> ';
+    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No paid post found.','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore ?>';
 	var nonce=jQuery('input[name="arm_wp_nonce"]').val();
 
     var search_term = jQuery('#armmanagepost_search').val();
     var db_search_term = (typeof search_term !== 'undefined' && search_term !== '') ? search_term : '';
 
-	var ajax_url = '<?php echo esc_url(admin_url("admin-ajax.php")); //phpcs:ignore?>';
+	var ajax_url = '<?php echo esc_url(admin_url("admin-ajax.php")); //phpcs:ignore ?>';
 	var table = jQuery('#armember_datatable').dataTable({
 		"sDom": '<"H"Cfr>t<"footer"ipl>',
 		"sPaginationType": "four_button",
@@ -101,9 +108,19 @@ function arm_load_paid_post_list_grid(is_filtered){
 		"aaSorting": [],
 		"aoColumnDefs": [
 			{ "bVisible": false, "aTargets": [] },
-			{ "bSortable": false, "aTargets": [1,3,4] },
-            { "sClass": "arm_padding_left_24", "aTargets": [1,2,3] }
+			{"sClass": "center control", "aTargets": [0]},
+			{ "bSortable": false, "aTargets": [0,2,4,5] },
+            { "sClass": "arm_padding_right_0", "aTargets": [0] },
+            { "sClass": "arm_padding_left_24", "aTargets": [2,3] },
+            {"sClass":"arm_min_width_290","aTargets":[3,4]},
+			{"sClass":"arm_min_width_130","aTargets":[1,2,5]}
 		],
+        "responsive": {
+			details: {
+				type: 'column',
+				target: '' // This removes the dtr-control click event
+			}   
+		},
 		"iCookieDuration": 60 * 60,
         "sCookiePrefix": "arm_datatable_",
         "aLengthMenu": [10, 25, 50, 100, 150, 200],
@@ -126,9 +143,16 @@ function arm_load_paid_post_list_grid(is_filtered){
         },
         "fnCreatedRow": function (nRow, aData, iDataIndex) {
             jQuery(nRow).find('.arm_grid_action_wrapper').each(function () {
-                jQuery(this).parent().addClass('armGridActionTD');
-                jQuery(this).parent().attr('data-key', 'armGridActionTD');
-            });
+				jQuery(this).parent().addClass('armGridActionTD');
+				jQuery(this).parent().attr('data-key', 'armGridActionTD');
+				if(jQuery(this).html()==""){
+					jQuery(this).parent().hide(0);
+					jQuery(this).parent().css('visibility','hidden');
+				}
+				if(jQuery(this).hasClass('arm_no_expand')){
+					jQuery(this).closest('tr').addClass('arm_no_expand');
+				}
+			});
         },
         "fnStateLoadParams": function (oSettings, oData) {
             oData.iLength = 10;
@@ -158,6 +182,19 @@ function arm_load_paid_post_list_grid(is_filtered){
                 });
             }
             table.dataTable().fnAdjustColumnSizing(false);
+			jQuery('#arm_paid_post_grid_filter_btn').removeAttr('disabled');
+			var datatable = jQuery('#armember_datatable').DataTable();
+			var dataTableHeaderElements = datatable.columns().header();	
+			for (var i = 0; i< dataTableHeaderElements.length; i++) {
+				if(typeof dataTableHeaderElements[i].dataset.key != 'undefined')
+				{
+					if(!jQuery(dataTableHeaderElements[i]).is(':visible')){
+						var i = i - 1;
+						jQuery(dataTableHeaderElements[i]).addClass('arm_last_dt_col');                           
+						break;
+					}
+				}
+			}
 		}
 	});
 	var filter_box = jQuery('#arm_filter_wrapper').html();
@@ -171,13 +208,83 @@ function ChangeID(id) {
 	document.getElementById('delete_id').value = id;
 }
 
+jQuery(document).ready(function(){
+    jQuery(document).on('click', '.wrap #armember_datatable.collapsed tr.shown td:not([data-action="selectDay"],.armGridActionTD)', function (e) {
+		
+		var tr = jQuery(this).closest('tr');
+		var class_name = jQuery(this).closest('tr').attr('class');
+		var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
+		var row = jQuery('#armember_datatable').DataTable().row(tr);	
+		row.child.hide();
+		tr.removeClass('shown');
+		tr.addClass('hide');
+	});
+
+    jQuery(document).on('click', '.wrap #armember_datatable.collapsed tr:not(.arm_child_transaction_row,.shown,.arm_filter_child_row,.arm_detail_expand_container,.arm_detail_expand_container_child_row) td:not([data-action="selectDay"],.armGridActionTD)', function (e) {
+		
+		jQuery('.arm_child_transaction_row').hide();
+		jQuery('tr.shown .arm_show_paid_post').trigger('click');
+		var id = jQuery(this).closest('tr').find('.arm_show_paid_post').attr('data-id');
+        if(typeof id != 'undefined' && id != '')
+        {
+            var tr = jQuery(this).closest('tr');
+            var class_name = jQuery(this).closest('tr').attr('class');
+            var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
+            var row = jQuery('#armember_datatable').DataTable().row(tr);
+            var datatable = jQuery('#armember_datatable').DataTable();
+            var dataTableHeaderElements = datatable.columns().header();		
+            var headers = [];
+            var headers_label = [];
+            for (var i = 0; i< dataTableHeaderElements.length; i++) {
+                if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
+                {
+                    key = dataTableHeaderElements[i].dataset.key;
+                    label = jQuery(dataTableHeaderElements[i]).text();
+                    headers.push(key);
+                    headers_label.push(label);
+                }
+            }
+            // Open this row
+            if (row.child()) {
+                row.child.show();
+                tr.removeClass('hide');
+                jQuery('.arm_detail_expand_container').removeAttr('style');
+                tr.addClass('shown');
+            }
+            else{
+                row.child.show();
+                tr.removeClass('hide');
+                row.child(activity_child_format(id,headers,headers_label,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
+                tr.addClass('shown');
+            }
+        }
+	});
+});
+
+function activity_child_format(d,headers,headers_label,_wpnonce) {
+    var header_labels = headers_label.join(__ARM_SEPERATOR);
+	var encoded_header_labels = encodeURIComponent(header_labels);
+    var response1 = '</div><div class="arm_child_row_div_'+d+'" style="justify-self:center;text-align:center"></><img class="arm_load_subscription_plans" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif" alt="<?php esc_attr_e('Load More', 'ARMember'); ?>"div>';
+    jQuery.ajax({
+        type: "POST",
+        url: __ARMAJAXURL,
+        data: "action=get_paid_post_expand_grid&post_id=" + d + "&exclude_headers="+headers+"&header_label="+encoded_header_labels+"&_wpnonce=" + _wpnonce,
+        dataType: 'html',
+        success: function (response) {
+            jQuery('.arm_child_row_div_'+d).html(response);
+            jQuery('.arm_child_row_div_'+d).removeAttr('style');
+        }
+    });
+    return response1;
+}
+
 // ]]>
 </script>
 
 <?php
 
-$get_msg = !empty($_GET['msg']) ? esc_html( sanitize_text_field($_GET['msg']) ) : '';
-if( isset( $_GET['status'] ) && 'success' == $_GET['status'] ){
+$get_msg = !empty($_GET['msg']) ? esc_html( sanitize_text_field($_GET['msg']) ) : ''; //phpcs:ignore
+if( isset( $_GET['status'] ) && 'success' == $_GET['status'] ){ //phpcs:ignore
 	echo "<script type='text/javascript'>";
 		echo "jQuery(document).ready(function(){";
 			echo "armToast('" . $get_msg . "','success');"; //phpcs:ignore
@@ -209,11 +316,11 @@ if (!empty($custom_post_types)) {
 ?>
 <div class="wrap arm_page arm_paid_posts_main_wrapper">
 	<div class="content_wrapper arm_paid_posts_wrapper arm_position_relative" id="content_wrapper" >
-		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
 		<div class="page_title">
 			<?php esc_html_e('Manage Paid Posts','ARMember');?>
 			<div class="arm_add_new_item_box">
-				<a class="greensavebtn arm_add_paid_post_link" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add Paid Post', 'ARMember') ?></span></a>
+				<a class="greensavebtn arm_add_paid_post_link" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add Paid Post', 'ARMember') ?></span></a>
 			</div>	
 			<div class="armclear"></div>
 		</div>		
@@ -246,11 +353,12 @@ if (!empty($custom_post_types)) {
 						<thead>
 							<tr>
 								<?php /*<th style="max-width:140px"><?php esc_html_e('Enable / Disable Paid Post','ARMember');?></th>*/ ?>
-								<th class=""><?php esc_html_e('Post ID','ARMember');?></th>
-								<th class=""><?php esc_html_e('Paid Post ID','ARMember');?></th>
-								<th class=""><?php esc_html_e('Post Title','ARMember');?></th>
-								<th class=""><?php esc_html_e('Post Type','ARMember');?></th>
-								<th class=""><?php esc_html_e(' Members','ARMember');?></th>
+                                <th class=""></th>
+								<th data-key="arm_post_id"><?php esc_html_e('Post ID','ARMember');?></th>
+								<th data-key="arm_paid_post_id"><?php esc_html_e('Paid Post ID','ARMember');?></th>
+								<th data-key="arm_post_title"><?php esc_html_e('Post Title','ARMember');?></th>
+								<th data-key="arm_post_type"><?php esc_html_e('Post Type','ARMember');?></th>
+								<th data-key="arm_total_users"><?php esc_html_e(' Members','ARMember');?></th>
 								<th class="armGridActionTD"></th>
 							</tr>
 						</thead>
@@ -264,7 +372,7 @@ if (!empty($custom_post_types)) {
 					<input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
 					<input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
 					<input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching plans found','ARMember');?>"/>
-					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No any subscription plan found.','ARMember');?>"/>
+					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No subscription plans found.','ARMember');?>"/>
 					<input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
 					<input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
 					<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -283,7 +391,7 @@ if (!empty($custom_post_types)) {
 
 <!--./******************** Paid Post Members List ********************/.-->
 <div class="arm_members_list_detail_popup popup_wrapper arm_members_list_detail_popup_wrapper" >
-	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
     <div class="popup_wrapper_inner" style="overflow: hidden;">
         <div class="popup_header page_title">
             <span class="popup_close_btn arm_popup_close_btn arm_members_list_detail_close_btn"></span>
@@ -306,7 +414,7 @@ if (!empty($custom_post_types)) {
             <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
             <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
             <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching members found','ARMember');?>"/>
-            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('There is no any member found.','ARMember');?>"/>
+            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No members found.','ARMember');?>"/>
             <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
             <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -326,7 +434,7 @@ if (!empty($custom_post_types)) {
             <span class="add_rule_content"><?php esc_html_e('Paid Post Cycles', 'ARMember'); ?> <span class="arm_paid_post_name"></span></span>
         </div>
         <div class="arm_paid_post_cycle_text arm_text_align_center" >
-        	<div class="arm_width_100_pct" style="margin: 45px auto;">	<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL."/arm_loader.gif"; //phpcs:ignore?>"></div>
+        	<div class="arm_width_100_pct" style="margin: 45px auto;">	<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL."/arm_loader.gif"; //phpcs:ignore ?>"></div>
         </div>
 
     </div>
@@ -339,12 +447,12 @@ if (!empty($custom_post_types)) {
     __ARM_of = '<?php esc_html_e('of','ARMember'); ?>';
     __ARM_members = '<?php esc_html_e('members','ARMember'); ?>';
     __ARM_Show = '<?php esc_html_e('Members per page','ARMember'); ?>';
-    __ARM_NO_FOUNT = '<?php esc_html_e('No any member found.','ARMember'); ?>';
+    __ARM_NO_FOUNT = '<?php esc_html_e('No members found.','ARMember'); ?>';
     __ARM_NO_MATCHING = '<?php esc_html_e('No matching members found.','ARMember'); ?>';
 </script>
 
 <script type="text/javascript" charset="utf-8">
-var ARM_IMAGE_URL = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>";
+var ARM_IMAGE_URL = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>";
 // <![CDATA[
 jQuery(window).on("load", function () {
 	document.onkeypress = stopEnterKey;

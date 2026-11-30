@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_global_settings, $arm_access_rules, $arm_subscription_plans, $arm_restriction ,$arm_drip_rules;
 $all_global_settings = $arm_global_settings->arm_get_all_global_settings();
 
@@ -38,7 +40,7 @@ if($section =='general_restriction')
                                             if (!empty($all_roles)){
                                                 foreach ($all_roles as $role_key => $role_value) {
                                                     $selected_roles = (in_array($role_key, $arm_exclude_role_for_restrict_admin)) ? ' selected="selected"' : '';
-                                                    $arm_restriction_settings .= '<option class="arm_message_selectbox_op" value="'. esc_attr($role_key).'" '.$selected_roles.'>'. stripslashes($role_value) .'</option>';
+                                                    $arm_restriction_settings .= '<option class="arm_message_selectbox_op" value="'. esc_attr($role_key).'" '.$selected_roles.'>'. wp_unslash($role_value) .'</option>';
                                                 }
                                             }
                                             else
@@ -130,7 +132,7 @@ if($section =='general_restriction')
                                         foreach ($pages as $p) {
                                             if(in_array($p->ID, $allow_page_ids)){ continue; }
                                             $selected_pages = (in_array($p->ID, $arm_sel_access_page_for_restrict_site)) ? ' selected="selected"' : '';
-                                            $arm_restriction_settings .='<option class="arm_message_selectbox_op" value="'. esc_attr($p->ID).'" '. $selected_pages .'>'. stripslashes($p->post_title).'</option>';
+                                            $arm_restriction_settings .='<option class="arm_message_selectbox_op" value="'. esc_attr($p->ID).'" '. $selected_pages .'>'. wp_unslash($p->post_title).'</option>';
                                         }
                                     }
                                     else{
@@ -168,9 +170,11 @@ if($section =='general_restriction')
         </div>
         
     </table>';
+
+    $arm_restriction_settings = apply_filters( 'arm_default_restricted_content_settings_external', $arm_restriction_settings );
 }
 if($arm_drip_rules->isDripFeature && $section =="drip_rules")
-{ 
+{
         
     $arm_drip_rules_sql = $wpdb->prepare("SELECT `arm_rule_id` FROM ".$ARMember->tbl_arm_drip_rules." WHERE arm_rule_status=%d",1); //phpcs:ignore --Reason $ARMember->tbl_arm_drip_rules is a table name
     $all_drip_id = $wpdb->get_results($arm_drip_rules_sql);//phpcs:ignore --Reason $arm_drip_rules_sql is a predefined query

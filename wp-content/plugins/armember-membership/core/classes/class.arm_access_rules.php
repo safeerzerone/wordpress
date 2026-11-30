@@ -1,4 +1,6 @@
 <?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 	class ARM_access_rules_Lite {
 
@@ -12,10 +14,10 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 
 			/* Post Meta Box Functions */
 			add_action( 'arm_add_meta_boxes', array( $this, 'arm_add_meta_boxes_access_rules' ), 10, 3 );
-						add_action( 'wp_insert_post', array( $this, 'arm_insert_new_post_action' ), 10, 3 );
-						add_action( 'save_post', array( $this, 'arm_save_post_rules' ), 20, 3 );
-						add_action( 'created_term', array( $this, 'arm_created_term_rules' ), 10, 3 );
-						add_action( 'arm_reactivate_plugin', array( $this, 'arm_install_plugin_data_reactivation' ), 1000 );
+			add_action( 'wp_insert_post', array( $this, 'arm_insert_new_post_action' ), 10, 3 );
+			add_action( 'save_post', array( $this, 'arm_save_post_rules' ), 20, 3 );
+			add_action( 'created_term', array( $this, 'arm_created_term_rules' ), 10, 3 );
+			add_action( 'arm_reactivate_plugin', array( $this, 'arm_install_plugin_data_reactivation' ), 1000 );
 			add_filter( 'get_post_metadata', array( $this, 'arm_get_post_meta' ), 11, 4 );
 		}
 
@@ -42,7 +44,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 		function arm_get_default_access_rules() {
 			global $wpdb, $ARMemberLite, $arm_global_settings;
 			$default_access_rules = get_option( 'arm_default_rules' );
-			$default_access_rules = maybe_unserialize( $default_access_rules );
+			$default_access_rules = arm_maybe_unserialize( $default_access_rules );
 			return $default_access_rules;
 		}
 		function arm_update_default_access_rules() {
@@ -54,7 +56,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 
 				$response = array(
 					'type' => 'error',
-					'msg'  => esc_html__( 'There is a error while updating access rules, please try again.', 'armember-membership' ),
+					'msg'  => esc_html__( 'Failed to update the access rules. Please try again.', 'armember-membership' ),
 				);
 				$arm_default_rules = array();
 				$arm_default_rules['arm_allow_content_listing'] = 0;
@@ -106,7 +108,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 				update_option( 'arm_default_rules', $arm_default_rules );
 				$response = array(
 					'type' => 'success',
-					'msg'  => esc_html__( 'Default Rules Saved Successfully.', 'armember-membership' ),
+					'msg'  => esc_html__( 'Default rules saved successfully.', 'armember-membership' ),
 				);
 				if ( isset( $posted_data['action'] ) && $posted_data['action'] == 'arm_update_default_access_rules' ) {
 					echo wp_json_encode( $response );
@@ -133,7 +135,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 		function arm_get_custom_access_rules( $option_name = '' ) {
 			 global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans;
 			$custom_rules = get_option( 'arm_custom_access_rules' );
-			$custom_rules = maybe_unserialize( $custom_rules );
+			$custom_rules = arm_maybe_unserialize( $custom_rules );
 			if ( ! empty( $option_name ) ) {
 				$custom_rules = isset( $custom_rules[ $option_name ] ) ? $custom_rules[ $option_name ] : array();
 			}
@@ -275,9 +277,9 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 							$findInSet = array();
 							foreach ( $planArr as $pid ) {
 								if ( $protection == '0' ) {
-									$findInSet[] = " NOT FIND_IN_SET($pid, PM2.`meta_value`) ";
+									$findInSet[] = $wpdb->prepare(" NOT FIND_IN_SET(%d, PM2.`meta_value`) ", $pid);
 								} else {
-									$findInSet[] = " FIND_IN_SET($pid, PM2.`meta_value`) ";
+									$findInSet[] = $wpdb->prepare(" FIND_IN_SET(%d, PM2.`meta_value`) ", $pid);
 								}
 							}
 							$findInSet = implode( ' OR ', $findInSet );
@@ -507,9 +509,9 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 			);
 			$rule_type   = sanitize_text_field( $posted_data['type'] );
 			$type_slug   = sanitize_text_field( $posted_data['slug'] );
-			$arm_rules   = json_decode( stripslashes( $posted_data['form_data'] ) );
+			$arm_rules   = json_decode( wp_unslash( $posted_data['form_data'] ) );
 
-			$arm_original_rules = json_decode( stripslashes( $posted_data['form_data_original'] ) );
+			$arm_original_rules = json_decode( wp_unslash( $posted_data['form_data_original'] ) );
 
 			if ( ! empty( $arm_rules ) ) {
 				if ( $rule_type == 'other' ) {
@@ -546,7 +548,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 								} elseif ( $rule_type == 'taxonomy' || $rule_type == 'tags' ) {
 									$update_main_protection_meta[] = $item_id;
 									$remove_all_plan[]             = $item_id;
-									$insert_plan[]                 = "('" . $item_id . "','arm_access_plan','0')";
+									$insert_plan[]                 = "('" . intval( $item_id ) . "','arm_access_plan','0')";
 								}
 							} else {
 								if ( $rule_type == 'post_type' || $rule_type == 'nav_menu' ) {
@@ -561,7 +563,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 									}
 								} else {
 									if ( $rule_type == 'post_type' || $rule_type == 'nav_menu' ) {
-										$insert_protection_meta[] = "('" . $item_id . "','arm_access_plan','0')";
+										$insert_protection_meta[] = "('" . intval( $item_id ) . "','arm_access_plan','0')";
 									}
 								}
 
@@ -579,7 +581,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 									if ( $value > 0 || $value == '-2' ) {
 										if ( ! in_array( $value, $original_plan_arr ) ) {
 
-											$insert_plan[] = "('" . $item_id . "','arm_access_plan','" . intval( $value ) . "')";
+											$insert_plan[] = "('" . intval( $item_id ) . "','arm_access_plan','" . intval( $value ) . "')";
 
 										}
 									}
@@ -588,7 +590,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 								foreach ( $original_plan_arr as $key => $value ) {
 									if ( $value > 0 || $value == '-2' ) {
 										if ( ! in_array( $value, $myplans ) ) {
-											$remove_plan[] = " $item_id AND meta_key = 'arm_access_plan' AND meta_value = " . intval( $value );
+											$remove_plan[] = " ".intval($item_id)." AND meta_key = 'arm_access_plan' AND meta_value = " . intval( $value );
 										}
 									}
 								}
@@ -599,16 +601,19 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 
 				if ( $rule_type == 'post_type' || $rule_type == 'nav_menu' ) {
 					global $wpdb;
-					foreach ( $remove_all_plan as $key => $value ) {
-						$del_query = $wpdb->query( $wpdb->prepare('Delete From ' . $wpdb->prefix . 'postmeta where post_id = %d AND meta_key = %s', $value,'arm_access_plan') ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-						$del_query = $wpdb->query($wpdb->prepare( 'Delete From ' . $wpdb->prefix . 'postmeta where post_id = %d AND meta_key = %s' , $remove_all_plan2[ $key ],'arm_access_plan') ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					if(!empty($remove_all_plan))
+					{
+						foreach ( $remove_all_plan as $key => $value ) {
+							$del_query = $wpdb->query( $wpdb->prepare('Delete From ' . $wpdb->prefix . 'postmeta where post_id = %d AND meta_key = %s', $value,'arm_access_plan') ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+							$del_query = $wpdb->query($wpdb->prepare( 'Delete From ' . $wpdb->prefix . 'postmeta where post_id = %d AND meta_key = %s' , $remove_all_plan2[ $key ],'arm_access_plan') ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+						}
 					}
 					foreach ( $remove_plan as $key => $value ) {
-						$del_query = $wpdb->query('Delete From ' . $wpdb->prefix . 'postmeta where post_id = '. $value);//phpcs:ignore
+						$del_query = $wpdb->query( "DELETE FROM {$wpdb->prefix}postmeta WHERE post_id = ". $value );//phpcs:ignore
 					}
 
-					foreach ( $insert_protection_meta as $key => $value ) {
-						$ins_query = $wpdb->query( 'Insert into ' . $wpdb->prefix . 'postmeta (post_id,meta_key,meta_value) VALUES ' . $value );//phpcs:ignore
+					foreach ( $insert_protection_meta as $key => $value ) { 
+							$ins_query = $wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->prefix}postmeta (post_id, meta_key, meta_value) VALUES (%d, %s, %s)", $value[0], $value[1], $value[2] ) );//phpcs:ignore
 
 					}
 
@@ -637,7 +642,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 
 							}
 							$i ++;
-														$j ++;
+							$j ++;
 						}
 
 						if ( $all_values_string != '' ) {
@@ -654,7 +659,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 						$del_query = $wpdb->query( $wpdb->prepare('Delete From ' . $ARMemberLite->tbl_arm_termmeta . ' where arm_term_id = %d  AND meta_key = %s' , $value,'arm_access_plan') );//phpcs:ignore --Reason: $ARMemberLite->tbl_arm_termmeta is a table name
 					}
 					foreach ( $remove_plan as $key => $value ) {
-						$del_query = $wpdb->query('Delete From ' . $ARMemberLite->tbl_arm_termmeta . ' where arm_term_id ='. $value );//phpcs:ignore --Reason: $ARMemberLite->tbl_arm_termmeta is a table name
+						$del_query = $wpdb->query( 'Delete From ' . $ARMemberLite->tbl_arm_termmeta . ' where arm_term_id = '.$value );//phpcs:ignore --Reason: $ARMemberLite->tbl_arm_termmeta is a table name
 					}
 
 					foreach ( $update_main_protection_meta as $key => $value ) {
@@ -742,13 +747,13 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 
 			global $arm_global_settings;
 
-			 $all_global_settings                                 = $arm_global_settings->arm_get_all_global_settings();
-			 $page_settings                                       = $all_global_settings['page_settings'];
-			 $edit_profile_page_id                                = isset( $page_settings['edit_profile_page_id'] ) ? $page_settings['edit_profile_page_id'] : 0;
+			 $all_global_settings = !empty($arm_global_settings->global_settings) ? $arm_global_settings->global_settings : $arm_global_settings->arm_get_all_global_settings();
+			 $page_settings = !empty($all_global_settings['page_settings']) ? $all_global_settings['page_settings'] : array();
+			 $member_panel_page_id = isset( $page_settings['member_panel_page_id'] ) ? $page_settings['member_panel_page_id'] : 0;
 			 $arm_redirection_settings['signup']['redirect_type'] = 'common';
 			 $arm_redirection_settings['signup']['type']          = 'page';
 
-			 $arm_redirection_settings['signup']['page_id']  = $edit_profile_page_id;
+			 $arm_redirection_settings['signup']['page_id']  = $member_panel_page_id;
 			 $arm_redirection_settings['signup']['url']      = ARMLITE_HOME_URL;
 			 $arm_redirection_settings['signup']['refferel'] = ARMLITE_HOME_URL;
 
@@ -759,7 +764,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 			);
 			$arm_redirection_settings['login']['main_type']                       = 'fixed';
 			$arm_redirection_settings['login']['type']                            = 'page';
-			$arm_redirection_settings['login']['page_id']                         = $edit_profile_page_id;
+			$arm_redirection_settings['login']['page_id']                         = $member_panel_page_id;
 			$arm_redirection_settings['login']['url']                             = ARMLITE_HOME_URL;
 			$arm_redirection_settings['login']['refferel']                        = ARMLITE_HOME_URL;
 			$arm_redirection_settings['login']['conditional_redirect'][]          = array(
@@ -770,7 +775,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 			);
 			$arm_redirection_settings['login']['conditional_redirect']['default'] = ARMLITE_HOME_URL;
 
-			$globalSettings                                   = $arm_global_settings->global_settings;
+			$globalSettings = $all_global_settings;
 			$ty_pageid                                        = isset( $globalSettings['thank_you_page_id'] ) ? $globalSettings['thank_you_page_id'] : 0;
 			$arm_redirection_settings['setup_signup']['type'] = $arm_redirection_settings['setup_change']['type'] = $arm_redirection_settings['setup_renew']['type'] = 'page';
 			$arm_redirection_settings['setup_signup']['page_id'] = $arm_redirection_settings['setup_change']['page_id'] = $arm_redirection_settings['setup_renew']['page_id'] = $ty_pageid;
@@ -778,7 +783,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 			$redirection_settings['setup']['default']            = ARMLITE_HOME_URL;
 
 				$arm_redirection_settings['social']['type']                            = 'page';
-				$arm_redirection_settings['social']['page_id']                         = $edit_profile_page_id;
+				$arm_redirection_settings['social']['page_id']                         = $member_panel_page_id;
 				$arm_redirection_settings['social']['url']                             = ARMLITE_HOME_URL;
 				$arm_redirection_settings['default_access_rules']['logged_in']['type'] = 'home';
 				$arm_redirection_settings['default_access_rules']['blocked']['type']   = 'home';
@@ -1066,7 +1071,7 @@ if ( ! class_exists( 'ARM_access_rules_Lite' ) ) {
 					$metabox_content .= '<input type="checkbox" value="' . esc_attr( $plan_id ) . '" name="arm_rule[plans][]" class="armswitch_input arm_rule_plan_checkbox" id="arm_rule_plan_checkbox_' . esc_attr( $plan_id ) . '" ' . $plan_checked . '/>';
 					$metabox_content .= '<label class="armswitch_label" for="arm_rule_plan_checkbox_' . esc_attr($plan_id) . '"></label>';
 					$metabox_content .= '</div>';
-					$metabox_content .= '<label for="arm_rule_plan_checkbox_' . esc_attr( $plan_id ) . '" class="arm_post_switch_label">' . stripslashes( $plan['arm_subscription_plan_name'] ) . '</label>';
+					$metabox_content .= '<label for="arm_rule_plan_checkbox_' . esc_attr( $plan_id ) . '" class="arm_post_switch_label">' . wp_unslash( $plan['arm_subscription_plan_name'] ) . '</label>';
 					$metabox_content .= '</div>';
 				}
 			}

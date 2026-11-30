@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_modal_view_in_menu_Lite' ) ) {
 	class ARM_modal_view_in_menu_Lite {
 
@@ -14,7 +16,7 @@ if ( ! class_exists( 'ARM_modal_view_in_menu_Lite' ) ) {
 			}
 
 			add_filter( 'wp_nav_menu', array( $this, 'arm_main_hook_for_exclude' ), 11, 2 );
-				add_action( 'wp_footer', array( $this, 'arm_nav_menu_add_javascript' ) );
+			add_action( 'wp_footer', array( $this, 'arm_nav_menu_add_javascript' ) );
 
 			add_filter( 'wp_nav_menu_objects', array( $this, 'arm_exclude_menu_items' ), 11, 3 );
 
@@ -382,7 +384,7 @@ if ( ! class_exists( 'ARM_modal_view_in_menu_Lite' ) ) {
 			if ( isset( $_REQUEST['ids'] ) && ! empty( $_REQUEST['ids'] ) ) {  //phpcs:ignore
 				$response['error'] = false;
 				$response['res']   = array();
-				$ids               = json_decode( stripslashes_deep( $_REQUEST['ids'] ) );  //phpcs:ignore
+				$ids               = json_decode( wp_unslash( $_REQUEST['ids'] ) );  //phpcs:ignore
 				foreach ( $ids as $key => $menu_id ) {
 					$response['res'][ $menu_id ]         = get_post_meta( $menu_id, 'arm_is_hide_show_after_login', true );
 					$response['access_rule'][ $menu_id ] = get_post_meta( $menu_id, 'arm_access_plan', false );

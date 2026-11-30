@@ -159,7 +159,7 @@ class EpiOAuth
     return $resp;
   }
 
-  protected function httpPost($url, $params = null, $isMultipart)
+  protected function httpPost($url, $params = null, $isMultipart = false)
   {
     $ch = $this->curlInit($url);
     $this->addOAuthHeaders($ch, $url, $params['oauth']);

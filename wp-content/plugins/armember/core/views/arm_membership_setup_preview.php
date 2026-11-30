@@ -1,14 +1,17 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-global $ARMember, $arm_ajaxurl, $arm_membership_setup;
+global $ARMember, $arm_ajaxurl, $arm_membership_setup, $arm_capabilities_global;
 
 $arm_transient_uniq_id = sanitize_text_field($_REQUEST['_wpnonce']);//phpcs:ignore
 
-$setupData = get_transient('arm_preview_transient_'.$arm_transient_uniq_id);
-$setupData = !empty($setupData) ? maybe_unserialize($setupData) : '';
-$setupData = !empty($setupData) ? $setupData['setup_data'] : '';
+$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_setups'],0,1);//phpcs:ignore --Reason:Verifying nonce
 
-$setup_labels = $setupData['setup_labels'];
+$setupData = get_transient('arm_preview_transient_'.$arm_transient_uniq_id);
+$setupData = !empty($setupData) ? arm_maybe_unserialize($setupData) : array();
+$setupData = !empty($setupData) ? $setupData['setup_data'] : array();
+
+$setup_labels = isset($setupData['setup_labels']) ? $setupData['setup_labels'] : array();
 
 if(!empty($setup_labels['credit_card_logos']))
 {
@@ -34,7 +37,7 @@ if (isset($browser_info) and $browser_info != "")
             
             parse_str($setupdataPreview,$setupdataPreviewstr);
             
-            $setupData = isset($setupdataPreviewstr['setup_data']) ? maybe_serialize($setupdataPreviewstr['setup_data']) : '';
+            $setupData = isset($setupdataPreviewstr['setup_data']) ? arm_maybe_serialize($setupdataPreviewstr['setup_data']) : array();
         }
     }
 }
@@ -68,10 +71,10 @@ wp_print_styles('arm_custom_component_css');
 ?>
 <script type='text/javascript'>
 /* <![CDATA[ */
-var ajaxurl = "<?php echo $arm_ajaxurl; //phpcs:ignore?>";
-var armurl = "<?php echo MEMBERSHIP_URL; //phpcs:ignore?>";
-var armviewurl = "<?php echo MEMBERSHIP_VIEWS_URL; //phpcs:ignore?>";
-var imageurl = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>";
+var ajaxurl = "<?php echo $arm_ajaxurl; //phpcs:ignore ?>";
+var armurl = "<?php echo MEMBERSHIP_URL; //phpcs:ignore ?>";
+var armviewurl = "<?php echo MEMBERSHIP_VIEWS_URL; //phpcs:ignore ?>";
+var imageurl = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>";
 /* ]]> */
 </script>
 <?php

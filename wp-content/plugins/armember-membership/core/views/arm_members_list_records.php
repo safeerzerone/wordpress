@@ -1,5 +1,7 @@
-<?php
-global $wpdb, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans, $arm_payment_gateways,$arm_common_lite;
+<?php 
+if(! defined('ABSPATH')) exit;
+
+global $wpdb, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans, $arm_payment_gateways,$arm_common_lite,$arm_version , $arm_pay_per_post_feature;
 $date_format    = $arm_global_settings->arm_get_wp_date_format();
 $user_roles     = get_editable_roles();
 $nowDate        = current_time( 'mysql' );
@@ -34,9 +36,9 @@ if ( ! empty( $user_meta_keys ) ) {
 	foreach ( $user_meta_keys as $umkey => $val ) {
 		if ( ! in_array( $umkey, $exclude_keys ) ) {
             if(!empty($val['label'])){
-	    	$grid_columns[ $umkey ] = stripslashes_deep($val['label']);
+	    	$grid_columns[ $umkey ] = wp_unslash($val['label']);
             }else if(empty($grid_columns[$umkey])){
-                $grid_columns[$umkey] = stripslashes_deep($val['label']);
+                $grid_columns[$umkey] = wp_unslash($val['label']);
 			}
 		}
     }
@@ -50,7 +52,7 @@ $arm_preset_grid_cols = $grid_columns;
 
 /** *************./End Set Member Grid Fields/.************** */
 $user_id                  = get_current_user_id();
-$members_show_hide_column = maybe_unserialize( get_user_meta( $user_id, 'arm_members_hide_show_columns_' . $filter_form_id, true ) );
+$members_show_hide_column = arm_maybe_unserialize( arm_get_user_meta( $user_id, 'arm_members_hide_show_columns_' . $filter_form_id, true ) );
 $column_hide              = '';
 $column_hide_show_arr     = !empty($members_show_hide_column) ? $members_show_hide_column : array();
 $totalCount               = count( $grid_columns ) + 3;
@@ -90,7 +92,7 @@ if ( ! empty( $all_plans ) ) {
 	foreach ( $all_plans as $p ) {
 		$p_id = $p['arm_subscription_plan_id'];
 		if ( $p['arm_subscription_plan_status'] == '1' ) {
-			$plansLists .= '<li data-label="' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
+			$plansLists .= '<li data-label="' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
 		}
 	}
 }
@@ -115,7 +117,7 @@ $arm_colvis         = apply_filters('arm_pro_get_grid_arm_colvis',$arm_colvis,$t
 $arm_exclude_colvis = apply_filters('arm_pro_get_grid_exlcuded_colvis',$arm_exclude_colvis,$total_grid_column);
 $grid_clmn          = apply_filters('arm_pro_get_grid_sortable_columns',$grid_clmn,$total_grid_column);
 $sort_clmn          = apply_filters('arm_pro_get_default_grid_sort_columns',$sort_clmn);
-$saved_column_order_array = maybe_unserialize( get_user_meta( $user_id, 'arm_members_column_order_' . $filter_form_id, true ) );
+$saved_column_order_array = arm_maybe_unserialize( arm_get_user_meta( $user_id, 'arm_members_column_order_' . $filter_form_id, true ) );
 $arm_upgraded_grid = array();
 $i=0;
 if(!empty($saved_column_order_array))
@@ -184,10 +186,16 @@ if ( ! empty( $members_show_hide_column ) ) {
 		$grid_column_hide .= $i.',';	
 	}
 }
+$arm_is_pro_latest = (!empty($arm_version) && version_compare($arm_version, '7.2', '>' )) ? 'true' : 'false';
+$arm_is_pro_active = (!$ARMemberLite->is_arm_pro_active) ? 'false' : 'true';
 ?>
 <script type="text/javascript" charset="utf-8">
 // <![CDATA[
-var arm_saved_column_order = <?php echo json_encode($saved_column_order_array); ?>;
+	
+var __ARM_PRO_ACTIVE = "<?php echo esc_html($arm_is_pro_active); ?>";
+var __ARM_PRO_LATEST = "<?php echo esc_html($arm_is_pro_latest) ?>";
+var __ARM_SEPERATOR = "|~|ARM|~|";
+var arm_saved_column_order = <?php echo wp_json_encode($saved_column_order_array); ?>;
 var arm_avtr_width = 2;
 var arm_usr_id_width = 3;
 var arm_usreml_width = 5;
@@ -354,6 +362,10 @@ jQuery(document).ready(function(){
 					headers_label.push(label);
 				}
 			}
+			var arm_pro_seperator = (__ARM_PRO_LATEST == 'true') ? __ARM_SEPERATOR : ',';
+			var seperator = (__ARM_PRO_ACTIVE == 'true') ? arm_pro_seperator : __ARM_SEPERATOR;
+			var header_labels = headers_label.join(seperator);
+			var encoded_header_labels = encodeURIComponent(header_labels);
 			// Open this row
 			if (row.child()) {
 				row.child().removeAttr('style');
@@ -365,7 +377,7 @@ jQuery(document).ready(function(){
 			else{
 				row.child.show();
 				tr.removeClass('hide');
-				row.child(user_format(id,headers,headers_label,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
+				row.child(user_format(id,headers,encoded_header_labels,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
 				tr.addClass('shown');
 			}
 		}
@@ -377,7 +389,7 @@ function user_grid_format(d,response_data) {
 }
 
 function user_format(d,headers,headers_label,_wpnonce) {
-    var response1 = '<div class="arm_child_row_div_'+d+'"><div class="arm_child_row_div"><div class="arm_child_user_data_section"><div class="arm_view_member_left_box arm_no_border arm_margin_top_0" style="display: flex;align-items: center;"><img class="arm_load_subscription_plans" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_loader.gif" alt="<?php esc_attr_e('Load More', 'armember-membership'); ?>" style="margin:30px auto;padding: 10px;width:24px; height:24px;display: flex;align-items: center;"></div></div></div></div>';
+    var response1 = '<div class="arm_child_row_div_'+d+'"><div class="arm_child_row_div"><div class="arm_child_user_data_section"><div class="arm_view_member_left_box arm_no_border arm_margin_top_0" style="display: flex;align-items: center;"><img class="arm_load_subscription_plans" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif" alt="<?php esc_attr_e('Load More', 'armember-membership'); ?>" style="margin:30px auto;padding: 10px;width:24px; height:24px;display: flex;align-items: center;"></div></div></div></div>';
     
 	jQuery.ajax({
 		type: "POST",
@@ -391,9 +403,9 @@ function user_format(d,headers,headers_label,_wpnonce) {
     return response1;
 }
 
-	<?php if(isset($_REQUEST['plan_id']) && !empty($_REQUEST['plan_id'])){?>
+	<?php if(isset($_REQUEST['plan_id']) && !empty($_REQUEST['plan_id'])){ //phpcs:ignore ?> 
 		jQuery(document).ready( function(){
-			var arm_member_plan = <?php echo $_REQUEST['plan_id']; ?>;
+			var arm_member_plan = <?php echo intval($_REQUEST['plan_id']); //phpcs:ignore ?>;
 			jQuery('#arm_subs_filter').val(arm_member_plan).trigger('change');
 			jQuery('.arm_filter_child_row').find('#arm_member_grid_filter_btn').trigger('click');
 			jQuery('.arm_filter_child_row').find('.arm_cancel_btn').removeClass('hidden_section');
@@ -404,9 +416,9 @@ function user_format(d,headers,headers_label,_wpnonce) {
 			}
 		});
 	<?php }?>
-	<?php if(isset($_REQUEST['member_status_id']) && !empty($_REQUEST['member_status_id'])){?>
+	<?php if(isset($_REQUEST['member_status_id']) && !empty($_REQUEST['member_status_id'])){ //phpcs:ignore ?> 
 		jQuery(document).ready( function(){
-			var arm_member_status = <?php echo $_REQUEST['member_status_id']; ?>;
+			var arm_member_status = <?php echo intval($_REQUEST['member_status_id']);  //phpcs:ignore ?>;
 			jQuery('#arm_status_filter').val(arm_member_status).trigger('change');
 			jQuery('.arm_filter_child_row').find('#arm_member_grid_filter_btn').trigger('click');
 			jQuery('.arm_filter_child_row').find('.arm_cancel_btn').removeClass('hidden_section');
@@ -417,9 +429,9 @@ function user_format(d,headers,headers_label,_wpnonce) {
 			}
 		});
 	<?php }?>
-	<?php if(isset($_REQUEST['action']) && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'view_member' && !empty($_REQUEST['id'])){?>
+	<?php if(isset($_REQUEST['action']) && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'view_member' && !empty($_REQUEST['id'])){ //phpcs:ignore ?> 
 	jQuery(document).ready( function(){
-		var user_id = <?php echo $_REQUEST['id'];?>;
+		var user_id = <?php echo intval($_REQUEST['id']); //phpcs:ignore ?>;
 		var arm_form_uri = window.location.toString();
 		if( arm_form_uri.indexOf("&action=") > 0 ) {
 			var arm_frm_clean_uri = arm_form_uri.substring(0, arm_form_uri.indexOf("&"));
@@ -683,7 +695,7 @@ function user_format(d,headers,headers_label,_wpnonce) {
 		var __ARM_of = '<?php echo addslashes( esc_html__( 'of', 'armember-membership' ) ); //phpcs:ignore ?>';
 		var __ARM_MEMBERS = ' <?php esc_html_e( 'members', 'armember-membership' ); //phpcs:ignore ?>';
 		var __ARM_Show = '<?php echo addslashes( esc_html__( 'Show', 'armember-membership' ) ); //phpcs:ignore ?> ';
-		var __ARM_NO_FOUND = '<?php echo addslashes( esc_html__( 'No any member found.', 'armember-membership' ) ); //phpcs:ignore ?>';
+		var __ARM_NO_FOUND = '<?php echo addslashes( esc_html__( 'No members found.', 'armember-membership' ) ); //phpcs:ignore ?>';
 		var __ARM_NO_MATCHING = '<?php echo addslashes( esc_html__( 'No matching records found.', 'armember-membership' ) ); //phpcs:ignore ?>';
 
 		var search_term = jQuery('#armmanagesearch_new').val();
@@ -837,10 +849,10 @@ function user_format(d,headers,headers_label,_wpnonce) {
 			"bScrollCollapse": true,
 			"aoColumnDefs": [
 				{"sType": "html", "bVisible": false, "aTargets": [<?php echo $grid_column_hide; //phpcs:ignore ?>]},
-				{"sClass": "arm_padding_left_0 arm_width_30 noVis", "aTargets": [1]},
+				{"sClass": "arm_padding_left_0 arm_min_width_30 noVis", "aTargets": [1]},
 				{"bSortable": false, "aTargets": nonSortableTargets},
+				{"sClass":"arm_padding_right_0 arm_width_40 noVis","aTargets":[0]},
 				{"aTargets":[<?php echo $arm_exclude_colvis; //phpcs:ignore ?>],"sClass":"noVis"},
-				{"sClass":"arm_padding_right_0 arm_min_width_40 noVis","aTargets":[0]},
 				{"sClass":"arm_min_width_80 arm_max_width_80","aTargets":[arm_avtr_width,arm_usr_id_width]},
 				{"sClass":"arm_min_width_200","aTargets":[arm_usreml_width]},
 				{"sClass":"arm_min_width_180","aTargets":[arm_usrmltype_width]},
@@ -890,6 +902,7 @@ function user_format(d,headers,headers_label,_wpnonce) {
 			},
 			
 			"fnDrawCallback": function (oSettings) {
+				jQuery('.arm_hide_datatable thead').removeClass('arm_hide');
 				jQuery('.arm_loading_grid').hide();			
 				jQuery('.dataTables_scroll').show();
 				jQuery(".footer").show();
@@ -945,17 +958,20 @@ function user_format(d,headers,headers_label,_wpnonce) {
 					{
 						key = dataTableHeaderElements[i].dataset.key;
 						label = jQuery(dataTableHeaderElements[i]).text();
-						txt_label = encodeURIComponent(label);
 						headers.push(key);
-						headers_label.push(txt_label);
+						headers_label.push(label);
 					}
 				}
+				var arm_pro_seperator = (__ARM_PRO_LATEST == 'true') ? __ARM_SEPERATOR : ',';
+				var seperator = (__ARM_PRO_ACTIVE == 'true') ? arm_pro_seperator : __ARM_SEPERATOR;
+				var header_labels = headers_label.join(seperator);
+				var encoded_header_labels = encodeURIComponent(header_labels);
 				if(grid_ids != '' && typeof grid_ids != 'undefined') {
 					var grid_rows = jQuery('.arm_hide_datatable tbody .chkstanard');
 					jQuery.ajax({
 						type: "POST",
 						url: __ARMAJAXURL,
-						data: "action=get_user_all_details_for_grid_loads&user_ids=" + grid_ids + "&exclude_headers="+headers+"&header_label="+headers_label+"&_wpnonce=" + _wpnonce,
+						data: "action=get_user_all_details_for_grid_loads&user_ids=" + grid_ids + "&exclude_headers="+headers+"&header_label="+encoded_header_labels+"&_wpnonce=" + _wpnonce,
 						dataType: 'json',
 						success: function (response) {
 							grid_rows.each(function() {		
@@ -1047,7 +1063,7 @@ jQuery(document).on('change','#arm_manage_bulk_action1',function(){
 								if ( ! empty( $all_plans ) ) {
 									foreach ( $all_plans as $plan ) { ?>
 									<?php if ( $plan['arm_subscription_plan_status'] == 1 ) { ?>
-											<li data-label="<?php echo stripslashes( esc_attr( $plan['arm_subscription_plan_name'] ) ); ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo stripslashes( $plan['arm_subscription_plan_name'] ); //phpcs:ignore ?></li>
+											<li data-label="<?php echo wp_unslash( esc_attr( $plan['arm_subscription_plan_name'] ) ); ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo wp_unslash( $plan['arm_subscription_plan_name'] ); //phpcs:ignore ?></li>
 											<?php
 										}
 									}
@@ -1093,9 +1109,18 @@ jQuery(document).on('change','#arm_manage_bulk_action1',function(){
 										</dt>
 										<dd>
 											<ul data-id="arm_subs_filter" data-placeholder="<?php esc_attr_e( 'Select Plans', 'armember-membership' ); ?>">
+												<?php 
+													$arm_member_without_plan_label = esc_html__( 'Member Without Plan' , 'armember-membership');
+													
+													if( $ARMemberLite->is_arm_pro_active && $arm_pay_per_post_feature->isPayPerPostFeature){
+														$arm_member_without_plan_label = esc_html__( 'Member Without Plan/Post' , 'armember-membership');
+													}
+												?>
 												<?php foreach ( $all_plans as $plan ) : ?>
-													<li data-label="<?php echo stripslashes( esc_attr( $plan['arm_subscription_plan_name'] ) ); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><input type="checkbox" class="arm_icheckbox" value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"/><?php echo stripslashes( $plan['arm_subscription_plan_name'] ); //phpcs:ignore ?></li>
+													<li data-label="<?php echo wp_unslash( esc_attr( $plan['arm_subscription_plan_name'] ) ); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><input type="checkbox" class="arm_icheckbox" value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"/><?php echo wp_unslash( $plan['arm_subscription_plan_name'] ); //phpcs:ignore ?></li>
 												<?php endforeach; ?>
+												
+												<li data-label="<?php echo esc_attr( $arm_member_without_plan_label )  ?>" data-value="-2"><input type="checkbox" class="arm_icheckbox" value="-2"/><?php echo esc_html( $arm_member_without_plan_label ) ?></li>
 											</ul>
 										</dd>
 									</dl>
@@ -1176,10 +1201,10 @@ jQuery(document).on('change','#arm_manage_bulk_action1',function(){
 															$label = $arm_preset_grid_cols[$key];
 															?>
 															<li class="arm_grid_col_div">
-																<button tabindex="0" aria-controls="armember_datatable" type="button" class="ColVis_Button TableTools_Button ui-button ui-state-default <?php echo $arm_clm_hide_cls;?> <?php echo $arm_disbled_data;?>" data-cv-idx="<?php echo $arm_i;?>" data-cv-meta="<?php echo $key;?>">
-																	<span><span class="ColVis_radio"><span class="colvis_checkbox"></span></span><span class="ColVis_title"><?php echo stripslashes_deep( $label);?></span></span>
+																<button tabindex="0" aria-controls="armember_datatable" type="button" class="ColVis_Button TableTools_Button ui-button ui-state-default <?php echo esc_attr($arm_clm_hide_cls);?> <?php echo esc_attr($arm_disbled_data);?>" data-cv-idx="<?php echo esc_attr($arm_i);?>" data-cv-meta="<?php echo esc_attr($key);?>">
+																	<span><span class="ColVis_radio"><span class="colvis_checkbox"></span></span><span class="ColVis_title"><?php echo esc_html(wp_unslash( $label));?></span></span>
 																</button>
-																<span class="arm_margin_left_10 arm_margin_right_10"><span class="ColVis_radio arm_grid_col_sortable_icon"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/fe_drag.png" onmouseover="this.src = '<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/fe_drag_hover.png';" onmouseout="this.src = '<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/fe_drag.png';" style="cursor:move"></span>
+																<span class="arm_margin_left_10 arm_margin_right_10"><span class="ColVis_radio arm_grid_col_sortable_icon"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/fe_drag.png" onmouseover="this.src = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/fe_drag_hover.png';" onmouseout="this.src = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/fe_drag.png';" style="cursor:move"></span>
 															</li>
 															<?php 
 															$arm_i +=1;
@@ -1213,13 +1238,13 @@ jQuery(document).on('change','#arm_manage_bulk_action1',function(){
 			<?php do_action( 'arm_before_listing_members' ); ?>
 			<div class="armclear"></div>
 			<table cellpadding="0" cellspacing="0" border="0" width="100%" class="display arm_hide_datatable" id="armember_datatable">
-				<thead>
+				<thead class="arm_hide">
 					<tr>
 						<th class="arm_min_width_40 arm_padding_right_0"></th>
 						<th class="cb-select-all-th"><input id="cb-select-all-1" type="checkbox" class="chkstanard"></th>
 						<?php if ( ! empty( $grid_columns ) ) {?>
 							<?php foreach ( $grid_columns as $key => $title ) : ?>
-								<th data-key="<?php echo esc_attr($key); ?>" class="arm_grid_th_<?php echo esc_attr($key); ?>" ><?php echo esc_html($title); ?></th>
+								<th data-key="<?php echo esc_attr($key); ?>" class="arm_grid_th_<?php echo esc_attr($key); ?>" ><?php echo esc_html( wp_unslash($title)); ?></th>
 							<?php endforeach; ?>
 						<?php }
 						?>
@@ -1236,7 +1261,7 @@ jQuery(document).on('change','#arm_manage_bulk_action1',function(){
 			<input type="hidden" name="to_grid" id="to_grid" value="<?php esc_attr_e( 'to', 'armember-membership' ); ?>"/>
 			<input type="hidden" name="of_grid" id="of_grid" value="<?php esc_attr_e( 'of', 'armember-membership' ); ?>"/>
 			<input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_attr_e( 'No matching members found.', 'armember-membership' ); ?>"/>
-			<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_attr_e( 'No any member found.', 'armember-membership' ); ?>"/>
+			<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_attr_e( 'No members found.', 'armember-membership' ); ?>"/>
 			<input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_attr_e( 'filtered from', 'armember-membership' ); ?>"/>
 			<input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_attr_e( 'total', 'armember-membership' ); ?>"/>
 			<input type="hidden" name="total_members_grid_columns" id="total_members_grid_columns" value="<?php echo esc_attr( count( $grid_columns ) ); ?>"/>

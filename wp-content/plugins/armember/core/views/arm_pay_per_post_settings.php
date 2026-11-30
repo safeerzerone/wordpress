@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_global_settings, $arm_member_forms,$arm_pay_per_post_feature;
 
 if(!$arm_pay_per_post_feature->isPayPerPostFeature):
@@ -55,7 +56,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                         <div class="arm_content_border arm_margin_top_24"></div>
                         <div class="arm-note-message --warning arm_margin_top_24">
                             <p class="arm_margin_0"><?php esc_html_e('URL:', 'ARMember'); ?></p>
-                            <span class="arm_info_text " ><code><span id="armpay_per_post_buynow_url_example"><?php echo ARM_HOME_URL.'/'; //phpcs:ignore?><?php echo ($arm_pay_per_post_allow_fancy_url == 1) ? ''.$arm_pay_per_post_buynow_var.'/' : '?'.$arm_pay_per_post_buynow_var.'='; //phpcs:ignore?>{post_id}</span></span></code>
+                            <span class="arm_info_text " ><code><span id="armpay_per_post_buynow_url_example"><?php echo ARM_HOME_URL.'/'; //phpcs:ignore ?><?php echo ($arm_pay_per_post_allow_fancy_url == 1) ? ''.$arm_pay_per_post_buynow_var.'/' : '?'.$arm_pay_per_post_buynow_var.'='; //phpcs:ignore ?>{post_id}</span></span></code>
                         </div>
                     </div>
                     <div class="form-field arm_margin_top_32">
@@ -83,7 +84,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
                                     'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 
                                 );
-                                wp_editor(stripslashes($general_settings['arm_pay_per_post_default_content']), 'arm_pay_per_post_content', $arm_pay_per_post_content);
+                                wp_editor(wp_unslash($general_settings['arm_pay_per_post_default_content']), 'arm_pay_per_post_content', $arm_pay_per_post_content);
                                 ?>
                                 <span id="arm_comm_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'ARMember');?></span>
                             </div>       
@@ -97,7 +98,7 @@ $enable_tax= isset($general_settings['enable_tax']) ? $general_settings['enable_
             ?>
             
             <div class="arm_submit_btn_container arm_apply_changes_btn_container">
-                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button id="arm_pay_per_post_settings_btn" class="arm_save_btn" name="arm_pay_per_post_settings_btn" type="submit"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
+                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button id="arm_pay_per_post_settings_btn" class="arm_save_btn" name="arm_pay_per_post_settings_btn" type="submit"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
             </div>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
             <input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>

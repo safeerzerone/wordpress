@@ -1,11 +1,13 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 $filter_search = (!empty($_POST['search'])) ? sanitize_text_field($_POST['search']) : '';//phpcs:ignore
 
 if(!wp_style_is( 'arm_lite_post_metabox_css', 'enqueued' ) && defined('MEMBERSHIPLITE_URL')){
 	wp_enqueue_style('arm_lite_post_metabox_css', MEMBERSHIPLITE_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
 }
-wp_enqueue_style('arm_post_metaboxes_css', MEMBERSHIP_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION);
-wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION);
+wp_enqueue_style('arm_post_metaboxes_css', MEMBERSHIP_URL . '/css/arm_post_metaboxes.css', array(), MEMBERSHIP_VERSION); //phpcs:ignore
+wp_enqueue_script('arm_tinymce', MEMBERSHIP_URL . '/js/arm_tinymce_member.js', array(), MEMBERSHIP_VERSION); //phpcs:ignore
 
 global $arm_members_activity;
 $setact = 0;
@@ -24,18 +26,18 @@ if (!empty($custom_post_types)) {
 	}
 }
 
-$action = isset( $_REQUEST['arm_action'] ) ? sanitize_text_field($_REQUEST['arm_action']) : 'add_paid_post';
-$get_page = !empty($_REQUEST['page']) ? sanitize_text_field( $_REQUEST['page'] ) : '';
+$action = isset( $_REQUEST['arm_action'] ) ? sanitize_text_field($_REQUEST['arm_action']) : 'add_paid_post'; //phpcs:ignore
+$get_page = !empty($_REQUEST['page']) ? sanitize_text_field( $_REQUEST['page'] ) : ''; //phpcs:ignore
 
 $post_id = '';
 $post_type = '';
 $edit_paid_post = false;
 if( 'edit_paid_post' == $action ){
-	$post_id = isset( $_REQUEST['post_id'] ) ? intval($_REQUEST['post_id']) : '';
+	$post_id = isset( $_REQUEST['post_id'] ) ? intval($_REQUEST['post_id']) : ''; //phpcs:ignore
 	$post_type = get_post_type( $post_id );
 }
-$get_msg = !empty($_REQUEST['msg']) ? esc_html( sanitize_text_field($_REQUEST['msg'] )) : '';
-if( isset( $_REQUEST['status'] ) && 'success' == $_REQUEST['status'] ){
+$get_msg = !empty($_REQUEST['msg']) ? esc_html( sanitize_text_field($_REQUEST['msg'] )) : ''; //phpcs:ignore
+if( isset( $_REQUEST['status'] ) && 'success' == $_REQUEST['status'] ){ //phpcs:ignore
 	echo "<script type='text/javascript'>";
 		echo "jQuery(document).ready(function(){";
 			echo "armToast('" . $get_msg . "','success');"; //phpcs:ignore
@@ -80,7 +82,7 @@ var REMOVECYCLE = "'.esc_html__('Remove Payment Cycle', 'ARMember').'";
 var INVALIDAMOUNTERROR = "'.esc_html__('Please enter valid amount','ARMember').'";
 var ARMEDITORNOTICELABEL = "'.esc_html__('ARMember settings','ARMember').': ";';
 
-echo "<script>".$script_data."</script>";
+echo "<script>".$script_data."</script>"; //phpcs:ignore
 ?>
 
 <div class="wrap arm_page arm_paid_posts_add_edit_main_wrapper popup_wrapper">
@@ -112,7 +114,7 @@ echo "<script>".$script_data."</script>";
 				$arm_setup_link = admin_url( 'admin.php?page=arm_membership_setup&action=new_setup' );
 		?>
 			<div class="armember_notice_warning">
-				<?php echo sprintf( esc_html__( 'You don\'t have created paid post type membership setup. Please create at least one membership setup for paid post from %s and then reload this page.', 'ARMember' ), '<a href="'.esc_url($arm_setup_link).'">here</a>' ); //phpcs:ignore?>
+				<?php echo sprintf( esc_html__( 'You don\'t have created paid post type membership setup. Please create at least one membership setup for paid post from %s and then reload this page.', 'ARMember' ), '<a href="'.esc_url($arm_setup_link).'">here</a>' ); //phpcs:ignore ?>
 			</div>
 		<?php
 			} else {
@@ -136,7 +138,7 @@ echo "<script>".$script_data."</script>";
 									
 									$postBlankObj = new stdClass();
 									$content = "";
-									echo apply_filters('arm_add_paid_post_metabox_html',$content,$postBlankObj,true,true);
+									echo apply_filters('arm_add_paid_post_metabox_html',$content,$postBlankObj,true,true); //phpcs:ignore
 								?>
 								
 							</tr>
@@ -145,7 +147,7 @@ echo "<script>".$script_data."</script>";
 					
 				</div>
 				<div class="arm_submit_btn_container">
-					<img src="<?php echo MEMBERSHIP_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_add_member_paid_post_loader" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" />
+					<img src="<?php echo MEMBERSHIP_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_add_member_paid_post_loader" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" />
 					<button class="arm_cancel_btn arm_close_paid_post_btn" type="button"><?php esc_html_e('Close','ARMember'); ?></button>
 					<button class="arm_save_btn arm_paid_post_save_btn" type="submit"><?php esc_html_e('Save','ARMember'); ?></button>
 				</div>

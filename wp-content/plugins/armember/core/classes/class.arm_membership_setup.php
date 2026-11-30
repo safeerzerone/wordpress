@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_membership_setup')) {
 
     class ARM_membership_setup {
@@ -65,9 +67,116 @@ if (!class_exists('ARM_membership_setup')) {
             add_filter('arm_setup_form_styling_additional_fields',array($this,'arm_setup_form_styling_additional_fields_func'),10,3);
 
             add_filter('arm_two_step_feature_enabled',array($this,'arm_two_step_feature_enabled_func'),10,2);
+        
+            add_action('arm_saved_membership_setup',array($this,'arm_update_apparance_of_setup_func'),10,2);
 
             add_action('wp_ajax_arm_get_configure_setup_details', array($this, 'arm_get_configure_setup_details_func'));
+			add_action('wp_ajax_get_configure_plans_expand_grid', array($this, 'arm_get_configure_plans_expand_grid_func'));
+
         }
+
+        function arm_get_configure_plans_expand_grid_func(){
+			global $wpdb, $ARMember, $arm_subscription_plans, $arm_payment_gateways, $arm_global_settings, $arm_capabilities_global, $arm_form_class;
+
+			$setup_id = intval($_POST['log_id']); //phpcs:ignore
+            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_setups'], '1',1); //phpcs:ignore 
+
+			$grid_columns = array();
+			
+            if ( ! empty( $_REQUEST['exclude_headers'] ) ) { //phpcs:ignore
+                $keys   = explode( ',', sanitize_text_field( $_REQUEST['exclude_headers'] ) ); //phpcs:ignore
+                $labels = explode( '|~|ARM|~|', sanitize_text_field( $_REQUEST['header_label'] ) ); //phpcs:ignore
+                $grid_columns = array_combine( $keys, $labels );
+            }
+			$date_format = $arm_global_settings->arm_get_wp_date_format();
+
+
+			$setup = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ARMember->tbl_arm_membership_setup} WHERE arm_setup_id = %d", $setup_id)); //phpcs:ignore --Reason: $tbl_arm_membership_setup is a table name.
+
+			if(!empty($setup)){
+				$setupID = $setup->arm_setup_id;   
+				$modules = arm_maybe_unserialize($setup->arm_setup_modules);
+				$plans    = isset($modules['modules']['plans']) ? (array) $modules['modules']['plans'] : array();
+				$gateways = isset($modules['modules']['gateways']) ? (array) $modules['modules']['gateways'] : array();
+				$form_id  = isset($modules['modules']['forms']) ? intval($modules['modules']['forms']) : 0;
+
+				$plan_names = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($plans);
+
+				$gateway_names = '--';
+				if(!empty($gateways)){
+					$tmp = array();
+					foreach($gateways as $gw){
+						$name = $arm_payment_gateways->arm_gateway_name_by_key($gw);
+						$tmp[] = !empty($name) ? $name : $gw;
+					}
+					$gateway_names = implode(', ', $tmp);
+				}
+
+				$form_name = '--';
+				if($form_id){
+					$formObj = new ARM_Form('id', $form_id);
+					if($formObj->exists()){
+						$form_name = $formObj->form_detail['arm_form_label'];
+					}
+				}
+
+				$return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+				$return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+				$return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Setup Details','ARMember').'</div>';
+				$return .= '<table class="form-table">';
+
+				foreach($grid_columns as $key => $label){
+					$value = '';
+
+					if($key == 'arm_setup_id'){
+						$value = esc_html($setup->arm_setup_id);
+					}
+					elseif($key == 'arm_setup_name'){
+						$value = esc_html($setup->arm_setup_name);
+					}
+					elseif($key == 'arm_setup_plans'){
+						$value = !empty($plan_names) ? esc_html($plan_names) : '--';
+					}
+					elseif($key == 'arm_payment_gateway'){
+						$value = esc_html($gateway_names);
+					}
+					elseif($key == 'arm_setup_form'){
+						$value = esc_html($form_name);
+					}
+					elseif($key == 'arm_setup_shortcode'){
+						 $setupID = $setup->arm_setup_id;
+
+						  $shortCode = '[arm_setup id="' . $setupID . '"]';
+                    $value = '<div class="arm_shortcode_text arm_form_shortcode_box">
+                        <span class="armCopyText">'. esc_html($shortCode).'</span>
+                        <span class="arm_click_to_copy_text" data-code="'. esc_attr( $shortCode ).'">'. esc_html__( 'Click to copy', 'ARMember' ).'</span>
+                        <span class="arm_copied_text"><img src="'. esc_attr(MEMBERSHIPLITE_IMAGES_URL).'/copied_ok.png" alt="ok"/>'. esc_html__( 'Code Copied', 'ARMember' ).'</span>
+                    </div>';
+
+					}
+					elseif($key == 'arm_setup_created_date'){
+						$value = !empty($setup->arm_created_date)
+							? date_i18n($date_format, strtotime($setup->arm_created_date))
+							: '-';
+					}
+
+					$return .= '<tr class="form-field arm_detail_expand_container_child_row">
+						<th class="arm-form-table-label">'.$label.'</th>
+						<td class="arm-form-table-content">'.$value.'</td>
+					</tr>';
+				}
+
+				$return .= '</table></div></div></div>';
+			}else{
+				$return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+				$return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+				$return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Setup details not found','ARMember').'</div>';
+				$return .= '</div></div></div>';
+			}
+
+			echo $return; //phpcs:ignore
+			die;
+		}
 
         function arm_get_configure_setup_details_func(){
             global $wp,$wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings,  $arm_subscription_plans, $arm_payment_gateways,$arm_pay_per_post_feature,$arm_common_lite,$arm_capabilities_global;
@@ -83,7 +192,7 @@ if (!class_exists('ARM_membership_setup')) {
 
             $before_filter = count($results);
 
-            $sSearch = !empty($_REQUEST['sSearch']) ? trim(sanitize_text_field($_REQUEST['sSearch'])) : '';
+            $sSearch = !empty($_REQUEST['sSearch']) ? trim(sanitize_text_field($_REQUEST['sSearch'])) : ''; //phpcs:ignore
 
             if(!empty($sSearch))
             {
@@ -94,21 +203,24 @@ if (!class_exists('ARM_membership_setup')) {
             $after_filter_data = $wpdb->get_results($setup_result_sql);//phpcs:ignore --Reason 
             $after_filter = count($after_filter_data);
 
-            $plan_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0;
-            $plan_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 10;
+            $plan_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0; //phpcs:ignore
+            $plan_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 10; //phpcs:ignore
 
             $phlimit = "LIMIT {$plan_offset},{$plan_number}";
 
-            $setup_result = $wpdb->get_results($setup_result_sql.' '.$phlimit);
+            $setup_result = $wpdb->get_results($setup_result_sql.' '.$phlimit); //phpcs:ignore --Reason $setup_result_sql is a prepareed query
 
             $grid_data = array();
             $ai = 0;
+            $return = "";
 
             if (!empty($setup_result)) {
 
                 foreach ( $setup_result as $val ) {
-                    $setupID = $val->arm_setup_id;                   
-                    $grid_data[$ai][0] = '<a href="javascript:void(0)" class="arm_get_form_link arm_edit_setup_form_link" data-form_id="'. intval($setupID).'">' . stripslashes( $val->arm_setup_name ) . '</a>';
+                    $setupID = $val->arm_setup_id;   
+                    $grid_data[$ai][0] = "<div class='arm_show_configure_plans arm_max_width_50 arm_expand_arrow_icon' id='arm_show_configure_plans_" . esc_attr($setupID) . "' data-id='" . esc_attr($setupID) . "'><svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 20 20' fill='none'><path d='M6 8L10 12L14 8' stroke='#BAC2D1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></div>";   
+					$return .= '<tr class="arm_child_transaction_row">';                
+                    $grid_data[$ai][1] = '<a href="javascript:void(0)" class="arm_get_form_link arm_edit_setup_form_link" data-form_id="'. intval($setupID).'">' . wp_unslash( $val->arm_setup_name ) . '</a>';
                     $i = 0;
                     if( ($arm_pay_per_post_feature->isPayPerPostFeature || is_plugin_active('armembergift/armembergift.php'))){
 			$i = 1;
@@ -122,16 +234,16 @@ if (!class_exists('ARM_membership_setup')) {
                         } elseif($arm_setup_type==2) {
                             $setup_type = esc_html__('Gift','ARMember');
                         }
-			$grid_data[$ai][1] = $setup_type;                    
+			$grid_data[$ai][2] = $setup_type;                    
                     }
 
-                    $arm_setup_modules = maybe_unserialize( $val->arm_setup_modules );
+                    $arm_setup_modules = arm_maybe_unserialize( $val->arm_setup_modules );
                     $module_plans       = ( isset( $arm_setup_modules['modules']['plans'] ) ) ? $arm_setup_modules['modules']['plans'] : array();
                     $plan_title         = $arm_subscription_plans->arm_get_comma_plan_names_by_ids( $module_plans );
 
-                    $grid_data[$ai][$i+1] = ( ! empty( $plan_title ) ) ? stripslashes_deep( $plan_title ) : '--';
+                    $grid_data[$ai][$i+2] = ( ! empty( $plan_title ) ) ? stripslashes_deep( $plan_title ) : '--';
                     $shortCode = '[arm_setup id="' . $setupID . '"]';
-                    $grid_data[$ai][$i+2] = '<div class="arm_shortcode_text arm_form_shortcode_box">
+                    $grid_data[$ai][$i+3] = '<div class="arm_shortcode_text arm_form_shortcode_box">
                         <span class="armCopyText">'. esc_html($shortCode).'</span>
                         <span class="arm_click_to_copy_text" data-code="'. esc_attr( $shortCode ).'">'. esc_html__( 'Click to copy', 'ARMember' ).'</span>
                         <span class="arm_copied_text"><img src="'. esc_attr(MEMBERSHIPLITE_IMAGES_URL).'/copied_ok.png" alt="ok"/>'. esc_html__( 'Code Copied', 'ARMember' ).'</span>
@@ -146,15 +258,15 @@ if (!class_exists('ARM_membership_setup')) {
                         }
                     }
 
-                    $grid_data[$ai][$i+3] = rtrim( $gateway_title, ', ' ); //phpcs:ignore
+                    $grid_data[$ai][$i+4] = rtrim( $gateway_title, ', ' ); //phpcs:ignore
 
                     $module_plans = ( isset( $arm_setup_modules['modules']['forms'] ) ) ? $arm_setup_modules['modules']['forms'] : 0;
 
                     $module_form = new ARM_Form( 'id', $module_plans );
                     if ( $module_form->exists() ) {
-                        $grid_data[$ai][$i+4] = $module_form->form_detail['arm_form_label']; //phpcs:ignore
+                        $grid_data[$ai][$i+5] = $module_form->form_detail['arm_form_label']; //phpcs:ignore
                     } else {
-                        $grid_data[$ai][$i+4] = '--';
+                        $grid_data[$ai][$i+5] = '--';
                     }
 
                     $grid_data_action_btn = '<div class="arm_grid_action_btn_container">
@@ -168,13 +280,13 @@ if (!class_exists('ARM_membership_setup')) {
                         $grid_data_action_btn .= $arm_global_settings->arm_get_confirm_box( $setupID, esc_html__( 'Are you sure you want to delete this setup?', 'ARMember' ), 'arm_setup_delete_btn','', esc_html__('Delete', 'ARMember'), esc_attr__('Cancel', 'ARMember'), esc_attr__('Delete', 'ARMember') ); //phpcs:ignore                       
                     $grid_data_action_btn .= '</div>';
 
-                    $grid_data[$ai][$i+5] = $grid_data_action_btn;
+                    $grid_data[$ai][$i+6] = $grid_data_action_btn;
                     $ai++;
 
                 }
             }
-            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10);
-	    $columns = esc_html__('Setup Name', 'ARMember') . ',' . esc_html__('Plans', 'ARMember') . ',' . esc_html__('Gateways', 'ARMember') . ',' . esc_html__('Member Form', 'ARMember') . ','. esc_html__('Shortcode', 'ARMember') . ',';
+            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10); //phpcs:ignore
+            $columns = esc_html__('Setup Name', 'ARMember') . ',' . esc_html__('Plans', 'ARMember') . ',' . esc_html__('Gateways', 'ARMember') . ',' . esc_html__('Member Form', 'ARMember') . ','. esc_html__('Shortcode', 'ARMember') . ',';
     	    if(($arm_pay_per_post_feature->isPayPerPostFeature || is_plugin_active('armembergift/armembergift.php')))
 	    {
 		    $columns = esc_html__('Setup Name', 'ARMember') . ','.esc_html__('Setup Type', 'ARMember') . ',' . esc_html__('Plans', 'ARMember') . ',' . esc_html__('Gateways', 'ARMember') . ',' . esc_html__('Member Form', 'ARMember') . ','. esc_html__('Shortcode', 'ARMember') . ',';
@@ -842,9 +954,9 @@ if (!class_exists('ARM_membership_setup')) {
 
             $is_arm_coupon_option_enabled = ($setup_modules['modules']['coupons'] == 1) ? '' : 'hidden_section';
             
-            $arm_coupon_title_label = (isset($button_labels['coupon_title'])) ? esc_html(stripslashes($button_labels['coupon_title'])) : esc_html__('Coupon Code','ARMember');
+            $arm_coupon_title_label = (isset($button_labels['coupon_title'])) ? esc_html(wp_unslash($button_labels['coupon_title'])) : esc_html__('Coupon Code','ARMember');
 
-            $arm_coupon_btn_label = (isset($button_labels['coupon_button'])) ? esc_html(stripslashes($button_labels['coupon_button'])) : esc_html__('Apply','ARMember');
+            $arm_coupon_btn_label = (isset($button_labels['coupon_button'])) ? esc_html(wp_unslash($button_labels['coupon_button'])) : esc_html__('Apply','ARMember');
 
             $arm_member_plan_field_title = isset($setup_data['setup_labels']['member_plan_field_title']) ? esc_html(stripslashes_deep($setup_data['setup_labels']['member_plan_field_title'])) : esc_html__('Select Membership Plan', 'ARMember');
 
@@ -969,7 +1081,7 @@ if (!class_exists('ARM_membership_setup')) {
         function arm_additional_plans_fields_section_func($arm_additional_plans_fields_section,$allPlans,$selectedPaymentModes,$selectedPlans,$setup_modules,$alertMessages){
             $arm_additional_plans_fields_section .= '<div class="arm_stripe_plan_container_tmp" style="display: none;">
                 <h4>'. esc_html__('Stripe Prices', 'ARMember').' <i class="arm_helptip_icon armfa armfa-question-circle" title="'. esc_html__("You must need to add 'Product' for recurring plans", 'ARMember') . "<br/>" . esc_html__("You can view / create prices easily via the", 'ARMember') . " <a href='https://dashboard.stripe.com/subscriptions/products'>" . esc_html__('Products', 'ARMember') . "</a> " . esc_html__("page of the Stripe dashboard. After that you need to click on created 'Product' and then at 'Pricing' section Add/Edit Price(s) and after that you can get 'API ID' of stripe price which you need to add here.", 'ARMember').'"></i></h4>
-                <?php echo $stripe_plan_options; //phpcs:ignore?>
+                <?php echo $stripe_plan_options; //phpcs:ignore ?>
             </div>';
             $stripe_plan_options = '';
             $stripePlanIDWarning = $alertMessages['stripePlanIDWarning'];
@@ -986,7 +1098,7 @@ if (!class_exists('ARM_membership_setup')) {
                         array_push($plan_detail,$pddata);
                         $s_plan_name = $pddata['arm_subscription_plan_name'];
                         $plan_type = $pddata['arm_subscription_plan_type'];
-                        $plan_options = maybe_unserialize($pddata['arm_subscription_plan_options']);
+                        $plan_options = arm_maybe_unserialize($pddata['arm_subscription_plan_options']);
                         $plan_payment_cycles = (isset($plan_options['payment_cycles']) && !empty($plan_options['payment_cycles'])) ? $plan_options['payment_cycles'] : array(); 
                         if(empty($plan_payment_cycles)){
                             $plan_payment_cycles= array(array(
@@ -1100,10 +1212,10 @@ if (!class_exists('ARM_membership_setup')) {
         function arm_save_configure_signup_preview_data(){
             global $ARMember, $arm_capabilities_global;
 
-            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_setups'], '0',1); //phpcs:ignore --Reason:Verifying nonce.
+            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_setups'], '1',1); //phpcs:ignore --Reason:Verifying nonce.
 
-            $arm_transient_uniq_id = isset($_REQUEST['_wpnonce']) ?  sanitize_text_field( $_REQUEST['_wpnonce'] ) : '';// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
-            $arm_transient_form_data = maybe_serialize($_REQUEST);
+            $arm_transient_uniq_id = isset($_REQUEST['_wpnonce']) ?  sanitize_text_field( $_REQUEST['_wpnonce'] ) : '';//phpcs:ignore --Reason:Verifying nonce.
+            $arm_transient_form_data = maybe_serialize($_REQUEST); //phpcs:ignore --Reason:Verifying nonce.
 
             set_transient("arm_preview_transient_".$arm_transient_uniq_id, $arm_transient_form_data, 86400);
         }
@@ -1139,9 +1251,6 @@ if (!class_exists('ARM_membership_setup')) {
 
         function arm_cancel_bank_transfer_subscription($user_id, $plan_id) {
             global $wpdb, $ARMember, $arm_global_settings, $arm_subscription_plans, $arm_transaction, $arm_payment_gateways, $arm_manage_communication, $arm_debug_payment_log_id;
-
-
-
             if (!empty($user_id) && $user_id != 0 && !empty($plan_id) && $plan_id != 0) {
                 $arm_cancel_subscription_data = array();
                 $arm_cancel_subscription_data = apply_filters('arm_gateway_cancel_subscription_data', $arm_cancel_subscription_data, $user_id, $plan_id, 'bank_transfer', '', '', '');
@@ -1163,7 +1272,7 @@ if (!class_exists('ARM_membership_setup')) {
 
         function arm_membership_setup_preview_func() {
             global $wpdb, $ARMember;
-            if (isset($_REQUEST['arm_setup_preview']) && $_REQUEST['arm_setup_preview'] == '1') {
+            if (isset($_REQUEST['arm_setup_preview']) && $_REQUEST['arm_setup_preview'] == '1') { //phpcs:ignore
                 if (file_exists(MEMBERSHIP_VIEWS_DIR . '/arm_membership_setup_preview.php')) {
                     include(MEMBERSHIP_VIEWS_DIR . '/arm_membership_setup_preview.php');
                 }
@@ -1176,8 +1285,10 @@ if (!class_exists('ARM_membership_setup')) {
             $tax_amount = 0;
             if(!empty($tax_percentage) && !empty($arm_amount))
             {
+                $arm_amt = floatval($arm_amount);
+                $tax_percentage = floatval($tax_percentage);
                 $tax_amount = ($tax_percentage /100);
-                $tax_amount = $arm_amount - ( $arm_amount / ($tax_amount + 1));
+                $tax_amount = $arm_amt - ( $arm_amt / ($tax_amount + 1));
             }
             return $tax_amount;
             
@@ -1189,11 +1300,12 @@ if (!class_exists('ARM_membership_setup')) {
             $post_data = (!empty($_POST)) ? $_POST : $post_data;//phpcs:ignore
             $setup_id = (!empty($post_data['setup_id']) && $post_data['setup_id'] != 0) ? intval($post_data['setup_id']) : $setup_id;
             
-	    $common_message = $arm_global_settings->common_message;
+            $common_message = $arm_global_settings->common_message;
             $common_message = apply_filters('arm_modify_common_message_settings_externally', $common_message);
             $err_msg = $common_message['arm_general_msg'];
 	    
             $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Sorry, Something went wrong. Please try again.', 'ARMember');
+            // $ARMember->arm_check_user_cap('', 0, 1);
             $response = array('status' => 'error', 'type' => 'message', 'message' => $err_msg);
             $validate = true;
             $validate_msgs = array();
@@ -1231,7 +1343,7 @@ if (!class_exists('ARM_membership_setup')) {
                 $post_data = $arm_member_forms->verify_fileupload_form_fields($post_data);
 
                 if(!empty($_SESSION['arm_file_upload_arr'])){
-                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                         if(isset($post_data[$upload_key]))
                         {
                             $base_name = $ARMember->arm_get_basename($post_data[$upload_key]);
@@ -1246,6 +1358,7 @@ if (!class_exists('ARM_membership_setup')) {
                 
                 $setup_data = apply_filters('arm_setup_data_before_submit', $setup_data, $post_data);
 
+                $allowed_plans = isset($setup_data['setup_modules']['modules']['plans']) ? $setup_data['setup_modules']['modules']['plans'] : array();
                 if (!empty($setup_data) && !empty($setup_data['setup_modules']['modules'])) {
                     $form_slug = isset($post_data['arm_action']) ? sanitize_text_field($post_data['arm_action']) : '';
                     $form = new ARM_Form('slug', $form_slug);
@@ -1256,6 +1369,18 @@ if (!class_exists('ARM_membership_setup')) {
                         $plan_id = isset($post_data['_subscription_plan']) ? intval($post_data['_subscription_plan']) : 0;
                     }
 
+					if (!empty($allowed_plans) && !in_array($plan_id, $allowed_plans) && $setup_data['arm_setup_type'] != 1 ) {
+						$err_msg = esc_html__( 'Sorry, Plan is not allowed in this membership setup', 'ARMember' );
+						$response      = array(
+							'status'  => 'error',
+							'type'    => 'message',
+						);
+						$response['message'] = '<div class="arm_error_msg arm-df__fc--validation__wrap"><ul>';
+						$response['message'] .= '<li>' . esc_html($err_msg) . '</li>';
+						$response['message'] .= '</ul></div>';
+						wp_send_json( $response );
+						die;
+					}
                     $plan = new ARM_Plan($plan_id);
                     $plan_type = $plan->type;
                     $plan_options = $plan->options;
@@ -1266,7 +1391,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $allow_limit_check = 0;
                     if(is_user_logged_in())
                     {
-                        $current_user_plan_ids = get_user_meta($user_ID, 'arm_user_plan_ids', true);
+                        $current_user_plan_ids = arm_get_user_meta($user_ID, 'arm_user_plan_ids', true);
                         if(is_array($current_user_plan_ids) && in_array($plan_id,$current_user_plan_ids) && $plan->is_recurring()){
                             $allow_limit_check = 1;
                         }
@@ -1290,12 +1415,10 @@ if (!class_exists('ARM_membership_setup')) {
                             $payment_mode_ = !empty($post_data['arm_payment_mode'][$payment_gateway]) ? sanitize_text_field($post_data['arm_payment_mode'][$payment_gateway]) : 'manual_subscription';
                         }
                         else{
-                            //$setup_data = $this->arm_get_membership_setup($setup_id);
-                            //if (!empty($setup_data) && !empty($setup_data['setup_modules']['modules'])) {
-                                $setup_modules = $setup_data['setup_modules'];
-                                $modules = $setup_modules['modules'];
-                                $payment_mode_ = $modules['payment_mode'][$payment_gateway];
-                            //}
+                            $setup_modules = !empty($setup_data['setup_modules']) ? $setup_data['setup_modules'] : array();
+                            $modules = !empty($setup_modules['modules']) ? $setup_modules['modules'] : array();
+                            $payment_mode_ = ( !empty($payment_gateway) && isset($modules['payment_mode'][$payment_gateway]) ) ? $modules['payment_mode'][$payment_gateway] : 'manual_subscription';
+                            
                         }
 
                         $payment_mode = 'manual_subscription';
@@ -1303,9 +1426,9 @@ if (!class_exists('ARM_membership_setup')) {
                         if(isset($post_data['arm_pay_thgough_mpayment']) && $post_data['arm_plan_type']=='recurring' && is_user_logged_in())
                         {
                             $current_user_id = get_current_user_id();
-                            $current_user_plan_ids = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                            $current_user_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                             $current_user_plan_ids = !empty($current_user_plan_ids) ? $current_user_plan_ids : array();
-                            $Current_M_PlanData = get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
+                            $Current_M_PlanData = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
                             $Current_M_PlanDetails = $Current_M_PlanData['arm_current_plan_detail'];
                             if (!empty($current_user_plan_ids)) {
                                 if(in_array($plan_id, $current_user_plan_ids) && !empty($Current_M_PlanDetails))
@@ -1354,7 +1477,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $user_id = $user_info->ID;
                     if (!empty($user_info->ID)) {
                         $entry_email = $user_info->user_email;
-                        $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                         $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array();
                     } else {
                         $entry_email = sanitize_email($post_data['user_email']);
@@ -1369,7 +1492,7 @@ if (!class_exists('ARM_membership_setup')) {
                     
                     
                     $redirection_settings = get_option('arm_redirection_settings');
-                    $redirection_settings = maybe_unserialize($redirection_settings);
+                    $redirection_settings = arm_maybe_unserialize($redirection_settings);
                     $arm_default_setup_url = (isset($redirection_settings['setup']['default']) && !empty($redirection_settings['setup']['default'])) ? $redirection_settings['setup']['default'] : ARM_HOME_URL;
                     $arm_default_setup_url = apply_filters('arm_modify_redirection_page_external', $arm_default_setup_url,$user_id,0);
                     
@@ -1378,7 +1501,7 @@ if (!class_exists('ARM_membership_setup')) {
                         if (in_array($plan_id, $current_user_plan)) {
                             
                             //renew or recurring
-                            $PlanData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                            $PlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                             if (!empty($PlanData)) {
                                 $PlanDetail = isset($PlanData['arm_current_plan_detail']) ? $PlanData['arm_current_plan_detail'] : array();
                                 if (!empty($PlanData)) {
@@ -1582,7 +1705,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                     if ($plan_type == 'paid_finite') {
                         $plan_expiry_type = (isset($planOptions['expiry_type']) && $planOptions['expiry_type'] != '') ? $planOptions['expiry_type'] : 'joined_date_expiry';
-                        $plan_expiry_date = (isset($planOptions['expiry_date']) && $planOptions['expiry_date'] != '') ? $planOptions['expiry_date'] : date('Y-m-d 23:59:59');
+                        $plan_expiry_date = (isset($planOptions['expiry_date']) && $planOptions['expiry_date'] != '') ? $planOptions['expiry_date'] : date('Y-m-d 23:59:59'); //phpcs:ignore
                     }
 
                     $now = current_time('timestamp');
@@ -1592,7 +1715,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $coupon_as_invitation = isset($setup_data['setup_modules']['modules']['coupon_as_invitation']) ? $setup_data['setup_modules']['modules']['coupon_as_invitation'] : 0 ;
                     $coupons = isset($setup_data['setup_modules']['modules']['coupons']) ? $setup_data['setup_modules']['modules']['coupons'] : 0 ;
 
-                    if(!is_user_logged_in() && $coupons==1 && $coupon_as_invitation == 1 && empty($post_data['arm_coupon_code'])){
+                    if(!is_user_logged_in() && $coupons==1 && $coupon_as_invitation == 1 && empty($post_data['arm_coupon_code']) && $arm_manage_coupons->isCouponFeature){
                         $response['status'] = 'error';
                         $response['type'] = 'message';
                         $response['message'] = '<div class="arm_error_msg arm-df__fc--validation__wrap">'.esc_html__('Please enter the coupon code.', 'ARMember').'</div>';
@@ -1802,7 +1925,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                 $actual_error = !empty($actual_error) ? $actual_error_code.' '.$actual_error.' '.$arm_help_link : '';
                                                 $err_msg = $common_message['arm_invalid_credit_card'];
                                                 $actualmsg = ($arm_authorise_enable_debug_mode == '1') ? $actual_error : $err_msg;
-                                                $validate_msgs['card_number'] = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter correct card details.', 'ARMember');
+                                                $validate_msgs['card_number'] = (!empty($err_msg)) ? $err_msg : esc_html__('Please enter valid card details.', 'ARMember');
                                                 $validate_msgs['card_number'] = (!empty($actualmsg)) ? $actualmsg : $validate_msgs['card_number'];
                                             }
                                         } catch (Exception $e) {
@@ -1817,7 +1940,7 @@ if (!class_exists('ARM_membership_setup')) {
                                             
                                             $actualmsg = ($arm_authorise_enable_debug_mode == '1') ? $actual_error : $err_msg;
 
-                                            $validate_msgs['card_number'] = (!empty($err_msg)) ? $err_msg : esc_html__('Card details could not be authorized, please use other card detail.', 'ARMember');
+                                            $validate_msgs['card_number'] = (!empty($err_msg)) ? $err_msg : esc_html__('Your card could not be authorized. Please use a different card.', 'ARMember');
                                             $validate_msgs['card_number'] = (!empty($actualmsg)) ? $actualmsg : $validate_msgs['card_number'];
                                         }
                                     }
@@ -1855,6 +1978,17 @@ if (!class_exists('ARM_membership_setup')) {
                         $description = maybe_serialize(array('browser' => sanitize_text_field($_SERVER['HTTP_USER_AGENT']), 'http_referrer' => esc_url_raw( @$_SERVER['HTTP_REFERER'])));//phpcs:ignore
 
                         $entry_post_data = $post_data;
+                        //change password as hashed
+                        if(isset($entry_post_data['user_pass']) || isset($entry_post_data['repeat_pass'])){
+                            if(isset($entry_post_data['user_pass'])){
+                                $user_pass_hashed_password = wp_hash_password($entry_post_data['user_pass']);
+                                $entry_post_data['user_pass'] = $user_pass_hashed_password;
+                            }
+                            if(isset($entry_post_data['repeat_pass'])){
+                                $confirm_user_pass_hashed_password = wp_hash_password($entry_post_data['repeat_pass']);
+                                $entry_post_data['repeat_pass'] = $confirm_user_pass_hashed_password;
+                            }
+                        }
                         if (is_user_logged_in()) {
                             $user_information = wp_get_current_user();
                             $user_id_info = $user_information->ID;
@@ -1893,7 +2027,7 @@ if (!class_exists('ARM_membership_setup')) {
                             'arm_form_id' => $form_id,
                             'arm_user_id' => $user_id,
                             'arm_plan_id' => $plan_id,
-                            'arm_created_date' => date('Y-m-d H:i:s')
+                            'arm_created_date' => current_time('mysql') //phpcs:ignore
                         );
                         $arm_is_paid_post = false;
                         if( isset( $post_data['arm_paid_post'] ) && '' != $post_data['arm_paid_post'] ){
@@ -1927,7 +2061,7 @@ if (!class_exists('ARM_membership_setup')) {
                         
                         $new_entry = apply_filters('arm_modify_entry_data_before_submit', $new_entry);
 			
-                        $new_entry_results = $wpdb->insert($ARMember->tbl_arm_entries, $new_entry);
+                        $new_entry_results = $wpdb->insert($ARMember->tbl_arm_entries, $new_entry); //phpcs:ignore --Reason: $ARMember->tbl_arm_entries is a table name
                         $entry_id = $wpdb->insert_id;
                         
                         if (!empty($entry_id) && $entry_id != 0) {
@@ -1937,13 +2071,13 @@ if (!class_exists('ARM_membership_setup')) {
                                 if (!empty($modules['plans'])) {
 
                                     $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                     $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
                                     $post_data['old_plan_id'] = (isset($current_user_plan) && !empty($current_user_plan)) ? implode(",", $current_user_plan) : 0;
                                     $old_plan_id = isset($current_user_plan[0]) ? $current_user_plan[0] : 0;
-                                    $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                    $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                     $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                     $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                     $oldPlanDetail = isset($oldPlanData['arm_current_plan_detail']) ? $oldPlanData['arm_current_plan_detail'] : array();
@@ -2014,7 +2148,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $is_update_plan = false;
                                                         $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                         $oldPlanData['arm_change_plan_to'] = $plan_id;
-                                                        update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                     }
                                                 }
                                                 if ($is_update_plan && $old_plan->is_recurring()) {
@@ -2053,8 +2187,8 @@ if (!class_exists('ARM_membership_setup')) {
                                                 $arm_user_old_plan_details['arm_user_old_payment_mode'] = $userPlanData['arm_payment_mode'];
                                                 $userPlanData['arm_current_plan_detail'] = $arm_user_old_plan_details;
                                           
-                                                update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $userPlanData);    
-                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $userPlanData);    
+                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
 
                                                 if (!$plan->is_recurring() || $payment_mode_bt == 'manual_subscription') {
                                                     
@@ -2066,7 +2200,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         {
                                                             $arm_bank_transfer_err_msg = $common_message['arm_do_not_allow_pending_payment_bank_transfer'];
 
-                                                            $validate_msgs['payment_failed'] = (!empty($arm_bank_transfer_err_msg)) ? $arm_bank_transfer_err_msg : esc_html__('Sorry! You have already one pending payment transaction. You will be able to proceed after that transaction will be approved.', 'ARMember');
+                                                            $validate_msgs['payment_failed'] = (!empty($arm_bank_transfer_err_msg)) ? $arm_bank_transfer_err_msg : esc_html__('Sorry! You already have a pending payment transaction. You can proceed once the transaction has been approved.', 'ARMember');
                                                         }
                                                         else
                                                         {
@@ -2148,7 +2282,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                     $pgs_arrays = apply_filters('arm_update_new_subscr_gateway_outside', array('stripe', 'authorize_net', '2checkout'));
                                                     $log_id = $payment_done['log_id'];
                                                     $log_detail = $wpdb->get_row( $wpdb->prepare("SELECT `arm_log_id`, `arm_user_id`, `arm_token`, `arm_transaction_id`, `arm_extra_vars` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_log_id`=%d",$log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
 
                                                     $userPlanData['arm_user_gateway'] = $payment_gateway;
                                                     $arm_user_old_plan_details = (isset($userPlanData['arm_current_plan_detail']) && !empty($userPlanData['arm_current_plan_detail'])) ? $userPlanData['arm_current_plan_detail'] : array(); 
@@ -2170,7 +2304,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $userPlanData['arm_2checkout'] = '';
                                                     } elseif ($payment_gateway == 'stripe') {
                                                         $pg_subsc_data = array('customer_id' => $log_detail->arm_token, 'transaction_id' => $log_detail->arm_transaction_id);
-                                                        $arm_extra_vars_data = !empty($log_detail->arm_extra_vars) ? maybe_unserialize($log_detail->arm_extra_vars) : '';
+                                                        $arm_extra_vars_data = !empty($log_detail->arm_extra_vars) ? arm_maybe_unserialize($log_detail->arm_extra_vars) : '';
                                                         if(!empty($arm_extra_vars_data) && !empty($arm_extra_vars_data['arm_stripe_customer_id']))
                                                         {
                                                             $pg_subsc_data['customer_id'] = $arm_extra_vars_data['arm_stripe_customer_id'];
@@ -2185,7 +2319,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $userPlanData['arm_authorize_net'] = '';
                                                         $userPlanData['arm_stripe'] = '';
                                                     }
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $userPlanData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $userPlanData);
                                                     do_action('arm_update_user_meta_after_renew_outside', $user_id, $log_detail, $plan_id, $payment_gateway);
 
                                                     if ($is_update_plan) {
@@ -2197,7 +2331,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                     if($plan->is_recurring())
                                                     {
-                                                        $userPlanData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                                        $userPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                                                         $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $log_detail, $payment_gateway, $userPlanData);
                                                     }
                                                     $response['status'] = 'success';
@@ -2228,6 +2362,9 @@ if (!class_exists('ARM_membership_setup')) {
                                 if (!empty($modules['plans']) && $plan->is_paid()) {
                                     if (!empty($payment_gateway_options)) {
                                         if ($payment_gateway == 'bank_transfer') {
+                                            if (in_array($form->type, array('registration'))) {
+                                                $user_id = $arm_member_forms->arm_register_new_member($post_data, $form);
+                                            }
                                             $payment_mode_bt = "manual_subscription";
                                             if ($plan->is_recurring()) {
                                                 $payment_mode_bt = "manual_subscription";
@@ -2295,7 +2432,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                 'arm_payment_mode' => $payment_mode,
                                                 'arm_payment_date' => current_time( 'mysql' ),
                                                 'arm_amount' => 0,
-                                                'arm_currency' => 'USD',
+                                                'arm_currency' => $global_currency,
                                                 'arm_coupon_code' => '',
                                                 'arm_extra_vars' => '',
                                                 'arm_created_date' => current_time('mysql')
@@ -2315,7 +2452,10 @@ if (!class_exists('ARM_membership_setup')) {
                                 if (!empty($modules['forms']) && $payment_done['status'] == TRUE) {
                                     if (in_array($form->type, array('registration'))) {
                                         $post_data['arm_update_user_from_profile'] = 0;
-                                        $user_id = $arm_member_forms->arm_register_new_member($post_data, $form);
+                                        if(empty($user_id))
+                                        {
+                                            $user_id = $arm_member_forms->arm_register_new_member($post_data, $form);
+                                        }
                                         if (is_numeric($user_id) && !is_array($user_id)) {
 
                                             if($plan->is_free()){
@@ -2372,15 +2512,15 @@ if (!class_exists('ARM_membership_setup')) {
                                             if(isset($payment_done["coupon_on_each"]) && $payment_done["coupon_on_each"] == TRUE && isset($payment_done["trans_log_id"]) && $payment_done["trans_log_id"] != 0)
                                             {
                                                 $log_detail = $wpdb->get_row( $wpdb->prepare("SELECT `arm_log_id`, `arm_user_id`, `arm_token`, `arm_transaction_id`, `arm_extra_vars` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_log_id`=%d",$payment_done["trans_log_id"])); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
-                                                $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                                                 $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $log_detail, $payment_gateway, $planData);
                                             }
                                             else if(isset($payment_done["log_id"]) && !empty($payment_done["log_id"]))
                                             {
                                                 $log_detail = $wpdb->get_row( $wpdb->prepare("SELECT `arm_log_id`, `arm_user_id`, `arm_token`, `arm_transaction_id`, `arm_extra_vars` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_log_id`=%d",$payment_done["log_id"]));//phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
-                                                $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
 
-                                                $arm_extra_vars_data = maybe_unserialize($log_detail->arm_extra_vars);
+                                                $arm_extra_vars_data = arm_maybe_unserialize($log_detail->arm_extra_vars);
 
                                                 if(!empty($planData['arm_stripe']) && !empty($planData['arm_stripe']['customer_id']) && !empty($planData['arm_stripe']['transaction_id']))
                                                 {
@@ -2389,7 +2529,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                     $planData['arm_stripe']['customer_id'] = $arm_stripe_customer_id;
                                                     $planData['arm_stripe']['transaction_id'] = $log_detail->arm_token;
-                                                    update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
                                                 }
 
 
@@ -2417,7 +2557,7 @@ if (!class_exists('ARM_membership_setup')) {
                         }
                     }
 
-                    if (!empty($validate_msgs)) {
+                    if ( ! empty( $validate_msgs )  && count(array_filter($validate_msgs)) > 0 ) {
                         $response['status'] = 'error';
                         $response['type'] = 'message';
                         $response['message'] = '<div class="arm_error_msg arm-df__fc--validation__wrap"><ul>';
@@ -2451,7 +2591,7 @@ if (!class_exists('ARM_membership_setup')) {
             if ($post_data['action'] == 'arm_membership_setup_form_ajax_action') {
                 if($arm_pay_per_post_feature->isPayPerPostFeature && !empty($_POST['arm_paid_post_success_url']) && $response['status'] == "success")//phpcs:ignore
                 {
-                    $arm_paid_post_success_url = !empty($_POST['arm_paid_post_success_url']) ? esc_url_raw($_POST['arm_paid_post_success_url']) : ARM_HOME_URL;//phpcs:ignore
+                    $arm_paid_post_success_url = !empty($_POST['arm_paid_post_success_url']) ? esc_url_raw(wp_unslash($_POST['arm_paid_post_success_url'])) : ARM_HOME_URL;//phpcs:ignore
                     $response['message'] = '<script data-cfasync="false" type="text/javascript" language="javascript">window.location.href="'.$arm_paid_post_success_url.'"</script>';
                 }
 
@@ -2490,7 +2630,6 @@ if (!class_exists('ARM_membership_setup')) {
                 'your_current_membership_text' =>esc_html__('Your Current Membership', 'ARMember'),
             );
 
-            $ARMember->arm_session_start();
             /* Extract Shortcode Attributes */
             $args = shortcode_atts($defaults, $atts, 'arm_setup');
             $args = array_map( array( $ARMember, 'arm_recursive_sanitize_data_extend_only_kses'), $args ); //phpcs:ignore
@@ -2504,11 +2643,15 @@ if (!class_exists('ARM_membership_setup')) {
             $completed_recurrence = '';
             $total_recurring = '';
             if ((!empty($args['id']) && $args['id'] != 0) || ($isPreview && !empty($args['setup_data']))) {
-
-                $setupID = $args['id'];
+                $setupID = intval($args['id']);
                 if ($isPreview && !empty($args['setup_data'])) {
-                    $setup_data = maybe_unserialize($args['setup_data']);
-                    $setup_data['arm_setup_labels'] = $setup_data['setup_labels'];
+                    $setup_data = arm_maybe_unserialize($args['setup_data']);
+                    if(!empty($setup_data) && is_array($setup_data)) {
+                        $setup_data['arm_setup_labels'] = $setup_data['setup_labels'];
+                    }
+                    else {
+                        $setup_data = $this->arm_get_membership_setup($setupID);
+                    }
                 } else {
                     $setup_data = $this->arm_get_membership_setup($setupID);
                 }
@@ -2520,12 +2663,12 @@ if (!class_exists('ARM_membership_setup')) {
                     $setupRandomID = $setupID . '_' . arm_generate_random_code();
                     $global_currency = $arm_payment_gateways->arm_get_global_currency();
                     $current_user_id = get_current_user_id();
-                    $current_user_plan_ids = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                    $current_user_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                     $current_user_plan_ids = !empty($current_user_plan_ids) ? $current_user_plan_ids : array();
                     $general_settings = isset($arm_global_settings->global_settings) ? $arm_global_settings->global_settings : array();
                     $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
 
-                    $user_posts = get_user_meta($current_user_id, 'arm_user_post_ids', true);
+                    $user_posts = arm_get_user_meta($current_user_id, 'arm_user_post_ids', true);
                     $user_posts = !empty($user_posts) ? $user_posts : array();    
 
                     if(!empty($current_user_plan_ids) && !empty($user_posts) && empty($args['is_arm_paid_post']) )
@@ -2547,9 +2690,9 @@ if (!class_exists('ARM_membership_setup')) {
                     $current_plan_data = array();
                     if (!empty($current_user_plan_ids)) {
                         $current_user_plan = current($current_user_plan_ids);
-                        $current_plan_data = get_user_meta($current_user_id, 'arm_user_plan_' . $current_user_plan, true);
+                        $current_plan_data = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $current_user_plan, true);
                     }
-                    $setup_name = (!empty($setup_data['setup_name'])) ? stripslashes($setup_data['setup_name']) : '';
+                    $setup_name = (!empty($setup_data['setup_name'])) ? wp_unslash($setup_data['setup_name']) : '';
                     $button_labels = $setup_data['setup_labels']['button_labels'];
                     $submit_btn = (!empty($button_labels['submit'])) ? $button_labels['submit'] : esc_html__('Submit', 'ARMember');
                     $setup_modules = $setup_data['setup_modules'];
@@ -2593,15 +2736,15 @@ if (!class_exists('ARM_membership_setup')) {
                     } else {
                         $selected_plan_id = $user_selected_plan;
                     }
-                    if (!empty($_REQUEST['subscription_plan']) && $_REQUEST['subscription_plan'] != 0) {
-                        $selected_plan_id = intval($_REQUEST['subscription_plan']);
+                    if (!empty($_REQUEST['subscription_plan']) && $_REQUEST['subscription_plan'] != 0) { //phpcs:ignore
+                        $selected_plan_id = intval($_REQUEST['subscription_plan']); //phpcs:ignore
                     }
                     if (!empty($args['subscription_plan']) && $args['subscription_plan'] != 0) {
                         $selected_plan_id = $args['subscription_plan'];
                     }
                     $isHidePlans = false;
                     if (!empty($selected_plan_id) && $selected_plan_id != 0) {
-                        if (!empty($_REQUEST['hide_plans']) && $_REQUEST['hide_plans'] == 1) {
+                        if (!empty($_REQUEST['hide_plans']) && $_REQUEST['hide_plans'] == 1) { //phpcs:ignore
                             $isHidePlans = true;
                         }
                         if (!empty($args['hide_plans']) && $args['hide_plans'] == 1) {
@@ -2644,7 +2787,7 @@ if (!class_exists('ARM_membership_setup')) {
                             }
                             $GLOBALS['arm_setup_form_settings'][$modules['forms']] = $form_settings;
                         }
-                        $form_settings = (!empty($form_settings)) ? maybe_unserialize($form_settings) : array();
+                        $form_settings = (!empty($form_settings)) ? arm_maybe_unserialize($form_settings) : array();
                     }
                     $plan_payment_cycles = array();
                     $all_global_settings = $arm_global_settings->arm_get_all_global_settings();
@@ -2684,13 +2827,13 @@ if (!class_exists('ARM_membership_setup')) {
                                         if (!empty($current_user_plan_ids)) {
                                             $plan_name_array = array();
                                             foreach ($current_user_plan_ids as $plan_id) {
-                                                $planData = get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
-                                                $arm_user_selected_payment_mode = $planData['arm_payment_mode'];
+                                                $planData = arm_get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
+                                                $arm_user_selected_payment_mode = !empty($planData['arm_payment_mode']) ? $planData['arm_payment_mode'] : 'manual';
                                                 $arm_user_current_plan_detail = $planData['arm_current_plan_detail'];
                                                 if(isset($arm_user_current_plan_detail['arm_subscription_plan_name'])){
                                                     $arm_user_current_plan_detail['arm_subscription_plan_name'] = apply_filters('arm_modify_membership_plan_name_external',$arm_user_current_plan_detail['arm_subscription_plan_name'],$plan_id);
                                                 }
-                                                $plan_name_array[] = isset($arm_user_current_plan_detail['arm_subscription_plan_name']) ? stripslashes($arm_user_current_plan_detail['arm_subscription_plan_name']) : '';
+                                                $plan_name_array[] = isset($arm_user_current_plan_detail['arm_subscription_plan_name']) ? wp_unslash($arm_user_current_plan_detail['arm_subscription_plan_name']) : '';
                                                 $plan_id_array[] = $plan_id;
 
                                                 $curPlanDetail = $planData['arm_current_plan_detail'];
@@ -3003,6 +3146,9 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                         $arm_plan_amount = $arm_payment_gateways->arm_amount_set_separator($global_currency, $planObj->amount);
                                                         $arm_plan_amount = $planObj->amount = apply_filters('arm_modify_secondary_amount_outside',  $arm_plan_amount, $plan_data);
+
+                                                        $trial_amount = apply_filters('arm_modify_trial_amount_for_payment_gateway',  $trial_amount, $plan_data);
+
                                                         $planInputAttr = ' data-type="' . esc_attr($plan_type) . '" data-plan_name="' . esc_attr($planObj->name) . '" data-amt="' . esc_attr($arm_plan_amount) . '" data-recurring="' . esc_attr($payment_type) . '" data-is_trial="' . esc_attr($is_trial) . '" data-trial_amt="' . esc_attr($trial_amount) . '" data-allowed_gateways=\'' . esc_attr($data_allowed_payment_gateways) . '\' data-plan_text="' . htmlentities($planText) . '" aria-label ="'.$planObj->name.' '.$arm_plan_amount.'"';
 
                                                         $count_total_cycle = 0;
@@ -3031,7 +3177,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                         
                                                         //$module_content .='<option value="' . $plan_id . '" class="armMDOption armSelectOption' . $setup_modules['modules']['forms'] . '" ' . $planInputAttr . ' ' . $plan_checked . '>' . $planObj->name . ' (' . $planObj->plan_price(false) . ')</option>';
-                                                        $plan_option_label = $planObj->name . '(' . strip_tags($planObj->plan_price(false)) . ')';
+                                                        $plan_option_label = $planObj->name . '(' . strip_tags($planObj->plan_price(false)) . ')'; //phpcs:ignore
                                                         if(!empty($plan_checked))
                                                         {
                                                             $plan_option_label_selected = $plan_option_label;
@@ -3093,7 +3239,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $plan_options = $planObj->options;
 
                                                         if (is_user_logged_in()) {
-                                                            if ($arm_user_old_plan == $plan_id) {
+                                                            if ($arm_user_old_plan == $plan_id && empty($args['is_arm_paid_post']) && $planObj->is_recurring()) {
                                                                 $arm_user_payment_cycles = (isset($arm_user_old_plan_options['payment_cycles']) && !empty($arm_user_old_plan_options['payment_cycles'])) ? $arm_user_old_plan_options['payment_cycles'] : array();
                                                                 if (empty($arm_user_payment_cycles)) {
                                                                     $plan_amount = $planObj->amount;
@@ -3232,6 +3378,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $data_allowed_payment_gateways = json_encode($allowed_payment_gateways_);
                                                         $arm_plan_amount = $arm_payment_gateways->arm_amount_set_separator($global_currency, $planObj->amount);
                                                         $arm_plan_amount = $planObj->amount = apply_filters('arm_modify_secondary_amount_outside', $arm_plan_amount,  $plan_data);
+                                                        $trial_amount = apply_filters('arm_modify_trial_amount_for_payment_gateway',  $trial_amount, $plan_data);
                                                         $planInputAttr = ' data-type="' . esc_attr($plan_type) . '" data-plan_name="' . esc_attr($planObj->name) . '" data-amt="' . esc_attr($arm_plan_amount) . '" data-recurring="' . esc_attr($payment_type) . '" data-is_trial="' . esc_attr($is_trial) . '" data-trial_amt="' . esc_attr($trial_amount) . '"  data-allowed_gateways=\'' . esc_attr($data_allowed_payment_gateways) . '\' data-plan_text="' . htmlentities($planText) . '" aria-label ="'.$planObj->name.' '.$arm_plan_amount.'"';
 
 
@@ -3382,7 +3529,7 @@ if (!class_exists('ARM_membership_setup')) {
                             case 'note':
                                 if (isset($setup_modules['note']) && !empty($setup_modules['note'])) {
                                     $module_content .= '<div class="arm_module_note_container arm_module_box">';
-                                    $module_content .= apply_filters('the_content', stripslashes($setup_modules['note']));
+                                    $module_content .= apply_filters('the_content', wp_unslash($setup_modules['note']));
                                     $module_content .= '</div>';
                                 }
                                 break;
@@ -3575,7 +3722,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                     $arm_paymentg_cycle_amount = (isset($arm_cycle_data['cycle_amount'])) ? $arm_payment_gateways->arm_amount_set_separator($global_currency, $arm_cycle_data['cycle_amount']) : 0;
                                                     $arm_paymentg_cycle_amount = apply_filters('arm_modify_secondary_amount_outside', $arm_paymentg_cycle_amount, $arm_cycle_data);
 
-                                                    $arm_paymentg_cycle_label = (isset($arm_cycle_data['cycle_label'])) ? stripslashes($arm_cycle_data['cycle_label']) : '';
+                                                    $arm_paymentg_cycle_label = (isset($arm_cycle_data['cycle_label'])) ? wp_unslash($arm_cycle_data['cycle_label']) : '';
 
                                                     $cycle_planInputAttr = '';
                                                     if($arm_pro_ration_feature->isProRationFeature && is_user_logged_in())
@@ -3715,8 +3862,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                             case 'paypal':
                                                                 break;
                                                             case 'stripe':
-                                                                    $pg_fields .= apply_filters( 'arm_stripe_payment_method_fields', $pg_fields, $pg, $pg_options,$setup_data,$payment_gateway_skin,$form_settings);                                                                   
-                                                                    
+                                                                $pg_fields .= apply_filters( 'arm_stripe_payment_method_fields', $pg_fields, $pg, $pg_options,$setup_data,$payment_gateway_skin,$form_settings);
                                                                 $hide_cc_fields = apply_filters( 'arm_hide_cc_fields', false, $pg, $pg_options );
                                                                 if( false == $hide_cc_fields ){
                                                                     $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_stripe ' . esc_attr($display_block) . ' arm-form-container">';
@@ -3738,7 +3884,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                             case 'bank_transfer':
                                                                 if (isset($pg_options['note']) && !empty($pg_options['note'])) {
                                                                     $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_bank_transfer ' . esc_attr($display_block) . ' arm-form-container">';
-                                                                    $pg_fields .= '<div class="arm_bank_transfer_note_container">' . stripslashes(nl2br($pg_options['note'])) . '</div></div>';
+                                                                    $pg_fields .= '<div class="arm_bank_transfer_note_container">' . wp_unslash(nl2br($pg_options['note'])) . '</div></div>';
                                                                 }
                                                                 $bt_fields = isset($pg_options['fields']) ? $pg_options['fields'] : array();
                                                                 if(isset($bt_fields['transaction_id']) || isset($bt_fields['bank_name']) || isset($bt_fields['account_name']) || isset($bt_fields['additional_info']) || isset($bt_fields['transfer_mode']) ){
@@ -3860,7 +4006,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                                 break;
                                                             case 'stripe':
 
-                                                                    $pg_fields .= apply_filters( 'arm_stripe_payment_method_fields', $pg_fields, $pg, $pg_options,$setup_data,$payment_gateway_skin,$form_settings);
+                                                                $pg_fields .= apply_filters( 'arm_stripe_payment_method_fields', $pg_fields, $pg, $pg_options,$setup_data,$payment_gateway_skin,$form_settings);
                                                                 $hide_cc_fields = apply_filters( 'arm_hide_cc_fields', false, $pg, $pg_options );
                                                                 if( false == $hide_cc_fields ){
                                                                     $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_stripe ' . esc_attr($display_block) . ' arm-form-container">';
@@ -3882,7 +4028,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                             case 'bank_transfer':
                                                                 if (isset($pg_options['note']) && !empty($pg_options['note'])) {
                                                                     $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_bank_transfer ' . esc_attr($display_block) . ' arm-form-container">';
-                                                                    $pg_fields .= '<div class="arm_bank_transfer_note_container">' . stripslashes(nl2br($pg_options['note'])) . '</div></div>';
+                                                                    $pg_fields .= '<div class="arm_bank_transfer_note_container">' . wp_unslash(nl2br($pg_options['note'])) . '</div></div>';
                                                                 }
                                                                 $bt_fields = isset($pg_options['fields']) ? $pg_options['fields'] : array();
                                                                 if(isset($bt_fields['transaction_id']) || isset($bt_fields['bank_name']) || isset($bt_fields['account_name']) || isset($bt_fields['additional_info']) || isset($bt_fields['transfer_mode'])){
@@ -4002,7 +4148,7 @@ if (!class_exists('ARM_membership_setup')) {
                                     if (isset($setup_data['setup_labels']['summary_text']) && !empty($setup_data['setup_labels']['summary_text'])) {
                                         $currency_position = $arm_payment_gateways->arm_currency_symbol_position($global_currency);
 
-                                        $setupSummaryText = stripslashes($setup_data['setup_labels']['summary_text']);
+                                        $setupSummaryText = wp_unslash($setup_data['setup_labels']['summary_text']);
 
                                         $arm_plan_currency_prefix = $arm_plan_currency_suffix = "";
                                         if($currency_position == 'prefix')
@@ -4078,14 +4224,6 @@ if (!class_exists('ARM_membership_setup')) {
                     if (!empty($spam_protection))
                     {
                         $captcha_code = arm_generate_captcha_code();
-                        if (!isset($_SESSION['ARM_FILTER_INPUT'])) {
-                            $_SESSION['ARM_FILTER_INPUT'] = array();
-                        }
-                        if (isset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID])) {
-                            unset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID]);
-                        }
-                        $_SESSION['ARM_FILTER_INPUT'][$setupRandomID] = $captcha_code;
-                        $_SESSION['ARM_VALIDATE_SCRIPT'] = true;
                         $form_attr .= ' data-submission-key="' . esc_attr($captcha_code) . '" ';
                     }
 
@@ -4168,7 +4306,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $arm_loader_url = MEMBERSHIPLITE_IMAGES_DIR . "/loader.svg";
                     $arm_loader_img = $wp_filesystem->get_contents($arm_loader_url);
 
-                    $content .= '<button type="submit" name="ARMSETUPSUBMIT" class="arm_setup_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(stripslashes($submit_btn)) . '</button>';
+                    $content .= '<button type="submit" name="ARMSETUPSUBMIT" class="arm_setup_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(wp_unslash($submit_btn)) . '</button>';
                     $content .= '</div>';
                     $content .= '</div>';
                     $content .= '</div>';
@@ -4253,7 +4391,6 @@ if (!class_exists('ARM_membership_setup')) {
 
         function arm_setup_shortcode_func($atts, $content = "") {
             global $wp, $wpdb, $current_user, $ARMember, $arm_member_forms, $arm_global_settings, $arm_payment_gateways, $arm_manage_coupons, $arm_subscription_plans, $bpopup_loaded, $ARMSPAMFILEURL, $arm_pro_ration_feature,$is_multiple_membership_feature;
-            $ARMember->arm_session_start();
             /* ====================/.Begin Set Shortcode Attributes./==================== */
             $defaults = array(
                 'id' => 0, /* Membership Setup Wizard ID */
@@ -4296,10 +4433,15 @@ if (!class_exists('ARM_membership_setup')) {
             /* ====================/.End Set Shortcode Attributes./==================== */
             if ((!empty($args['id']) && $args['id'] != 0) || ($isPreview && !empty($args['setup_data']))) {
 
-                $setupID = $args['id'];
+                $setupID = intval($args['id']);
                 if ($isPreview && !empty($args['setup_data'])) {
-                    $setup_data = maybe_unserialize($args['setup_data']);
-                    $setup_data['arm_setup_labels'] = $setup_data['setup_labels'];
+                    $setup_data = arm_maybe_unserialize($args['setup_data']);
+                    if(!empty($setup_data) && is_array($setup_data)) {
+                        $setup_data['arm_setup_labels'] = $setup_data['setup_labels'];
+                    }
+                    else {
+                        $setup_data = $this->arm_get_membership_setup($setupID);
+                    }
                 } else {
                     $setup_data = $this->arm_get_membership_setup($setupID);
                 }
@@ -4313,10 +4455,10 @@ if (!class_exists('ARM_membership_setup')) {
                     $setupRandomID = $setupID . '_' . arm_generate_random_code();
                     $global_currency = $arm_payment_gateways->arm_get_global_currency();
                     $current_user_id = get_current_user_id();
-                    $current_user_plan_ids = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                    $current_user_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                     $current_user_plan_ids = !empty($current_user_plan_ids) ? $current_user_plan_ids : array();
                     
-                    $user_posts = get_user_meta($current_user_id, 'arm_user_post_ids', true);
+                    $user_posts = arm_get_user_meta($current_user_id, 'arm_user_post_ids', true);
                     $user_posts = !empty($user_posts) ? $user_posts : array();    
                     
                     if(!empty($current_user_plan_ids) && !empty($user_posts))
@@ -4338,16 +4480,17 @@ if (!class_exists('ARM_membership_setup')) {
                     $current_plan_data = array();
                     if (!empty($current_user_plan_ids)) {
                         $current_user_plan = current($current_user_plan_ids);
-                        $current_plan_data = get_user_meta($current_user_id, 'arm_user_plan_' . $current_user_plan, true);
+                        $current_plan_data = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $current_user_plan, true);
                     }
-                    $setup_name = (!empty($setup_data['setup_name'])) ? stripslashes($setup_data['setup_name']) : '';
+                    $setup_name = (!empty($setup_data['setup_name'])) ? wp_unslash($setup_data['setup_name']) : '';
                     $button_labels = $setup_data['setup_labels']['button_labels'];
                     $submit_btn = (!empty($button_labels['submit'])) ? $button_labels['submit'] : esc_html__('Submit', 'ARMember');
                     $setup_modules = $setup_data['setup_modules'];
                     $user_selected_plan = isset($setup_modules['selected_plan']) ? $setup_modules['selected_plan'] : "";
                     $modules = $setup_modules['modules'];
+                    $modules = apply_filters('arm_setup_modules_before_shortcode', $modules, $setupID, $setup_data);
                     $setup_style = isset($setup_modules['style']) ? $setup_modules['style'] : array();
-                    $setup_type = (!empty($setup_data['setup_type'])) ? stripslashes($setup_data['setup_type']) : 0;
+                    $setup_type = (!empty($setup_data['setup_type'])) ? wp_unslash($setup_data['setup_type']) : 0;
                     
                     $tax_percentage = 0;
                     $enable_tax = isset($general_settings['enable_tax']) ? $general_settings['enable_tax'] : 0;
@@ -4402,14 +4545,14 @@ if (!class_exists('ARM_membership_setup')) {
                     } else {
                         $selected_plan_id = $user_selected_plan;
                     }
-                    if (!empty($_REQUEST['subscription_plan']) && $_REQUEST['subscription_plan'] != 0) {
-                        $selected_plan_id = intval($_REQUEST['subscription_plan']);
+                    if (!empty($_REQUEST['subscription_plan']) && $_REQUEST['subscription_plan'] != 0) { //phpcs:ignore
+                        $selected_plan_id = intval($_REQUEST['subscription_plan']); //phpcs:ignore
                     }
 
                     
                     $selected_payment_duration = 1;
-                    if (!empty($_REQUEST['payment_duration']) && $_REQUEST['payment_duration'] != 0) {
-                        $selected_payment_duration = intval($_REQUEST['payment_duration']);
+                    if (!empty($_REQUEST['payment_duration']) && $_REQUEST['payment_duration'] != 0) { //phpcs:ignore
+                        $selected_payment_duration = intval($_REQUEST['payment_duration']); //phpcs:ignore
                     }
                     if (!empty($args['subscription_plan']) && $args['subscription_plan'] != 0) {
                         $selected_plan_id = $args['subscription_plan'];
@@ -4420,7 +4563,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                     $isHidePlans = false;
                     if (!empty($selected_plan_id) && $selected_plan_id != 0) {
-                        if (!empty($_REQUEST['hide_plans']) && $_REQUEST['hide_plans'] == 1) {
+                        if (!empty($_REQUEST['hide_plans']) && $_REQUEST['hide_plans'] == 1) { //phpcs:ignore
                             $isHidePlans = true;
                         }
                         if (!empty($args['hide_plans']) && $args['hide_plans'] == 1) {
@@ -4474,13 +4617,14 @@ if (!class_exists('ARM_membership_setup')) {
                         }
                         $GLOBALS['arm_setup_form_settings'][$modules['forms']] = $form_settings;
                     }
-                    $form_settings = (!empty($form_settings)) ? maybe_unserialize($form_settings) : array();
+                    $form_settings = (!empty($form_settings)) ? arm_maybe_unserialize($form_settings) : array();
                     $form_style = $form_settings['style']['form_layout'];
 
                     $ARMember->set_front_css(false,$form_style);
                 }
                 
                 do_action('arm_before_render_membership_setup_form', $setup_data, $args);
+                $saved_setup_data = $setup_data;
 
                 $plan_payment_cycles = array();
                 foreach ($module_order as $module => $order) {
@@ -4513,14 +4657,14 @@ if (!class_exists('ARM_membership_setup')) {
                                         if (!empty($current_user_plan_ids)) {
                                             $plan_name_array = array();
                                             foreach ($current_user_plan_ids as $plan_id) {
-                                                $planData = get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
+                                                $planData = arm_get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
                                                 $arm_user_selected_payment_mode = !empty($planData['arm_payment_mode']) ? $planData['arm_payment_mode'] : 'manual';
                                                 $arm_user_current_plan_detail = !empty($planData['arm_current_plan_detail']) ? $planData['arm_current_plan_detail'] : array();
                                                 $arm_user_current_plan_detail = apply_filters('arm_modify_membership_plan_info_external', $arm_user_current_plan_detail);
                                                 if(isset($arm_user_current_plan_detail['arm_subscription_plan_name'])){
                                                     $arm_user_current_plan_detail['arm_subscription_plan_name'] = apply_filters('arm_modify_membership_plan_name_external',$arm_user_current_plan_detail['arm_subscription_plan_name'],$plan_id);
                                                 }
-                                                $plan_name_array[] = isset($arm_user_current_plan_detail['arm_subscription_plan_name']) ? stripslashes($arm_user_current_plan_detail['arm_subscription_plan_name']) : '';
+                                                $plan_name_array[] = isset($arm_user_current_plan_detail['arm_subscription_plan_name']) ? wp_unslash($arm_user_current_plan_detail['arm_subscription_plan_name']) : '';
                                                 $plan_id_array[] = $plan_id;
 
                                                 $curPlanDetail = !empty($planData['arm_current_plan_detail']) ? $planData['arm_current_plan_detail'] : array();
@@ -4862,6 +5006,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                         $arm_plan_amount = $arm_payment_gateways->arm_amount_set_separator($global_currency, $planObj->amount);
                                                         $arm_plan_amount = $planObj->amount = apply_filters('arm_modify_secondary_payment_amount_outside',  $arm_plan_amount, $plan_data);
+                                                        $trial_amount = apply_filters('arm_modify_trial_amount_for_payment_gateway',  $trial_amount, $plan_data);
                                                         $planInputAttr = ' data-type="' . esc_attr($plan_type) . '" data-plan_name="' . esc_attr($planObj->name) . '" data-amt="' . esc_attr($arm_plan_amount) . '" data-recurring="' . esc_attr($payment_type) . '" data-is_trial="' . esc_attr($is_trial) . '" data-trial_amt="' . esc_attr($trial_amount) . '" data-allowed_gateways=\'' . esc_attr($data_allowed_payment_gateways) . '\' data-plan_text="' . htmlentities($planText) . '" aria-label ="'.$planObj->name.' '.$arm_plan_amount.'"';
 
                                                         $count_total_cycle = 0;
@@ -4890,7 +5035,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                                         
                                                         //$module_content .='<option value="' . $plan_id . '" class="armMDOption armSelectOption' . $setup_modules['modules']['forms'] . '" ' . $planInputAttr . ' ' . $plan_checked . '>' . $planObj->name . ' (' . $planObj->plan_price(false) . ')</option>';
-                                                        $plan_option_label = $planObj->name . '(' . strip_tags($planObj->plan_price(false)) . ')';
+                                                        $plan_option_label = $planObj->name . '(' . strip_tags($planObj->plan_price(false)) . ')'; //phpcs:ignore
                                                         if(!empty($plan_checked))
                                                         {
                                                             $plan_option_label_selected = $plan_option_label;
@@ -5091,10 +5236,13 @@ if (!class_exists('ARM_membership_setup')) {
                                                         $allowed_payment_gateways_['bank_transfer'] = "1";
                                                         $allowed_payment_gateways_['2checkout'] = "1";
                                                         $allowed_payment_gateways_['authorize_net'] = "1";
-                                                        $allowed_payment_gateways_ = apply_filters('arm_allowed_payment_gateways', $allowed_payment_gateways_, $planObj, $plan_options);
+                                                        $allowed_payment_gateways_ = apply_filters('arm_allowed_payment_gateways', $allowed_payment_gateways_, $planObj, $plan_options);                                                       
                                                         $data_allowed_payment_gateways = json_encode($allowed_payment_gateways_);
                                                         $arm_plan_amount = $arm_payment_gateways->arm_amount_set_separator($global_currency, $planObj->amount);
+
                                                         $arm_plan_amount = $planObj->amount = apply_filters('arm_modify_secondary_amount_outside', $arm_plan_amount, $plan_data);
+                                                        
+                                                        $trial_amount = apply_filters('arm_modify_trial_amount_for_payment_gateway',  $trial_amount,$plan_data);
 
                                                         $planInputAttr = ' data-type="' . esc_attr($plan_type) . '" data-plan_name="' . esc_attr($planObj->name) . '" data-amt="' . esc_attr($arm_plan_amount) . '" data-recurring="' . esc_attr($payment_type) . '" data-is_trial="' . esc_attr($is_trial) . '" data-trial_amt="' . esc_attr($trial_amount) . '"  data-allowed_gateways=\'' . esc_attr($data_allowed_payment_gateways) . '\' data-plan_text="' . htmlentities($planText) . '" aria-label ="'.$planObj->name.' '.$arm_plan_amount.'"';
 
@@ -5240,7 +5388,7 @@ if (!class_exists('ARM_membership_setup')) {
                                   $module_content .=  '<div class="arm-df__form-field-wrap_submit arm-df__form-field-wrap" id="arm_setup_form_input_container' . esc_attr($setupID) . '">';
                               
                                 
-                                  $module_content .=   '<button type="button" class="arm-df__form-control-submit-btn arm_material_input ' . esc_attr($btn_style_class) . '" data-id="arm_setup_two_step_next">' . html_entity_decode(stripslashes($next_button_label)) . '</button>';
+                                  $module_content .=   '<button type="button" class="arm-df__form-control-submit-btn arm_material_input ' . esc_attr($btn_style_class) . '" data-id="arm_setup_two_step_next">' . html_entity_decode(wp_unslash($next_button_label)) . '</button>';
                                   $module_content .=  '</div>';
                                   $module_content .=  '</div>';
                                   $module_content .=  '</div>';
@@ -5254,7 +5402,7 @@ if (!class_exists('ARM_membership_setup')) {
                                   $module_content .=  '<div class="arm-df__form-field-wrap_submit arm-df__form-field-wrap" id="arm_setup_form_input_container' . esc_attr($setupID) . '">';
                               
                                 
-                                  $module_content .=   '<button type="button" class="arm-df__form-control-submit-btn arm_material_input ' . esc_attr($btn_style_class) . '" data-id="arm_setup_two_step_previous">' . html_entity_decode(stripslashes($previuos_button_label)) . '</button>';
+                                  $module_content .=   '<button type="button" class="arm-df__form-control-submit-btn arm_material_input ' . esc_attr($btn_style_class) . '" data-id="arm_setup_two_step_previous">' . html_entity_decode(wp_unslash($previuos_button_label)) . '</button>';
                                   $module_content .=  '</div>';
                                   $module_content .=  '</div>';
                                   $module_content .=  '</div>';
@@ -5297,7 +5445,7 @@ if (!class_exists('ARM_membership_setup')) {
                             case 'note':
                                 if (isset($setup_modules['note']) && !empty($setup_modules['note'])) {
                                     $module_content .= '<div class="arm_module_note_main_container'.esc_attr($arm_two_step_class).'"><div class="arm_module_note_container arm_module_box">';
-                                    $module_content .= apply_filters('the_content', stripslashes($setup_modules['note']));
+                                    $module_content .= apply_filters('the_content', wp_unslash($setup_modules['note']));
                                     $module_content .= '</div></div>';
                                 }
                                 break;
@@ -5340,7 +5488,7 @@ if (!class_exists('ARM_membership_setup')) {
                                         }
 
                                         if (in_array($payment_cycle_plan_id, $current_user_plan_ids) ) {
-                                          $current_plan_data = get_user_meta($current_user_id, 'arm_user_plan_' . $payment_cycle_plan_id, true);
+                                          $current_plan_data = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $payment_cycle_plan_id, true);
 
                                             $arm_user_selected_payment_cycle = (isset($current_plan_data['arm_payment_cycle']) && !empty($current_plan_data['arm_payment_cycle'])) ? $current_plan_data['arm_payment_cycle'] : 0;
                                         }
@@ -5503,7 +5651,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                     
                                                     $arm_paymentg_cycle_amount = apply_filters('arm_modify_secondary_payment_amount_for_primary_currency_outside', $arm_paymentg_cycle_amount, $arm_cycle_data);
 
-                                                    $arm_paymentg_cycle_label = (isset($arm_cycle_data['cycle_label'])) ? stripslashes($arm_cycle_data['cycle_label']) : '';
+                                                    $arm_paymentg_cycle_label = (isset($arm_cycle_data['cycle_label'])) ? wp_unslash($arm_cycle_data['cycle_label']) : '';
 
                                                    
                                                     $planCycleInputAttr = " data-tax='".esc_attr($tax_percentage)."'";
@@ -5672,7 +5820,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                         case 'bank_transfer':
                                                             if (isset($pg_options['note']) && !empty($pg_options['note'])) {
                                                                 $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_bank_transfer ' . esc_attr($display_block) . ' arm-form-container">';
-                                                                $pg_fields .= '<div class="arm_bank_transfer_note_container">' . stripslashes(nl2br($pg_options['note'])) . '</div></div>';
+                                                                $pg_fields .= '<div class="arm_bank_transfer_note_container">' . wp_unslash(nl2br($pg_options['note'])) . '</div></div>';
                                                             }
                                                             $bt_fields = isset($pg_options['fields']) ? $pg_options['fields'] : array();
                                                             if(isset($bt_fields['transaction_id']) || isset($bt_fields['bank_name']) || isset($bt_fields['account_name']) || isset($bt_fields['additional_info']) || isset($bt_fields['transfer_mode']) ){
@@ -5755,7 +5903,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                             $i = 0;
                                             $module_content_options = $pg_fields = $pg_options_gateway_name = '';      
-					    $module_content .= '<dl class="arm-df__dropdown-control column_level_dd">';                                     
+					    $module_content .= '<dl class="arm-df__dropdown-control column_level_dd">';
 
                                             
 
@@ -5792,6 +5940,8 @@ if (!class_exists('ARM_membership_setup')) {
                                                         case 'paypal':
                                                             break;
                                                         case 'stripe':
+                                                            $stripe_pg_fields = '';
+                                                            $pg_fields .= apply_filters( 'arm_stripe_payment_method_fields', $stripe_pg_fields, $pg, $pg_options,$setup_data,$payment_gateway_skin,$form_settings);
                                                             $hide_cc_fields = apply_filters( 'arm_hide_cc_fields', false, $pg, $pg_options );
                                                             if( false == $hide_cc_fields ){
                                                                 $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_stripe ' . esc_attr($display_block) . ' arm-form-container">';
@@ -5812,7 +5962,7 @@ if (!class_exists('ARM_membership_setup')) {
                                                             break;
                                                         case 'bank_transfer':
                                                             if (isset($pg_options['note']) && !empty($pg_options['note'])) {
-                                                                $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_bank_transfer ' . esc_attr($display_block) . ' arm-form-container"><div class="arm_bank_transfer_note_container">' . stripslashes(nl2br($pg_options['note'])) . '</div></div>';
+                                                                $pg_fields .= '<div class="arm_module_gateway_fields arm_module_gateway_fields_bank_transfer ' . esc_attr($display_block) . ' arm-form-container"><div class="arm_bank_transfer_note_container">' . wp_unslash(nl2br($pg_options['note'])) . '</div></div>';
                                                             }
                                                             $bt_fields = isset($pg_options['fields']) ? $pg_options['fields'] : array();
                                                             if(isset($bt_fields['transaction_id']) || isset($bt_fields['bank_name']) || isset($bt_fields['account_name']) || isset($bt_fields['additional_info']) || isset($bt_fields['transfer_mode']) ){
@@ -5927,7 +6077,7 @@ if (!class_exists('ARM_membership_setup')) {
                                     if (isset($setup_data['setup_labels']['summary_text']) && !empty($setup_data['setup_labels']['summary_text'])) {
                                         $currency_position = $arm_payment_gateways->arm_currency_symbol_position($global_currency);
 
-                                        $setupSummaryText = stripslashes($setup_data['setup_labels']['summary_text']);
+                                        $setupSummaryText = wp_unslash($setup_data['setup_labels']['summary_text']);
                                         $arm_plan_currency_prefix = $arm_plan_currency_suffix = "";
                                         if($currency_position == 'prefix')
                                         {
@@ -6011,14 +6161,6 @@ if (!class_exists('ARM_membership_setup')) {
                     if (!empty($spam_protection))
                     {
                         $captcha_code = arm_generate_captcha_code();
-                        if (!isset($_SESSION['ARM_FILTER_INPUT'])) {
-                            $_SESSION['ARM_FILTER_INPUT'] = array();
-                        }
-                        if (isset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID])) {
-                            unset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID]);
-                        }
-                        $_SESSION['ARM_FILTER_INPUT'][$setupRandomID] = $captcha_code;
-                        $_SESSION['ARM_VALIDATE_SCRIPT'] = true;
                         $form_attr = ' data-submission-key="' . $captcha_code . '" ';
                     }
 
@@ -6045,6 +6187,8 @@ if (!class_exists('ARM_membership_setup')) {
                     if ($args['hide_title'] == false && $args['popup'] == false) {
                         $content .= '<h3 class="arm_setup_form_title">' . $setup_name . '</h3>';
                     }
+                    $arm_before_setup_form_inner_html = '';
+                    $content .= apply_filters('arm_before_setup_form_inner_container', $arm_before_setup_form_inner_html, $saved_setup_data, $atts);
                     $content .= '<input type="hidden" name="setup_id" value="' . esc_attr($setupID) . '" data-id="arm_setup_id"/>';
                     $content .= '<input type="hidden" name="setup_action" value="membership_setup"/>';
                     $tax_display_type = (!empty($general_settings['arm_tax_include_exclude_flag']) && !empty($general_settings['arm_tax_include_exclude_flag']) ) ? 1 : 0;
@@ -6107,7 +6251,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $arm_loader_url = MEMBERSHIPLITE_IMAGES_DIR . "/loader.svg";
                     $arm_loader_img = $wp_filesystem->get_contents($arm_loader_url);
 
-                    $content .= '<button type="submit" name="ARMSETUPSUBMIT" class="arm_setup_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(stripslashes($submit_btn)) . '</button>';
+                    $content .= '<button type="submit" name="ARMSETUPSUBMIT" class="arm_setup_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(wp_unslash($submit_btn)) . '</button>';
 
                     if (current_user_can('administrator')) {
                         $arm_default_common_messages = $arm_global_settings->arm_default_common_messages();
@@ -6124,7 +6268,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $content .= '</div>';
 
                     /*Add login link in signup form*/
-                    $login_link_label = (isset($form_settings['login_link_label'])) ? stripslashes($form_settings['login_link_label']) : esc_html__('Login', 'ARMember');
+                    $login_link_label = (isset($form_settings['login_link_label'])) ? wp_unslash($form_settings['login_link_label']) : esc_html__('Login', 'ARMember');
 
                     
                     $show_login_link = (isset($form_settings['show_login_link'])) ? $form_settings['show_login_link'] : 0;
@@ -6324,8 +6468,8 @@ if (!class_exists('ARM_membership_setup')) {
                         global $wpdb;
                         $country_tax_amount = isset($general_settings['arm_country_tax_val']) ? $general_settings['arm_country_tax_val'] : '';
                         if(!empty($country_tax_amount)) {
-                            $country_tax_amount = maybe_unserialize($country_tax_amount);
-                            $country_tax_field_opts = maybe_unserialize($country_tax_field_opts);
+                            $country_tax_amount = arm_maybe_unserialize($country_tax_amount);
+                            $country_tax_field_opts = arm_maybe_unserialize($country_tax_field_opts);
                             $return_arr["tax_type"] = $tax_type;
                             $return_arr["country_tax_field"] = $country_tax_field;
                             $return_arr["country_tax_field_opts_json"] = json_encode($country_tax_field_opts);
@@ -6346,7 +6490,8 @@ if (!class_exists('ARM_membership_setup')) {
                             }
                             else if(!empty($form_id) && ctype_digit($form_id)) {
                                 global $arm_member_forms;
-                                $form_field_opt = $arm_member_forms->arm_get_field_option_by_meta($country_tax_field, $form_id);
+                                $arm_form_id_field_cap_check = false;
+                                $form_field_opt = $arm_member_forms->arm_get_field_option_by_meta($country_tax_field, $form_id, $arm_form_id_field_cap_check);
                                 if(!empty($form_field_opt) && !empty($form_field_opt["default_val"]) ) {
                                     $default_opt = $form_field_opt["default_val"];
                                     if(in_array($default_opt, $country_tax_field_opts)) {
@@ -6418,6 +6563,12 @@ if (!class_exists('ARM_membership_setup')) {
             $setup_content_width = ($setup_style['content_width'] == 0 && $setup_style['content_width'] != '') ? '800' : $setup_style['content_width'];
             $setup_content_width = ($setup_content_width == '') ? 'auto' : $setup_content_width.'px';
             $setup_font_family = ($setup_style['font_family'] != 'inherit') ? 'font-family: '.$setup_style['font_family'].', sans-serif, \'Trebuchet MS\';' : '';
+
+            $setup_title_font_size = ( ! empty( $setup_style['title_font_size'] ) && intval( $setup_style['title_font_size'] ) > 0 ) ? intval( $setup_style['title_font_size'] ) : 24;
+            $setup_description_font_size = ( ! empty( $setup_style['description_font_size'] ) && intval( $setup_style['description_font_size'] ) > 0 ) ? intval( $setup_style['description_font_size'] ) : 16;
+            $setup_price_font_size = ( ! empty( $setup_style['price_font_size'] ) && intval( $setup_style['price_font_size'] ) > 0 ) ? intval( $setup_style['price_font_size'] ) : 30;
+            $setup_summary_font_size = ( ! empty( $setup_style['summary_font_size'] ) && intval( $setup_style['summary_font_size'] ) > 0 ) ? intval( $setup_style['summary_font_size'] ) : 15;
+
             $setup_css = '
                     .arm_setup_form_' . $setupid . '.arm-default-form:not(.arm_admin_member_form){
                         width: ' . $setup_content_width . ';
@@ -6427,14 +6578,14 @@ if (!class_exists('ARM_membership_setup')) {
                     .arm_setup_form_' . $setupid . ' .arm_setup_section_title_wrapper{
                         ' . $setup_font_family . '
                         font-size: 20px !important;
-                        font-size: ' . ($setup_style['title_font_size'] + 2) . 'px !important;
+                        font-size: ' . ($setup_title_font_size + 2) . 'px !important;
                         color: ' . $setup_style['plan_title_font_color'] . ';
                         font-weight: normal;
                     }
                     
                     .arm_setup_form_' . $setupid . ' .arm_payment_mode_label{
                         ' . $setup_font_family . '
-                        font-size: ' . $setup_style['description_font_size'] . 'px !important;
+                        font-size: ' . $setup_description_font_size . 'px !important;
                         color: ' . $setup_style['plan_desc_font_color'] . ';
                         font-weight : normal;
                     }
@@ -6442,7 +6593,7 @@ if (!class_exists('ARM_membership_setup')) {
                     .arm_setup_form_' . $setupid . ' .arm_setup_column_item .arm_module_gateway_name,
                     .arm_setup_form_' . $setupid . ' .arm_setup_column_item .arm_module_payment_cycle_name{
                         ' . $setup_font_family . '
-                        font-size: ' . $setup_style['title_font_size'] . 'px !important;
+                        font-size: ' . $setup_title_font_size . 'px !important;
                         color: ' . $setup_style['plan_title_font_color'] . ' !important;
                         ' . $title_font_style . '
                     }
@@ -6452,7 +6603,7 @@ if (!class_exists('ARM_membership_setup')) {
                     }
                     .arm_setup_form_' . $setupid . ' .arm_setup_column_item .arm_module_plan_price{
                         ' . $setup_font_family . '
-                        font-size: ' . $setup_style['price_font_size'] . 'px !important;
+                        font-size: ' . $setup_price_font_size . 'px !important;
                         color: ' . $setup_style['price_font_color'] . ' !important;
                         ' . $price_font_style . '
                     }
@@ -6462,7 +6613,7 @@ if (!class_exists('ARM_membership_setup')) {
                     }
                     .arm_setup_form_' . $setupid . ' .arm_setup_column_item .arm_module_plan_description{
                         ' . $setup_font_family . '
-                        font-size: ' . $setup_style['description_font_size'] . 'px !important;
+                        font-size: ' . $setup_description_font_size . 'px !important;
                         color: ' . $setup_style['plan_desc_font_color'] . ';
                         ' . $description_font_style . '
                     }
@@ -6472,7 +6623,7 @@ if (!class_exists('ARM_membership_setup')) {
                     }
                     .arm_setup_form_' . $setupid . ' .arm_setup_summary_text_container .arm_setup_summary_text{
                         ' . $setup_font_family . '
-                        font-size: ' . $setup_style['summary_font_size'] . 'px !important;
+                        font-size: ' . $setup_summary_font_size . 'px !important;
                         color: ' . $setup_style['summary_font_color'] . ';
                         ' . $summary_font_style . '
                     }
@@ -6650,7 +6801,7 @@ if (!class_exists('ARM_membership_setup')) {
 
             $returnArr = apply_filters('arm_modify_update_plan_form_gateway_selection', $returnArr, $posted_data);
 
-            echo arm_pattern_json_encode($returnArr);
+            echo arm_pattern_json_encode($returnArr); //phpcs:ignore
             exit;
         }
 
@@ -6717,7 +6868,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $planOrderList .= '<li class="arm_membership_setup_sub_li arm_membership_setup_plans_li ' . $planClass . ' '.$add_class.'">';
                     $planOrderList .= '<div class="arm_membership_setup_sortable_icon"></div>';
                     $planOrderList .= '<input type="radio" class="arm_iradio arm_default_user_selected_plan" name="setup_data[setup_modules][selected_plan]" value="' . esc_attr($plan_id) . '" ' . checked($user_selected_plan, $plan_id, false) . ' id="arm_setup_plan_' . esc_attr($plan_id) . '">';
-                    $planOrderList .= '<label for="arm_setup_plan_' . esc_attr($plan_id) . '" class="arm_setup_plan_label">' . $plan['arm_subscription_plan_name'] . '</label>';
+                    $planOrderList .= '<label for="arm_setup_plan_' . esc_attr($plan_id) . '" class="arm_setup_plan_label" title="' . $plan['arm_subscription_plan_name'] . '">' . $plan['arm_subscription_plan_name'] . '</label>';
                     $planOrderList .= '<input type="hidden" name="setup_data[setup_modules][modules][plans_order][' . esc_attr($plan_id) . ']" value="' . esc_attr($pi) . '" class="arm_module_options_order arm_plan_order_inputs" data-plan_id="' . esc_attr($plan_id) . '">';
                     $planOrderList .= '</li>';
                     $pi++;
@@ -6732,7 +6883,7 @@ if (!class_exists('ARM_membership_setup')) {
             $formList = '<li data-label="' . esc_attr__('Select Form', 'ARMember') . '" data-value="">' . esc_html__('Select Form', 'ARMember') . '</li>';
             if (!empty($registerForms)) {
                 foreach ($registerForms as $form) {
-                    $formList .= '<li data-label="' . strip_tags(stripslashes($form['arm_form_label'])) . '" data-value="' . esc_attr($form['arm_form_id']) . '">' . strip_tags(stripslashes($form['arm_form_label'])) . '</li>';
+                    $formList .= '<li data-label="' . strip_tags(wp_unslash($form['arm_form_label'])) . '" data-value="' . esc_attr($form['arm_form_id']) . '">' . strip_tags(wp_unslash($form['arm_form_label'])) . '</li>'; //phpcs:ignore
                 }
             }
             return $formList;
@@ -6810,8 +6961,12 @@ if (!class_exists('ARM_membership_setup')) {
         }
 
         function arm_total_setups() {
-            global $wpdb,$ARMember;
-            $setup_count = $wpdb->get_var("SELECT COUNT(`arm_setup_id`) FROM `" . $ARMember->tbl_arm_membership_setup . "`"); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name and it counts total result no need to prepare
+            global $wpdb,$ARMember; 
+            $setup_count = 0;          
+            $is_table_exists = $wpdb->get_results($wpdb->prepare("SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s LIMIT 1",DB_NAME,$ARMember->tbl_arm_membership_setup)); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
+            if(!empty($is_table_exists)){
+                $setup_count = $wpdb->get_var("SELECT COUNT(`arm_setup_id`) FROM `" . $ARMember->tbl_arm_membership_setup . "`"); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name and it counts total result no need to prepare
+            }
             return $setup_count;
         }
 
@@ -6829,9 +6984,9 @@ if (!class_exists('ARM_membership_setup')) {
                   $GLOBALS['arm_setup_data'][$setup_id] = $setup_data;
                 }
                 if (!empty($setup_data)) {
-                    $setup_data['arm_setup_name'] = (!empty($setup_data['arm_setup_name'])) ? stripslashes($setup_data['arm_setup_name']) : '';
-                    $setup_data['arm_setup_modules'] = maybe_unserialize($setup_data['arm_setup_modules']);
-                    $setup_data['arm_setup_labels'] = maybe_unserialize($setup_data['arm_setup_labels']);
+                    $setup_data['arm_setup_name'] = (!empty($setup_data['arm_setup_name'])) ? wp_unslash($setup_data['arm_setup_name']) : '';
+                    $setup_data['arm_setup_modules'] = arm_maybe_unserialize($setup_data['arm_setup_modules']);
+                    $setup_data['arm_setup_labels'] = arm_maybe_unserialize($setup_data['arm_setup_labels']);
                     $setup_data['setup_name'] = $setup_data['arm_setup_name'];
                     $setup_data['setup_modules'] = $setup_data['arm_setup_modules'];
                     $setup_data['setup_labels'] = $setup_data['arm_setup_labels'];
@@ -6870,7 +7025,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                     // sesion handling
                     if(!empty($_SESSION['arm_file_upload_arr'])){
-                        foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                        foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                             if(isset($setup_labels[$upload_key])){
                                 $base_name = $ARMember->arm_get_basename($setup_labels[$upload_key]);
                                 if(!empty($setup_labels) && !empty($setup_labels[$upload_key]) && (is_string($upload_arr) && $upload_arr!=$base_name) || (is_array($upload_arr) && !in_array($base_name,$upload_arr))){
@@ -6932,7 +7087,7 @@ if (!class_exists('ARM_membership_setup')) {
                         $db_data['arm_status'] = 1;
                         $db_data['arm_created_date'] = current_time( 'mysql' );
                         /* Insert Form Fields. */
-                        $wpdb->insert($ARMember->tbl_arm_membership_setup, $db_data);
+                        $wpdb->insert($ARMember->tbl_arm_membership_setup, $db_data); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
                         $setup_id = $wpdb->insert_id;
                         /* Action After Adding Setup Details */
                         do_action('arm_saved_membership_setup', $setup_id, $db_data, $posted_data);
@@ -7003,7 +7158,7 @@ if (!class_exists('ARM_membership_setup')) {
                                 
                                 $form_action .= '</div>
                         </td><td></td>';
-                        $field_update = $wpdb->update($ARMember->tbl_arm_membership_setup, $db_data, array('arm_setup_id' => $setup_id));
+                        $field_update = $wpdb->update($ARMember->tbl_arm_membership_setup, $db_data, array('arm_setup_id' => $setup_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
                         /* Action After Updating Setup Details */
                         do_action('arm_saved_membership_setup', $setup_id, $db_data, $posted_data);
                         // $ARMember->arm_set_message('success', esc_html__('Membership setup wizard has been updated successfully.', 'ARMember'));
@@ -7012,7 +7167,7 @@ if (!class_exists('ARM_membership_setup')) {
                     }
                 }
             }
-            echo arm_pattern_json_encode( $response );
+            echo arm_pattern_json_encode( $response ); //phpcs:ignore
             die();
         }
 
@@ -7023,7 +7178,7 @@ if (!class_exists('ARM_membership_setup')) {
 
             $ARMember->arm_check_user_cap( $arm_capabilities_global['arm_manage_setups'], '1',1); //phpcs:ignore 
 
-            $setup_id = intval($_REQUEST['id']);
+            $setup_id = intval($_REQUEST['id']); //phpcs:ignore
             $setup_data = $arm_membership_setup->arm_get_membership_setup($setup_id);
             $button_labels = array(
                 'submit' => esc_html__('Submit', 'ARMember'),
@@ -7053,7 +7208,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                 $response = apply_filters( 'arm_setup_form_custom_response', $response );
             }
-            echo arm_pattern_json_encode( $response );
+            echo arm_pattern_json_encode( $response ); //phpcs:ignore
             die();
         }
 
@@ -7069,15 +7224,15 @@ if (!class_exists('ARM_membership_setup')) {
                     if (!current_user_can('arm_manage_setups')) {
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action', 'ARMember');
                     } else {
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_membership_setup, array('arm_setup_id' => $id));
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_membership_setup, array('arm_setup_id' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
                         if ($res_var) {
-                            $message = esc_html__('Setup has been deleted successfully.', 'ARMember');
+                            $message = esc_html__('The setup has been deleted successfully.', 'ARMember');
                         }
                     }
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
@@ -7094,7 +7249,8 @@ if (!class_exists('ARM_membership_setup')) {
         function arm_check_include_js_css($setup_data, $atts) {
             global $ARMember;
             $form_style = "";
-            if(isset($GLOBALS['arm_setup_form_settings'][$setup_data['setup_modules']['modules']['forms']]))
+            $member_forms = !empty($setup_data['setup_modules']['modules']['forms']) ? $setup_data['setup_modules']['modules']['forms'] :  101;
+            if(isset($GLOBALS['arm_setup_form_settings'][$member_forms]))
             {
                 $form_settings = $GLOBALS['arm_setup_form_settings'][$setup_data['setup_modules']['modules']['forms']];
                 $form_style = isset($form_settings['style']['form_layout']) ? $form_settings['style']['form_layout'] : '';
@@ -7175,7 +7331,6 @@ if (!class_exists('ARM_membership_setup')) {
             if(is_user_logged_in()) {
                 global $wpdb, $ARMember, $arm_member_forms, $arm_transaction, $arm_payment_gateways;
                 $arm_capabilities = '';
-                $ARMember->arm_session_start();
                 $ARMember->arm_check_user_cap($arm_capabilities, '0',1); //phpcs:ignore --Reason:Verifying nonce
                 $plan_id = isset($_POST['plan_id']) ? intval($_POST['plan_id']) : '';//phpcs:ignore
                 $setup_id = isset($_POST['setup_id']) ? intval($_POST['setup_id']) : '';//phpcs:ignore
@@ -7183,8 +7338,9 @@ if (!class_exists('ARM_membership_setup')) {
                 $setup_data = $this->arm_get_membership_setup($setup_id);
 
                 $form_in_setup = !empty($setup_data['setup_modules']['modules']['forms']) ? $setup_data['setup_modules']['modules']['forms'] : '';
+                $arm_card_image = !empty($setup_data['arm_setup_labels']['credit_card_logos']) ? $setup_data['arm_setup_labels']['credit_card_logos'] : '';
 
-                $user_form_id = !empty($form_in_setup) ? $form_in_setup : get_user_meta($arm_user_id, 'arm_form_id', true);
+                $user_form_id = !empty($form_in_setup) ? $form_in_setup : arm_get_user_meta($arm_user_id, 'arm_form_id', true);
             
                 $form = new ARM_Form('id', $user_form_id);
 
@@ -7240,7 +7396,7 @@ if (!class_exists('ARM_membership_setup')) {
                 
                     $active_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
                     
-                    $planData = get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
+                    $planData = arm_get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
                     
                     $arm_user_payment_gateway = $planData['arm_user_gateway'];
                     
@@ -7278,14 +7434,6 @@ if (!class_exists('ARM_membership_setup')) {
                     if (!empty($spam_protection))
                     {
                         $captcha_code = arm_generate_captcha_code();
-                        if (!isset($_SESSION['ARM_FILTER_INPUT'])) {
-                            $_SESSION['ARM_FILTER_INPUT'] = array();
-                        }
-                        if (isset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID])) {
-                            unset($_SESSION['ARM_FILTER_INPUT'][$setupRandomID]);
-                        }
-                        $_SESSION['ARM_FILTER_INPUT'][$setupRandomID] = $captcha_code;
-                        $_SESSION['ARM_VALIDATE_SCRIPT'] = true;
                         $form_attr .= ' data-submission-key="' . $captcha_code . '" ';
                     }
                     
@@ -7340,7 +7488,7 @@ if (!class_exists('ARM_membership_setup')) {
                         $arm_loader_url = MEMBERSHIPLITE_IMAGES_DIR . "/loader.svg";
                         $arm_loader_img = $wp_filesystem->get_contents($arm_loader_url);
 
-                        $arm_update_card_form .= '<button type="submit" name="ARMUPDATECARDSUBMIT" class="arm_update_card_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(stripslashes($submit_btn)) . '</button>';
+                        $arm_update_card_form .= '<button type="submit" name="ARMUPDATECARDSUBMIT" class="arm_update_card_submit_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '" ' . $ngClick . '><span class="arm_spinner">' . $arm_loader_img . '</span>' . html_entity_decode(wp_unslash($submit_btn)) . '</button>';
 
                         $arm_update_card_form .= '<button type="button" name="ARMUPDATECARDCANCEL" class="arm_cancel_update_card_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input ' . esc_attr($btn_style_class) . '">' . esc_html__('Cancel', 'ARMember') . '</button>';
 
@@ -7382,7 +7530,7 @@ if (!class_exists('ARM_membership_setup')) {
         function arm_membership_update_card_form_ajax_action($setup_id = 0, $post_data = array())
         {
             global $wp, $wpdb, $arm_slugs, $arm_errors, $ARMember, $arm_payment_gateways, $arm_authorize_net, $arm_global_settings, $arm_stripe;
-            //$ARMember->arm_check_user_cap('',0,1);
+            // $ARMember->arm_check_user_cap('',0,1);
 
             $common_message = $arm_global_settings->common_message;
             $common_message = apply_filters('arm_modify_common_message_settings_externally', $common_message);
@@ -7399,7 +7547,7 @@ if (!class_exists('ARM_membership_setup')) {
                 $plan_id = (!empty($post_data['arm_user_plan_id']) && $post_data['arm_user_plan_id'] != 0) ? intval($post_data['arm_user_plan_id']) : 0;
 
                 $active_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
-                $planData = get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
+                $planData = arm_get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
                 $arm_user_payment_gateway = $planData['arm_user_gateway'];
                 $arm_user_payment_mode = $planData['arm_payment_mode'];
                 $pg_options = $active_gateways[$arm_user_payment_gateway];
@@ -7588,14 +7736,14 @@ if (!class_exists('ARM_membership_setup')) {
 
                     $user_id = !empty($entry_data['arm_user_id']) ? $entry_data['arm_user_id'] : 0;
 
-                    $user_plan_data = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                    $user_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                     $user_plan_data = !empty($user_plan_data) ? $user_plan_data : array();
                     $plan_expiry_date = (isset($user_plan_data['arm_expire_plan']) && !empty($user_plan_data['arm_expire_plan'])) ? $user_plan_data['arm_expire_plan'] : "now";
                     $plan_action = 'renew_subscription';
                     $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $plan_id, $payment_mode);
                     if ($is_recurring_payment) {
                         $plan_action = 'recurring_payment';
-                        $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                        $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                         $oldPlanDetail = $planData['arm_current_plan_detail'];
                         $user_subsdata = $planData['arm_stripe'];
                         if (!empty($oldPlanDetail)) {
@@ -7647,9 +7795,9 @@ if (!class_exists('ARM_membership_setup')) {
                 if(isset($posted_data['arm_pay_thgough_mpayment']) && $posted_data['arm_plan_type']=='recurring' && is_user_logged_in())
                 {
                     $current_user_id = get_current_user_id();
-                    $current_user_plan_ids = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                    $current_user_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                     $current_user_plan_ids = !empty($current_user_plan_ids) ? $current_user_plan_ids : array();
-                    $Current_M_PlanData = get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
+                    $Current_M_PlanData = arm_get_user_meta($current_user_id, 'arm_user_plan_' . $plan_id, true);
                     $Current_M_PlanDetails = (!empty($Current_M_PlanData['arm_current_plan_detail']) && is_array($Current_M_PlanData['arm_current_plan_detail'])) ? $Current_M_PlanData['arm_current_plan_detail'] : array();
                     if (!empty($current_user_plan_ids)) {
                         if(in_array($plan_id, $current_user_plan_ids) && !empty($Current_M_PlanDetails))
@@ -7721,7 +7869,7 @@ if (!class_exists('ARM_membership_setup')) {
                         $arm_return_data['arm_user_email'] = $user_email;
                         $form_id = $entry_data['arm_form_id'];
                         $user_id = $entry_data['arm_user_id'];
-                        $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                        $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                         $return_url = $entry_values['setup_redirect'];
 
                         if (empty($return_url)) {
@@ -7740,7 +7888,7 @@ if (!class_exists('ARM_membership_setup')) {
                         $currency = $arm_payment_gateways->arm_get_global_currency();
 
                         $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                         $planDataDefault = shortcode_atts($defaultPlanData, $userPlanDatameta);
                         $planData = !empty($userPlanDatameta) ? $userPlanDatameta : $planDataDefault;
 
@@ -7844,7 +7992,7 @@ if (!class_exists('ARM_membership_setup')) {
                             $allow_trial = true;
                             if (is_user_logged_in()) {
                                 $user_id = get_current_user_id();
-                                $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                 if (!empty($user_plan)) {
                                     $allow_trial = false;
                                     if($is_multiple_membership_feature->isMultipleMembershipFeature && !in_array($plan_id,$user_plan))
@@ -7893,14 +8041,14 @@ if (!class_exists('ARM_membership_setup')) {
                                         $arm_calculated_discounted_amt = $amount - $arm_discount_amt;
                                     }
                                     $arm_calculated_discounted_amt = number_format($arm_calculated_discounted_amt, $arm_currency_decimal, ".", "");
-				    $discount_amt = $arm_calculated_discounted_amt;
+                                    $discount_amt = $arm_calculated_discounted_amt;
                                     $arm_return_data['arm_coupon_data']['coupon_amt'] = $arm_calculated_discounted_amt;
                                 }
                             }
 
                             $remained_days = 0;
                             if ($plan_action == 'renew_subscription') {
-                                $user_plan_data = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                $user_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                                 $plan_expiry_date = $user_plan_data['arm_expire_plan'];
                                 $now = strtotime(current_time('mysql'));
                                 $remained_days=0;
@@ -7933,7 +8081,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                         $amount = apply_filters('arm_modify_membership_plan_amount_external', $amount,$return_type, $user_id,$plan_id, $arm_user_selected_payment_cycle,$plan,$entry_id);
                         
-		    	$discount_amt = apply_filters('arm_modify_membership_plan_amount_external', $discount_amt,$return_type, $user_id,$plan_id, $arm_user_selected_payment_cycle,$plan,$entry_id);
+                        $discount_amt = apply_filters('arm_modify_membership_plan_amount_external', $discount_amt,$return_type, $user_id,$plan_id, $arm_user_selected_payment_cycle,$plan,$entry_id);
 
                         $arm_return_data = apply_filters('arm_modify_return_data_external',$arm_return_data,$plan,$amount,$discount_amt,$arm_coupon_on_each_subscriptions);
                        
@@ -7976,6 +8124,8 @@ if (!class_exists('ARM_membership_setup')) {
                                 $arm_return_data['arm_recurring_data']['amount'] = $final_amount;
                                 $arm_return_data['arm_plan_obj']->options['payment_cycles'][$arm_user_selected_payment_cycle]['cycle_amount'] = $final_amount;
                                 $arm_return_data['arm_subscription_plan_options']['payment_cycles'][$arm_user_selected_payment_cycle]['cycle_amount'] = $final_amount;
+
+                                $arm_return_data = apply_filters('arm_modify_return_data_for_coupon',$arm_return_data,$payment_gateway,$arm_user_selected_payment_cycle,$final_amount,$arm_plan_amt);
                             }
 
                             //Calculate tax for discounted amount
@@ -8022,7 +8172,7 @@ if (!class_exists('ARM_membership_setup')) {
                 $user_id = !empty($arm_payment_log_data->arm_user_id) ? $arm_payment_log_data->arm_user_id : 0;
                 if(!empty($user_id))
                 {
-                    $plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                    $plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                     $plan_ids = !empty($plan_ids) ? $plan_ids : array();
                     $plan_id = $arm_payment_log_data->arm_plan_id;
 
@@ -8069,20 +8219,20 @@ if (!class_exists('ARM_membership_setup')) {
             global $ARMember, $wpdb, $arm_subscription_plans,$arm_global_settings;
 
             $general_settings = isset($arm_global_settings->global_settings) ? $arm_global_settings->global_settings : array();
-	    $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
+            $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
 
             $arm_return_tax_data = array();
             if(!empty($arm_payment_log_data) && !empty($plan_amount)){
                 $user_id = !empty($arm_payment_log_data->arm_user_id) ? $arm_payment_log_data->arm_user_id : 0;
                 if(!empty($user_id)){
-                    $plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                    $plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                     $plan_ids = !empty($plan_ids) ? $plan_ids : array();
                     $plan_id = $arm_payment_log_data->arm_plan_id;
                     $extraVars = $arm_payment_log_data->arm_extra_vars;
                     $tax_percentage = $tax_amount = 0;
 
                     if(isset($extraVars) && !empty($extraVars)){
-                        $unserialized_extravars = maybe_unserialize($extraVars);
+                        $unserialized_extravars = arm_maybe_unserialize($extraVars);
                         $tax_percentage = (isset($unserialized_extravars['tax_percentage']) && $unserialized_extravars['tax_percentage'] != '' )? $unserialized_extravars['tax_percentage'] : 0;
                         $arm_return_tax_data['tax_data']['tax_percentage'] = $tax_percentage;
                     }
@@ -8189,7 +8339,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                         do_action('arm_payment_log_entry', $arm_payment_gateway, 'modify payment webhook transaction details', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
 
-                        $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                        $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                         $entry_email = isset($entry_data['arm_entry_email']) ? $entry_data['arm_entry_email'] : '';
 
                         if(!empty($entry_data['arm_user_id']) ) {
@@ -8243,22 +8393,26 @@ if (!class_exists('ARM_membership_setup')) {
             if (isset($all_payment_gateways[$arm_payment_gateway]) && !empty($all_payment_gateways[$arm_payment_gateway])) {
                 $options = $all_payment_gateways[$arm_payment_gateway];
                 if($arm_payment_gateway == "2checkout"){
-                    $arm_payment_gateway_mode = $options["payment_mode"];
+                    $arm_payment_gateway_mode = isset($options["payment_mode"]) ? $options["payment_mode"] : '';
                 }else{
-                    $arm_payment_gateway_mode = $options[$arm_payment_gateway."_payment_mode"];
+                    $arm_payment_gateway_mode = isset($options[$arm_payment_gateway."_payment_mode"]) ? $options[$arm_payment_gateway."_payment_mode"] : '';
                 }
 
                 $is_sandbox_mode = $arm_payment_gateway_mode == "sandbox" ? 1 : 0;
                 $currency = $arm_payment_gateways->arm_get_global_currency();
+                $currency = apply_filters('arm_modify_global_currency_outside',$currency);
                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 
                 if (!empty($arm_entry_id) ) {
                     $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d ",$arm_entry_id), ARRAY_A); //phpcs:ignore
+                    
+		    do_action('arm_after_get_entry_data_by_id', $entry_data, $arm_entry_id);
+		    
                     if(empty($arm_user_id) && !empty($entry_data['arm_user_id'])){
                         $arm_user_id = $entry_data['arm_user_id'];
                     }
 
-                    $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                    $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                     $entry_email = isset($entry_data['arm_entry_email']) ? $entry_data['arm_entry_email'] : '';
                     $arm_return_data = isset($entry_values['arm_return_data']) ? $entry_values['arm_return_data'] : '';
 
@@ -8291,7 +8445,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $new_plan = new ARM_Plan($entry_plan);
                     if( $arm_pro_ration_feature->isProRationFeature )
                     {
-                        $arm_pro_rata_return_data = !empty($entry_values['arm_return_data']) ? maybe_unserialize( $entry_values['arm_return_data'] ) : array();
+                        $arm_pro_rata_return_data = !empty($entry_values['arm_return_data']) ? arm_maybe_unserialize( $entry_values['arm_return_data'] ) : array();
 
                         $is_arm_prorata_applied = !empty($arm_pro_rata_return_data['arm_is_prorated']) ? $arm_pro_rata_return_data['arm_is_prorated'] : 0;
 
@@ -8300,20 +8454,18 @@ if (!class_exists('ARM_membership_setup')) {
 
                         if( !empty( $is_arm_prorata_applied ) && !empty( $arm_pro_rata_return_data ) )
                         {
-                            if( !empty( $arm_pro_rata_return_data['arm_plan_obj'] ) )
-                            {
-                                $new_plan = $arm_pro_rata_return_data['arm_plan_obj'];
-                            }
                             $entry_values["arm_return_data_used"] = $entry_values['arm_return_data'];
                             
                             unset( $entry_values['arm_return_data'] );
                             
-                            $wpdb->update(
-                                $ARMember->tbl_arm_entries,
-                                array( 'arm_entry_value' => maybe_serialize( $entry_values) ),
-                                array( 'arm_entry_id' => $entry_id )
-                            );
+                            $wpdb->update( $ARMember->tbl_arm_entries, array( 'arm_entry_value' => maybe_serialize( $entry_values) ), array( 'arm_entry_id' => $entry_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
                         }
+                    }
+
+                    $is_old_plan_exist_data = arm_get_user_meta($arm_user_id, 'arm_user_plan_ids', true);
+
+                    if(empty($arm_user_old_plan) && !empty($is_old_plan_exist_data) && in_array($entry_plan, $is_old_plan_exist_data)){
+                        $arm_user_old_plan = array($entry_plan);
                     }
 
                     do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction current plan data 1 ', 'payment_gateway', $new_plan, $arm_debug_payment_log_id);
@@ -8326,17 +8478,17 @@ if (!class_exists('ARM_membership_setup')) {
                         $arm_plan_amount = !empty($arm_plan_options) ? $arm_plan_options['payment_cycles'][$payment_cycle]['cycle_amount'] : $arm_plan_amount;
 
                     }
-                    $arm_existing_plan_ids = get_user_meta($arm_user_id, 'arm_user_plan_ids', true);
+                    $arm_existing_plan_ids = arm_get_user_meta($arm_user_id, 'arm_user_plan_ids', true);
 
                     do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction arm_existing_plan_ids', 'payment_gateway', $arm_existing_plan_ids, $arm_debug_payment_log_id);
 
                     if(!empty($arm_existing_plan_ids) && is_array($arm_existing_plan_ids)){
                         if(in_array($entry_plan, $arm_existing_plan_ids)){
-                            $armUserPlanData = get_user_meta($arm_user_id, 'arm_user_plan_'.$entry_plan, true);
+                            $armUserPlanData = arm_get_user_meta($arm_user_id, 'arm_user_plan_'.$entry_plan, true);
                             if(!empty($armUserPlanData)){
                                 $armCurrentPlanDetails = !empty($armUserPlanData['arm_current_plan_detail']) ? $armUserPlanData['arm_current_plan_detail'] : array();
                                 if(!empty($armCurrentPlanDetails)){
-                                    $armCurrentPlanOptions = !empty($armCurrentPlanDetails['arm_subscription_plan_options']) ? maybe_unserialize($armCurrentPlanDetails['arm_subscription_plan_options']) : array();
+                                    $armCurrentPlanOptions = !empty($armCurrentPlanDetails['arm_subscription_plan_options']) ? arm_maybe_unserialize($armCurrentPlanDetails['arm_subscription_plan_options']) : array();
                                     if(!empty($armCurrentPlanOptions) && isset($armCurrentPlanOptions['payment_cycles'][$payment_cycle])){
                                         $arm_plan_amount = $armCurrentPlanOptions['payment_cycles'][$payment_cycle]['cycle_amount'];
                                         $arm_is_amount_load_from_usermeta = 1;
@@ -8353,11 +8505,11 @@ if (!class_exists('ARM_membership_setup')) {
                         do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction arm_is_recurring_payment', 'payment_gateway', $arm_is_recurring_payment, $arm_debug_payment_log_id);
                         
                         if($arm_is_recurring_payment){
-                            $armUserPlanData = get_user_meta($arm_user_id, 'arm_user_plan_'.$entry_plan, true);
+                            $armUserPlanData = arm_get_user_meta($arm_user_id, 'arm_user_plan_'.$entry_plan, true);
                             if(!empty($armUserPlanData)){
                                 $armCurrentPlanDetails = !empty($armUserPlanData['arm_current_plan_detail']) ? $armUserPlanData['arm_current_plan_detail'] : array();
                                 if(!empty($armCurrentPlanDetails)){
-                                    $armCurrentPlanOptions = !empty($armCurrentPlanDetails['arm_subscription_plan_options']) ? maybe_unserialize($armCurrentPlanDetails['arm_subscription_plan_options']) : array();
+                                    $armCurrentPlanOptions = !empty($armCurrentPlanDetails['arm_subscription_plan_options']) ? arm_maybe_unserialize($armCurrentPlanDetails['arm_subscription_plan_options']) : array();
                                     if(!empty($armCurrentPlanOptions) && isset($armCurrentPlanOptions['payment_cycles'][$payment_cycle])){
                                         $arm_plan_amount = $armCurrentPlanOptions['payment_cycles'][$payment_cycle]['cycle_amount'];
                                         $arm_is_amount_load_from_usermeta = 1;
@@ -8408,12 +8560,11 @@ if (!class_exists('ARM_membership_setup')) {
                     $couponCode = isset($entry_values['arm_coupon_code']) ? $entry_values['arm_coupon_code'] : '';
                     
                     do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction couponCode', 'payment_gateway', $couponCode, $arm_debug_payment_log_id);
-
                     if(!empty($couponCode) && empty($is_arm_prorata_applied)){
                         $couponApply = $arm_manage_coupons->arm_apply_coupon_code($couponCode, $new_plan, $setup_id, $payment_cycle, $arm_user_old_plan);
                         if($couponApply["status"] == "success") {
                             $arm_coupon_on_each_subscriptions = isset($couponApply['arm_coupon_on_each_subscriptions']) ? $couponApply['arm_coupon_on_each_subscriptions'] : 0;
-                            if(!$arm_is_recurring_payment || !empty($arm_coupon_on_each_subscriptions))
+                            if(empty($arm_is_recurring_payment) || !empty($arm_coupon_on_each_subscriptions))
                             {
                                 $coupon_amount = isset($couponApply['coupon_amt']) ? $couponApply['coupon_amt'] : 0;
                                 $coupon_amount = str_replace(',', '', $coupon_amount);
@@ -8431,15 +8582,24 @@ if (!class_exists('ARM_membership_setup')) {
                                 $arm_payment_gateway_response['coupon_code'] = $couponCode;
                                 $arm_payment_gateway_response['arm_coupon_discount'] = $arm_coupon_discount;
                                 $arm_payment_gateway_response['arm_coupon_discount_type'] = $arm_coupon_discount_type;
-                                $arm_payment_gateway_response['arm_coupon_on_each_subscriptions'] = $arm_coupon_on_each_subscriptions;
+                                $arm_payment_gateway_response['arm_coupon_on_each_subscriptions'] = $arm_coupon_on_each_subscriptions;                               
+                                if( (!empty($arm_is_recurring_payment) && $arm_is_recurring_payment >= 1) && !empty($arm_coupon_on_each_subscriptions))
+                                {
+                                    do_action('arm_payment_log_entry', $arm_payment_gateway, 'store payment log recurring renewed', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
+                                    $arm_payment_gateway_response['arm_coupon_code_update_count_flag'] = 0;
+                                }
+                                else {
+                                    do_action('arm_payment_log_entry', $arm_payment_gateway, 'store payment log recurring not renewed', 'payment_gateway', $arm_debug_log_data, $arm_debug_payment_log_id);
+                                    $arm_payment_gateway_response['arm_coupon_code_update_count_flag'] = 1;
+                                }
                             }
                         }
                     }
                     $amount_for_tax = $discount_amt;
 
-                    if( ( empty($arm_is_recurring_payment) || ( $arm_payment_gateway=='stripe' && !empty($arm_is_recurring_payment) && $arm_is_recurring_payment==1 ) ) || $is_arm_prorata_applied )
+                    if( ( empty($arm_is_recurring_payment) || ( !empty($arm_is_recurring_payment) && $arm_is_recurring_payment==1 && empty($arm_user_old_plan) ) ) || $is_arm_prorata_applied )
                     {
-                        if (!empty($recurring_data['trial']) && ($is_arm_prorata_applied || empty($arm_user_old_plan)  )) {
+                        if (!empty($recurring_data['trial']) && ($is_arm_prorata_applied || empty($arm_user_old_plan) )) {
                             $arm_payment_gateway_extraParam['trial'] = array(
                                 'amount' => $recurring_data['trial']['amount'],
                                 'period' => $recurring_data['trial']['period'],
@@ -8448,7 +8608,10 @@ if (!class_exists('ARM_membership_setup')) {
                             $arm_payment_gateway_extraParam['arm_is_trial'] = '1';
 
                             $amount_for_tax = $recurring_data['trial']['amount'];
+                            $amount_for_tax = apply_filters('arm_modify_membership_plan_amount_external', $amount_for_tax, 'amount_for_trial', $arm_user_id, $entry_plan, $payment_cycle, $new_plan, $entry_id);
                         }
+
+                        do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction amount_for_trial', 'payment_gateway', $amount_for_tax, $arm_debug_payment_log_id);
                     }
 
                     if( $arm_coupon_discount > 0){
@@ -8457,7 +8620,6 @@ if (!class_exists('ARM_membership_setup')) {
                     $amount_for_tax = str_replace(",", "", $amount_for_tax);
 		    
                     $return_type = "amount";
-                    $amount_for_tax = apply_filters('arm_modify_membership_plan_amount_external', $amount_for_tax,$return_type, $arm_user_id,$entry_plan, $payment_cycle,$new_plan,$entry_id);
 
                     $tax_amount = 0;
                     $tax_display_type = !empty($general_settings['arm_tax_include_exclude_flag']) ? $general_settings['arm_tax_include_exclude_flag'] : 0;
@@ -8480,6 +8642,8 @@ if (!class_exists('ARM_membership_setup')) {
 
                     $amount_for_tax = number_format((float)$amount_for_tax, $arm_currency_decimal, '.','');
                     
+                    $amount_for_tax = apply_filters('arm_modify_membership_plan_amount_external', $amount_for_tax,$return_type, $arm_user_id,$entry_plan, $payment_cycle,$new_plan,$entry_id);
+                    
                     do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction amount_for_tax', 'payment_gateway', $amount_for_tax, $arm_debug_payment_log_id);
 
                     $arm_payment_type = $plan->payment_type;
@@ -8488,8 +8652,8 @@ if (!class_exists('ARM_membership_setup')) {
                     $user_info = get_user_by('email', $entry_email);
                     $user_id = isset($user_info->ID) ? $user_info->ID : 0;
                         
-                    $user_detail_first_name = get_user_meta( $user_id, 'first_name', true);
-                    $user_detail_last_name = get_user_meta( $user_id, 'last_name', true);
+                    $user_detail_first_name = arm_get_user_meta( $user_id, 'first_name', true);
+                    $user_detail_last_name = arm_get_user_meta( $user_id, 'last_name', true);
 
                     $arm_payment_gateway_response['arm_coupon_code'] = !empty($arm_payment_gateway_response['coupon_code']) ? $arm_payment_gateway_response['coupon_code'] : '';
                     $arm_payment_gateway_response['arm_payment_type'] = $arm_payment_type;
@@ -8522,7 +8686,8 @@ if (!class_exists('ARM_membership_setup')) {
                             $entry_values['payment_done'] = '1';
                             $entry_values['arm_entry_id'] = $entry_id;
                             $entry_values['arm_update_user_from_profile'] = 0;
-                            $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+                            $arm_is_hashed_data_falg = 1;
+                            $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0, $arm_is_hashed_data_falg);
 
                             do_action('arm_payment_log_entry', $arm_payment_gateway, 'Before add new user_id result', 'payment_gateway', $user_id, $arm_debug_payment_log_id);
 
@@ -8554,7 +8719,7 @@ if (!class_exists('ARM_membership_setup')) {
                             if (is_numeric($user_id) && !is_array($user_id)) {
                                 //if ($arm_payment_type == 'subscription') {
 
-                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                 $userPlanDataDefault = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                 $userPlanData = !empty($userPlanDatameta) ? $userPlanDatameta : $userPlanDataDefault;
 
@@ -8567,9 +8732,9 @@ if (!class_exists('ARM_membership_setup')) {
                                 $userPlanData["arm_".$arm_payment_gateway][$arm_subscription_id_field_name] = $arm_token;
                                 $userPlanData["arm_".$arm_payment_gateway][$arm_transaction_id_field_name] = $arm_trans_id;
                                 $userPlanData["arm_cencelled_plan"] = "";
-                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                 //}
-                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
 
                                 /**
                                  * Send Email Notification for Successful Payment
@@ -8582,6 +8747,8 @@ if (!class_exists('ARM_membership_setup')) {
                     }
                     else if(!empty($arm_user_id)){
                         
+                        $payment_log_id = 0;
+
                         if(!empty($arm_payment_gateway_response['arm_payment_gateway_trans_id']))
                         {
                             //If already added transaction ID data received then stop execution.
@@ -8617,7 +8784,7 @@ if (!class_exists('ARM_membership_setup')) {
                             if(!empty($payLog) && !empty($arm_subscr_id)){
                                 $entry_plan = !empty($payLog['arm_plan_id']) ? $payLog['arm_plan_id'] : 0;
                             }
-                            $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                            $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
 
                             do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction userPlanDatameta', 'payment_gateway', $userPlanDatameta, $arm_debug_payment_log_id);
 
@@ -8638,10 +8805,10 @@ if (!class_exists('ARM_membership_setup')) {
 
                             if (!$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_post_entry && !$arm_is_allow_multiple_purchase ){
 
-                                $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                 if($arm_pay_per_post_feature->isPayPerPostFeature)
                                 {
-	                                $user_post_ids = get_user_meta($user_id, 'arm_user_post_ids', true);
+	                                $user_post_ids = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
 	                                if(!empty($user_post_ids))
 	                                {
 	                                    foreach($old_plan_ids as $arm_plan_key => $arm_plan_val)
@@ -8662,7 +8829,7 @@ if (!class_exists('ARM_membership_setup')) {
                                 if(!empty($old_plan_id))
                                 {
 
-                                    $oldPlanData = get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true);
+                                    $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true);
                                     $subscr_effective = !empty($oldPlanData['arm_expire_plan']) ? $oldPlanData['arm_expire_plan'] : $oldPlanData['arm_next_due_payment'];
                                 }
                                 if(!empty($old_plan_id) && in_array($entry_plan, $old_plan_ids)){
@@ -8751,12 +8918,12 @@ if (!class_exists('ARM_membership_setup')) {
                                                 $is_update_plan = false;
                                                 $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                 $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                             }
                                         }
                                     }
 
-                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                     $userPlanDatameta['arm_user_gateway'] = $arm_payment_gateway;
 
                                     if (!empty($arm_token)) {
@@ -8767,7 +8934,7 @@ if (!class_exists('ARM_membership_setup')) {
                                         $userPlanDatameta["arm_".$arm_payment_gateway]['transaction_id'] = $arm_token;
                                     }
 
-                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanDatameta);
+                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanDatameta);
 
                                     $arm_payment_gateway_response = apply_filters('arm_modify_subscription_outside', $arm_payment_gateway_response, $arm_payment_gateway, $user_id, $entry_plan);
 
@@ -8786,11 +8953,11 @@ if (!class_exists('ARM_membership_setup')) {
                             else{
                                 $now = current_time('mysql');
                                 $arm_last_payment_status = $wpdb->get_var($wpdb->prepare("SELECT `arm_transaction_status` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_user_id`=%d AND `arm_plan_id`=%d AND `arm_payment_date`<=%s ORDER BY `arm_log_id` DESC LIMIT 0,1", $user_id, $entry_plan, $now));//phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
-                                $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                                 if($arm_pay_per_post_feature->isPayPerPostFeature)
                                 {
-                                    $user_post_ids = get_user_meta($user_id, 'arm_user_post_ids', true);
+                                    $user_post_ids = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
                                     if(!empty($user_post_ids))
                                     {
                                         foreach($old_plan_ids as $arm_plan_key => $arm_plan_val)
@@ -8807,7 +8974,7 @@ if (!class_exists('ARM_membership_setup')) {
 
                                 if(!empty($old_plan_ids) && in_array($entry_plan, $old_plan_ids))
                                 {
-                                    $oldPlanData = get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
+                                    $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
                                     $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                     $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                     $subscr_effective = $oldPlanData['arm_expire_plan'];
@@ -8861,7 +9028,7 @@ if (!class_exists('ARM_membership_setup')) {
                                     $arm_payment_gateway_extraParam['paid_amount'] = $amount_for_tax;
                                     $arm_payment_gateway_response['payment_amount'] = $amount_for_tax;
 
-                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                     $userPlanDatameta['arm_user_gateway'] = $arm_payment_gateway;
 
                                     if (!empty($arm_token)) {
@@ -8872,19 +9039,26 @@ if (!class_exists('ARM_membership_setup')) {
                                         $userPlanDatameta["arm_".$arm_payment_gateway]['transaction_id'] = $arm_token;
                                     }
 
-                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanDatameta);
+                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanDatameta);
 				    
                                     $arm_payment_gateway_response = apply_filters('arm_modify_subscription_outside', $arm_payment_gateway_response, $arm_payment_gateway, $user_id, $entry_plan);
 				    
                                     if ($is_update_plan) {
                                         $arm_payment_gateway_response['plan_action'] = 'renew_subscription';
+
+                                        $payment_log_id = $this->arm_store_payment_log($arm_payment_gateway_response, $user_id, $entry_plan, $arm_payment_gateway_extraParam, $arm_display_log, $arm_payment_gateway);
+                                        
                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan,'', true, $arm_last_payment_status,'',$entry_id);
                                     }
                                 }
                             }
 
                             do_action('arm_payment_log_entry', $arm_payment_gateway, 'add user and transaction final data response', 'payment_gateway', $arm_payment_gateway_response, $arm_debug_payment_log_id);
-                            $payment_log_id = $this->arm_store_payment_log($arm_payment_gateway_response, $user_id, $entry_plan, $arm_payment_gateway_extraParam, $arm_display_log, $arm_payment_gateway);
+
+			    if( empty( $payment_log_id ) )
+			    {
+                            	$payment_log_id = $this->arm_store_payment_log($arm_payment_gateway_response, $user_id, $entry_plan, $arm_payment_gateway_extraParam, $arm_display_log, $arm_payment_gateway);
+			    }
                         }
                     }
                 }
@@ -8914,20 +9088,44 @@ if (!class_exists('ARM_membership_setup')) {
                 $arm_user_details = get_user_by('id', $user_id);
 
                 $arm_user_email = !empty($arm_user_details->data->user_email) ? $arm_user_details->data->user_email : '';
-                if(!empty($arm_payment_gateway_response['arm_payer_email'])){
+                if(!empty($arm_payment_gateway_response['arm_payer_email']) && empty($arm_user_email)){
                     $arm_user_email = $arm_payment_gateway_response['arm_payer_email'];
                 }
 
                 if(!empty($user_id))
                 {
-                    $user_detail_first_name = get_user_meta($user_id, 'first_name', true);
-                    $user_detail_last_name = get_user_meta($user_id, 'last_name', true);
+                    $user_detail_first_name = arm_get_user_meta($user_id, 'first_name', true);
+                    $user_detail_last_name = arm_get_user_meta($user_id, 'last_name', true);
                 }
                 else
                 {
                     $user_detail_first_name = !empty($arm_payment_gateway_response['arm_first_name']) ? $arm_payment_gateway_response['arm_first_name'] : '';
                     $user_detail_last_name = !empty($arm_payment_gateway_response['arm_last_name']) ? $arm_payment_gateway_response['arm_last_name'] : '';
                 }
+
+                if(!empty($arm_payment_gateway_response['arm_coupon_code']) && empty($arm_payment_gateway_response['arm_coupon_code_update_count_flag']))
+                {
+                    $arm_payment_gateway_response['arm_coupon_code_update_count_flag'] = 1;
+                    $plan_data = arm_get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true );
+                    do_action('arm_payment_log_entry', $arm_payment_gateway, 'store payment log plan data', 'payment_gateway', $plan_data, $arm_debug_payment_log_id);
+                    if(!empty($arm_payment_gateway_response['arm_coupon_on_each_subscriptions']))
+                    {
+                        $plan_recurring = !empty($plan_data['arm_completed_recurring']) ? $plan_data['arm_completed_recurring'] : 0;
+                        do_action('arm_payment_log_entry', $arm_payment_gateway, 'store payment log plan recurring', 'payment_gateway', $plan_recurring, $arm_debug_payment_log_id);
+                        if($plan_recurring > 0)
+                        {
+                            $arm_payment_gateway_response['arm_coupon_code_update_count_flag'] = 0;
+                        }
+                    }
+                }
+
+                $currency = !empty($arm_payment_gateway_response['currency']) ? $arm_payment_gateway_response['currency'] : '';
+                $currency = apply_filters('arm_modify_currency_for_payment_gateway', $currency, $arm_user_email, $plan_id);
+
+                $arm_payment_gateway_extra_vars = apply_filters('arm_modify_extra_vars_for_payment_gateway', $arm_payment_gateway_extra_vars, $arm_payment_gateway_response, $arm_user_email, $plan_id,$arm_payment_gateway);
+                
+                $payment_amount = $arm_payment_gateway_response['payment_amount'];
+                $payment_amount = apply_filters('arm_modify_payment_amount_for_payment_gateway', $payment_amount, $arm_payment_gateway_extra_vars,$arm_user_email, $plan_id);
 
                 $payment_data = array(
                     'arm_user_id' => $user_id,
@@ -8944,8 +9142,8 @@ if (!class_exists('ARM_membership_setup')) {
                     'arm_transaction_status' => $arm_payment_gateway_response['payment_status'],
                     'arm_payment_date' => current_time('mysql'),
                     'arm_payment_mode' => $arm_payment_gateway_response['arm_payment_mode'],
-                    'arm_amount' => $arm_payment_gateway_response['payment_amount'],
-                    'arm_currency' => $arm_payment_gateway_response['currency'],
+                    'arm_amount' => $payment_amount,
+                    'arm_currency' => $currency,
                     'arm_coupon_code' => $arm_payment_gateway_response['arm_coupon_code'],
                     'arm_coupon_discount' => (isset($arm_payment_gateway_response['arm_coupon_discount']) && !empty($arm_payment_gateway_response['arm_coupon_discount'])) ? $arm_payment_gateway_response['arm_coupon_discount'] : 0,
                     'arm_coupon_discount_type' => isset($arm_payment_gateway_response['arm_coupon_discount_type']) ? $arm_payment_gateway_response['arm_coupon_discount_type'] : '',
@@ -8954,6 +9152,7 @@ if (!class_exists('ARM_membership_setup')) {
                     'arm_display_log' => $arm_display_log,
                     'arm_created_date' => current_time('mysql'),
                     'arm_coupon_on_each_subscriptions' => !empty($arm_payment_gateway_response['arm_coupon_on_each_subscriptions']) ? $arm_payment_gateway_response['arm_coupon_on_each_subscriptions'] : 0,
+                    'arm_coupon_code_update_count_flag' => isset($arm_payment_gateway_response['arm_coupon_code_update_count_flag']) ? $arm_payment_gateway_response['arm_coupon_code_update_count_flag'] : 0,
                 );
 
                 do_action('arm_payment_log_entry', $arm_payment_gateway, 'store payment log save data', 'payment_gateway', $payment_data, $arm_debug_payment_log_id);
@@ -8973,7 +9172,7 @@ if (!class_exists('ARM_membership_setup')) {
                 }else{
                     if(!empty($arm_payment_gateway_response['arm_coupon_on_each_subscriptions']))
                     {
-                        $userPlanData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                        $userPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                         $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $arm_payment_gateway, $userPlanData);
                     }
                 }
@@ -8994,7 +9193,7 @@ if (!class_exists('ARM_membership_setup')) {
                 $plan = new ARM_Plan($plan_id);
                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 
-                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                 $planDataDefault = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
                 $planData = !empty($userPlanDatameta) ? $userPlanDatameta : $planDataDefault;
@@ -9007,7 +9206,7 @@ if (!class_exists('ARM_membership_setup')) {
                     $total_completed_recurrence++;
                     $planData['arm_completed_recurring'] = $total_completed_recurrence;
 
-                    update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
+                    arm_update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
                     $payment_cycle = $planData['arm_payment_cycle'];
 
                     if($payment_gateway == "stripe")
@@ -9035,18 +9234,28 @@ if (!class_exists('ARM_membership_setup')) {
                     
                     $planData['arm_next_due_payment'] = $arm_next_payment_date;
                     $planData["arm_cencelled_plan"] = "";
-                    update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
+                    $planData['arm_sent_msgs'] = array();
+                    $planData['arm_trial_end'] = '';
+                    $planData['arm_trial_start'] = '';
+                    $planData['arm_is_trial_plan'] = 0;
+                    $planData['arm_is_user_in_grace'] = 0;
+                    $planData['arm_grace_period_end'] = '';
+                    $planData['arm_grace_period_action'] = '';
+                    $planData['arm_cencelled_plan'] = '';
+                    $planData['arm_subscr_effective'] = '';
+                    $planData['arm_change_plan_to'] = '';
+                    arm_update_user_meta($user_id, 'arm_user_plan_'.$plan_id, $planData);
 
                     //delete this flag if exists while failed payment status.
                     delete_user_meta($user_id, 'arm_user_failed_payment_plan_status_'.$plan_id);
                 }
                 
-                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                 $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
 
                 if(in_array($plan_id, $suspended_plan_id)){
                      unset($suspended_plan_id[array_search($plan_id,$suspended_plan_id)]);
-                     update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                     arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                 }
             }
         }
@@ -9064,6 +9273,73 @@ if (!class_exists('ARM_membership_setup')) {
 
             return $arm_is_recurring_payment;
         }
+
+        
+        function arm_update_apparance_of_setup_func($setup_id, $db_data){
+            global $wpdb, $ARMember, $arm_global_settings;
+
+            if ( empty( $db_data['arm_setup_wizard'] ) || $db_data['arm_setup_wizard'] != 1 ) {
+                return;
+            }
+        
+            $setup_id = absint($setup_id);
+            if (empty($setup_id) || empty($db_data['arm_setup_modules'])) {
+                return;
+            }
+
+            $all_default_member_panel_setting = $arm_global_settings->arm_default_member_panel_settings();
+            $arm_default_front_settings  = $all_default_member_panel_setting['appearance_settings'];
+            $arm_default_color_setting  = isset($arm_default_front_settings['color']) ? $arm_default_front_settings['color'] : array();
+            $arm_default_font_setting   = isset($arm_default_front_settings['font']) ? $arm_default_front_settings['font'] : array();
+            
+	    $arm_current_member_panel_settings = $arm_global_settings->arm_get_member_panel_settings();
+	    $arm_current_front_settings = $arm_current_member_panel_settings['appearance_settings'];
+            $arm_current_color_setting  = isset($arm_current_front_settings['color']) ? $arm_current_front_settings['color'] : array();
+            $arm_current_font_setting   = isset($arm_current_front_settings['font']) ? $arm_current_front_settings['font'] : array();
+            
+            $arm_is_color_changed = ($arm_default_color_setting !== $arm_current_color_setting);
+            $arm_is_font_changed  = ($arm_default_font_setting !== $arm_current_font_setting);
+        
+            if ($arm_is_color_changed || $arm_is_font_changed) {
+        
+                $arm_membership_setup_data = arm_maybe_unserialize(wp_unslash($db_data['arm_setup_modules']));
+        
+                if (!is_array($arm_membership_setup_data)) {
+                    return;
+                }
+        
+                if (!isset($arm_membership_setup_data['style']) || !is_array($arm_membership_setup_data['style'])) {
+                    $arm_membership_setup_data['style'] = array();
+                }
+        
+                if ($arm_is_color_changed) {
+        
+                    $arm_current_primary_color = isset($arm_current_color_setting['primary_color']) ? sanitize_hex_color($arm_current_color_setting['primary_color']) : '';
+                    $arm_current_title_color   = isset($arm_current_color_setting['title_text_color']) ? sanitize_hex_color($arm_current_color_setting['title_text_color']) : '';
+                    $arm_current_content_color = isset($arm_current_color_setting['content_color']) ? sanitize_hex_color($arm_current_color_setting['content_color']) : '';
+        
+                    $arm_membership_setup_data['style']['selected_plan_title_font_color'] = $arm_current_primary_color;
+                    $arm_membership_setup_data['style']['selected_price_font_color'] = $arm_current_primary_color;
+                    $arm_membership_setup_data['style']['bg_active_color'] = $arm_current_primary_color;
+        
+                    $arm_membership_setup_data['style']['plan_title_font_color'] = $arm_current_title_color;
+                    $arm_membership_setup_data['style']['selected_plan_desc_font_color'] = $arm_current_title_color;
+                    $arm_membership_setup_data['style']['price_font_color'] = $arm_current_title_color;
+        
+                    $arm_membership_setup_data['style']['summary_font_color'] = $arm_current_content_color;
+                    $arm_membership_setup_data['style']['plan_desc_font_color'] = $arm_current_content_color;
+                }
+        
+                if ($arm_is_font_changed) {
+                    $arm_current_font_family = isset($arm_current_font_setting['font_family']) ? sanitize_text_field($arm_current_font_setting['font_family']) : '';
+                    $arm_membership_setup_data['style']['font_family'] = $arm_current_font_family;
+                }
+        
+                $updated_membership_setup_data = maybe_serialize($arm_membership_setup_data);
+        
+                $wpdb->update($ARMember->tbl_arm_membership_setup, array( 'arm_setup_modules' => $updated_membership_setup_data ), array( 'arm_setup_id' => $setup_id ), array('%s'), array('%d') ); //phpcs:ignore --Reason: $ARMember->tbl_arm_membership_setup is a table name
+            }
+        }    
     }
 }
 

@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_members_activity'))
 {
 	class ARM_members_activity
@@ -9,8 +11,8 @@ if (!class_exists('ARM_members_activity'))
 			
 			add_action('arm_record_activity', array($this, 'arm_add_activity'), 1);
 			/* Ajax Load More Activities */
-			add_action('wp_ajax_nopriv_arm_crop_iamge', array($this, 'arm_crop_image'));
-            add_action('wp_ajax_arm_crop_iamge', array($this, 'arm_crop_image'));
+			add_action('wp_ajax_nopriv_arm_crop_image', array($this, 'arm_crop_image'));
+            add_action('wp_ajax_arm_crop_image', array($this, 'arm_crop_image'));
 
 
             add_action('wp_ajax_arm_upload_front', array($this, 'arm_upload_front'), 1);
@@ -62,7 +64,7 @@ if (!class_exists('ARM_members_activity'))
 			    }
 			}
 	
-		if (version_compare($arm_newdbversion, '7.1', '<') && version_compare($arm_newdbversion,'1.8.1','>')) {
+			if (version_compare($arm_newdbversion, '8.2', '<') && version_compare($arm_newdbversion,'1.8.1','>')) {
 				$path = MEMBERSHIP_VIEWS_DIR . '/upgrade_latest_data.php';
 				include($path); //phpcs:ignore
 				$arm_crons->armember_send_anonymous_data_cron_func();
@@ -76,7 +78,10 @@ if (!class_exists('ARM_members_activity'))
 		}
 		
 		function armreqlicdeact() {
-			global $armember_check_plugin_copy, $ARMember;
+			global $armember_check_plugin_copy, $ARMember, $arm_capabilities_global,$arm_slugs;
+			$arm_manage_license_key = !isset(($arm_capabilities_global['arm_manage_license']))?$arm_slugs->licensing:$arm_capabilities_global['arm_manage_license'];
+
+			$ARMember->arm_check_user_cap($arm_manage_license_key, '1', '0');
 			if( empty( $armember_check_plugin_copy ) )
 			{
 				$plugres = $this->armdeactivatelicense();
@@ -97,7 +102,7 @@ if (!class_exists('ARM_members_activity'))
 				$user_badge_update = $ARMember->arm_armember_package_update($return_response);
 				if( !empty( $user_badge_update['msg'] ) )
 				{
-					echo $user_badge_update['msg'];
+					echo $user_badge_update['msg']; //phpcs:ignore
 					exit;
 				}
 				else
@@ -132,9 +137,9 @@ if (!class_exists('ARM_members_activity'))
 					$ipaddress = $ordering[5];
 		
 					$mysitename = get_bloginfo('name');
-					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '';
-					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : '';
-					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : '';
+					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : ''; //phpcs:ignore
+					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : ''; //phpcs:ignore
+					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : ''; //phpcs:ignore
 					$mysitedomain = str_replace('www.', '', $servername);
 					$mysitedomain1 = str_replace('www.', '', $serverhost);
 					$mysitedomain2 = str_replace('www.', '', $siteipaddr);
@@ -153,9 +158,9 @@ if (!class_exists('ARM_members_activity'))
 					$domain_name = get_option('arm_pkg_dmn');
 
 					$mysitename = get_bloginfo('name');
-					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '';
-					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : '';
-					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : '';
+					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : ''; //phpcs:ignore
+					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : ''; //phpcs:ignore
+					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : ''; //phpcs:ignore
 					
 					$mysitedomain1 = str_replace('www.', '', $serverhost);
 					$mysitedomain2 = str_replace('www.', '', $siteipaddr);
@@ -265,9 +270,9 @@ if (!class_exists('ARM_members_activity'))
 					$ipaddress = $ordering[5];
 		
 					$mysitename = get_bloginfo('name');
-					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '';
-					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : '';
-					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : '';
+					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : ''; //phpcs:ignore
+					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : ''; //phpcs:ignore
+					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : ''; //phpcs:ignore
 					
 					$mysitedomain = str_replace('www.', '', $servername);
 					$mysitedomain1 = str_replace('www.', '', $serverhost);
@@ -306,6 +311,7 @@ if (!class_exists('ARM_members_activity'))
 									update_option('arm_is_bricks_builder_restriction_feature', 0);
 									update_option('arm_is_pay_per_post_feature', 0);
 									update_option('arm_is_api_service_feature', 0);
+									update_option('arm_is_cancellation_feedback_feature', 0);
 							
 									delete_option("armIsSorted");
 									delete_option("armSortOrder");
@@ -332,6 +338,7 @@ if (!class_exists('ARM_members_activity'))
 									delete_site_option('arm_pkg_status');
 									delete_site_option('arm_pkg_data_actvte_respnc');
 									delete_site_option('arm_pkg_dmn');
+									delete_transient( 'arm_pkg_expiry_detais' );
 										
 									update_option('arm_isoptionstored', 1);
 						}
@@ -348,9 +355,9 @@ if (!class_exists('ARM_members_activity'))
 					$domain_name = get_option('arm_pkg_dmn');
 
 					$mysitename = get_bloginfo('name');
-					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '';
-					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : '';
-					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : '';
+					$siteipaddr = isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : ''; //phpcs:ignore
+					$servername = isset($_SERVER["SERVER_NAME"]) ? $_SERVER["SERVER_NAME"] : ''; //phpcs:ignore
+					$serverhost = isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : ''; //phpcs:ignore
 					
 					$mysitedomain1 = str_replace('www.', '', $serverhost);
 					$mysitedomain2 = str_replace('www.', '', $siteipaddr);
@@ -390,6 +397,7 @@ if (!class_exists('ARM_members_activity'))
 							update_option('arm_is_bricks_builder_restriction_feature', 0);
 							update_option('arm_is_pay_per_post_feature', 0);
 							update_option('arm_is_api_service_feature', 0);
+							update_option('arm_is_cancellation_feedback_feature', 0);
 					
 							delete_option("armIsSorted");
 							delete_option("armSortOrder");
@@ -416,6 +424,7 @@ if (!class_exists('ARM_members_activity'))
 							delete_site_option('arm_pkg_status');
 							delete_site_option('arm_pkg_data_actvte_respnc');
 							delete_site_option('arm_pkg_dmn');
+							delete_transient( 'arm_pkg_expiry_detais' );
 								
 							update_option('arm_isoptionstored', 1);
 						}
@@ -428,67 +437,113 @@ if (!class_exists('ARM_members_activity'))
 		}
 		
 		function arm_renew_license() {
-			global $wp_version;
-       
-        $lidata = "";
+			global $wp_version, $ARMember, $armember_check_plugin_copy;
 
-        $lidata = $_POST["purchase_info"]; //phpcs:ignore
+			global $arm_capabilities_global,$arm_slugs;
+			$arm_manage_license_key = !isset(($arm_capabilities_global['arm_manage_license']))?$arm_slugs->licensing:$arm_capabilities_global['arm_manage_license'];
+			
+			$ARMember->arm_check_user_cap($arm_manage_license_key, '1', '0');
+			$lidata = "";
+		
+			$lidata = $_POST["purchase_info"]; //phpcs:ignore
+			if(empty($armember_check_plugin_copy))
+			{
+				$verifycode = get_option("armSortOrder");
+			
+				$valstring =  $lidata;
+				$urltopost = "https://www.reputeinfosystems.com/tf/plugins/armember/verify/lic_renew_arm.php";
+				
+				$response = wp_remote_post($urltopost, array(
+						'method' => 'POST',
+						'timeout' => 45,
+						'redirection' => 5,
+						'httpversion' => '1.0',
+						'blocking' => true,
+						'headers' => array(),
+						'body' => array('verifyrenew' => $valstring, 'verifycode' => $verifycode),
+						'user-agent' => 'ARM-WordPress/' . $wp_version . '; ' . ARM_HOME_URL,
+						'cookies' => array()
+					)
+				);
 
-        $verifycode = get_option("armSortOrder");
-        
-        $valstring =  $lidata;
-        $urltopost = "https://www.reputeinfosystems.com/tf/plugins/armember/verify/lic_renew_arm.php";
-
-        $response = wp_remote_post($urltopost, array(
-            'method' => 'POST',
-            'timeout' => 45,
-            'redirection' => 5,
-            'httpversion' => '1.0',
-            'blocking' => true,
-            'headers' => array(),
-            'body' => array('verifyrenew' => $valstring, 'verifycode' => $verifycode),
-			'user-agent' => 'ARM-WordPress/' . $wp_version . '; ' . ARM_HOME_URL,
-            'cookies' => array()
-                )
-        );
-
-        if (array_key_exists('body', $response) && isset($response["body"]) && $response["body"] != "")
-            $responsemsg = $response["body"];
-        else
-            $responsemsg = "";
+				if (array_key_exists('body', $response) && isset($response["body"]) && $response["body"] != "")
+					$responsemsg = $response["body"];
+				else
+					$responsemsg = "";
 
 
-        if ($responsemsg != "") {
-            $responsemsg = explode("|^|", $responsemsg);
-            if (is_array($responsemsg) && count($responsemsg) > 0) {
+				if ($responsemsg != "") {
+					$responsemsg = explode("|^|", $responsemsg);
+					if (is_array($responsemsg) && count($responsemsg) > 0) {
 
-                if (isset($responsemsg[0]) && $responsemsg[0] != "") {
-                    $msg = $responsemsg[0];
-                } else {
-                    $msg = "";
-                }
-                
-                if (isset($responsemsg[1]) && $responsemsg[1] != "") {
-                    $info = $responsemsg[1];
-                } else {
-                    $info = "";
-                }
+						if (isset($responsemsg[0]) && $responsemsg[0] != "") {
+							$msg = $responsemsg[0];
+						} else {
+							$msg = "";
+						}
+						
+						if (isset($responsemsg[1]) && $responsemsg[1] != "") {
+							$info = $responsemsg[1];
+						} else {
+							$info = "";
+						}
 
-                if ($msg == "1") {
-                    update_option("armSortInfo", $info);
-                    echo "VERIFIED";
-                    exit;
-                }
-                else 
-                {
-                	echo $msg; //phpcs:ignore
-                	exit;
-            	}
-            }
-        } else {
-            echo "Invalid Request";
-            exit;
-        }
+						if ($msg == "1") {
+							update_option("armSortInfo", $info);
+							echo "VERIFIED";
+							exit;
+						}
+						else 
+						{
+							echo $msg; //phpcs:ignore
+							exit;
+						}
+					}
+				} else {
+					echo "Invalid Request";
+					exit;
+				}
+			}
+			else {
+				//edd license renew check code
+				$lidata_decode = json_decode($lidata, true);
+				$posted_arm_pkg_key = get_option('arm_pkg_key');
+
+				$headers = array('user-agent' => $_SERVER['HTTP_USER_AGENT']); //phpcs:ignore --Reason: $_SERVER is a superglobal variable.
+
+				$api_params = array(
+					'edd_action' => 'check_license',
+					'license'    => $posted_arm_pkg_key
+				);
+
+				// Call the custom API.
+				$response = wp_remote_post( ARMADDON_STORE_URL, array( 'timeout' => 15, 'body' => $api_params, 'headers' => $headers ) );
+
+				$license_data = json_decode( wp_remote_retrieve_body( $response ), true );
+
+				$get_purchased_info = json_decode(get_option('arm_pkg_data_actvte_respnc'), true);
+
+				$get_purchased_info['expires'] = isset($license_data['expires']) ? $license_data['expires'] : '';
+
+				if ($get_purchased_info['expires'] == 'lifetime') {
+					$created_timestamp = strtotime($get_purchased_info['date_created']);
+
+					if ($created_timestamp !== false) {
+						$get_purchased_info['expires'] = date( 'Y-m-d H:i:s', strtotime( '+3 years', $created_timestamp ) );
+					}
+				}
+
+				$expires = $get_purchased_info['expires'];
+
+				$is_expired = !empty($expires) && strtotime($expires) <= current_time('timestamp');
+
+				set_transient('arm_pkg_expiry_detais', $is_expired, 60 * 60 * 24 * 7  );
+				update_option('arm_pkg_data_actvte_respnc', json_encode($get_purchased_info) );
+
+				echo "VERIFIED";
+				exit;
+
+			}
     }
 
 
@@ -584,12 +639,12 @@ if (!class_exists('ARM_members_activity'))
 						}
 						else 
 						{
-							echo $flag;
+							echo $flag; //phpcs:ignore
 							exit;
 						}
 					} else if( $check_time == 0 ) {
 
-						$_POST['arm_license_key'] = isset($_POST['license_key']) ? sanitize_text_field($_POST['license_key']) : '';
+						$_POST['arm_license_key'] = isset($_POST['license_key']) ? sanitize_text_field($_POST['license_key']) : ''; //phpcs:ignore
 						$return_response = 1;
 						$user_badge_update = $ARMember->arm_armember_package_update($return_response);
 						if( !empty( $user_badge_update['arm_license_status'] ) )
@@ -624,7 +679,7 @@ if (!class_exists('ARM_members_activity'))
 						{
 							if( !empty( $message ) )
 							{
-								echo $message;
+								echo $message; //phpcs:ignore
 								exit;
 							}
 							else
@@ -642,7 +697,7 @@ if (!class_exists('ARM_members_activity'))
 					}
 					else 
 					{
-						echo $flag;
+						echo $flag; //phpcs:ignore
 						exit;
 					}
 					
@@ -650,7 +705,7 @@ if (!class_exists('ARM_members_activity'))
 			}
 			else
 			{
-				$_POST['arm_license_key'] = isset($_POST['license_key']) ? sanitize_text_field($_POST['license_key']) : '';
+				$_POST['arm_license_key'] = isset($_POST['license_key']) ? sanitize_text_field($_POST['license_key']) : ''; //phpcs:ignore
 				$return_response = 1;
 				$user_badge_update = $ARMember->arm_armember_package_update($return_response);
 				if( !empty( $user_badge_update['arm_license_status'] ) )
@@ -676,7 +731,7 @@ if (!class_exists('ARM_members_activity'))
 				
 				$new_key = '';
 	
-				$new_key = rand();
+				$new_key = wp_rand();
 	
 				$thresp = $this->checkthisvalidresp($new_key);
 	
@@ -766,6 +821,7 @@ if (!class_exists('ARM_members_activity'))
 				delete_site_option('arm_pkg_status');
 				delete_site_option('arm_pkg_data_actvte_respnc');
 				delete_site_option('arm_pkg_dmn');
+				delete_transient( 'arm_pkg_expiry_detais' );
 				
 				update_option('arm_is_user_private_content_feature', 0);
 				update_option('arm_is_social_feature', 0);
@@ -790,6 +846,7 @@ if (!class_exists('ARM_members_activity'))
                 update_option('arm_is_bricks_builder_restriction_feature', 0);
 				update_option('arm_is_pay_per_post_feature', 0);
 				update_option('arm_is_api_service_feature', 0);
+				update_option('arm_is_cancellation_feedback_feature', 0);
 					
 				$ARMember->armember_deactivate_addons();
 	
@@ -847,8 +904,8 @@ if (!class_exists('ARM_members_activity'))
 			  if ($length > 0) {
 				  $rand_id = "";
 				  for ($i = 1; $i <= $length; $i++) {
-					  mt_srand((double) microtime() * 1000000);
-					  $num = mt_rand(1, 36);
+					  srand((double) microtime() * 1000000); //phpcs:ignore
+					  $num = mt_rand(1, 36); //phpcs:ignore
 					  $rand_id .= $this->assign_rand_value($num);
 				  }
 			  }
@@ -1186,7 +1243,7 @@ if (!class_exists('ARM_members_activity'))
 				if ( $type == 'profile' ) {
 
 					if ( $update_meta != 'no' ) {
-						update_user_meta( $user_id, 'avatar', $file );
+						arm_update_user_meta( $user_id, 'avatar', $file );
 						do_action( 'arm_upload_bp_avatar', $user_id );
 					}
 
@@ -1197,7 +1254,7 @@ if (!class_exists('ARM_members_activity'))
 					$thumb_h = 320;
 
 					if ( $update_meta != 'no' ) {
-						update_user_meta( $user_id, 'profile_cover', $file );
+						arm_update_user_meta( $user_id, 'profile_cover', $file );
 						do_action( 'arm_upload_bp_profile_cover', $user_id );
 					}
 				}
@@ -1278,6 +1335,35 @@ if (!class_exists('ARM_members_activity'))
 						$thumb_img     = imagecreatetruecolor( $thumb_w, $thumb_h );
 						imagecopyresampled( $thumb_img, $original_img, 0, 0, 0, 0, $thumb_w, $thumb_h, $original_w, $original_h );
 						imagebmp( $thumb_img, MEMBERSHIP_UPLOAD_DIR . '/' . basename( $file ) );
+					} elseif ( $info['mime'] == 'image/webp' ) {
+						$source         = imagecreatefromwebp( $fileTemp );
+						$imageRotate    = imagerotate( $source, $arm_rotate, 0 );
+						$rotated_width  = imagesx( $imageRotate );
+						$rotated_height = imagesy( $imageRotate );
+						$dx             = $rotated_width - $original_width;
+						$dy             = $rotated_height - $original_height;
+						$crop_x         = 0;
+						$crop_y         = 0;
+						$targ_x1        = $new_targ_x1;
+						if ( $is_crop ) {
+							$crop_x = $dx / 2 + $new_targ_x1;
+							$crop_y = $dy / 2 + $new_targ_y1;
+						}
+						$new_image = imagecreatetruecolor( $targ_x2, $targ_y2 );
+						if ( $is_crop ) {
+							imagecopyresampled( $new_image, $imageRotate, 0, 0, $targ_x1, $targ_y1, $targ_x2, $targ_y2, $targ_x2, $targ_y2 );
+							$upload = imagewebp( $new_image, $fileTemp );
+						} else {
+							$upload = imagewebp( $imageRotate, $fileTemp );
+						}
+
+						$original_info = getimagesize( $file1 );
+						$original_w    = $original_info[0];
+						$original_h    = $original_info[1];
+						$original_img  = imagecreatefromwebp( $file1 );
+						$thumb_img     = imagecreatetruecolor( $thumb_w, $thumb_h );
+						imagecopyresampled( $thumb_img, $original_img, 0, 0, 0, 0, $thumb_w, $thumb_h, $original_w, $original_h );
+						imagewebp( $thumb_img, MEMBERSHIP_UPLOAD_DIR . '/' . basename( $file ) );
 					} else {
 						$source         = imagecreatefromjpeg( $fileTemp );
 						$imageRotate    = imagerotate( $source, $arm_rotate, 0 );
@@ -1312,12 +1398,12 @@ if (!class_exists('ARM_members_activity'))
 
 				if ( $type == 'profile' ) {
 					if ( $update_meta != 'no' ) {
-						update_user_meta( $user_id, 'avatar', $file );
+						arm_update_user_meta( $user_id, 'avatar', $file );
 						do_action( 'arm_after_upload_bp_avatar', $user_id );
 					}
 				} elseif ( $type == 'cover' ) {
 					if ( $update_meta != 'no' ) {
-						update_user_meta( $user_id, 'profile_cover', $file );
+						arm_update_user_meta( $user_id, 'profile_cover', $file );
 						do_action( 'arm_after_upload_bp_profile_cover', $user_id );
 					}
 				}
@@ -1361,12 +1447,28 @@ if (!class_exists('ARM_members_activity'))
 
         function arm_upload_front() {
 		global $ARMember, $arm_capabilities_global;
-		//$ARMember->arm_check_user_cap( '',0, 1 ); //phpcs:ignore --Reason:Verifying nonce
+		$ARMember->arm_check_user_cap( '',0, 1 ); //phpcs:ignore --Reason:Verifying nonce
 	        $upload_dir = MEMBERSHIP_UPLOAD_DIR.'/';
 	        $upload_url = MEMBERSHIP_UPLOAD_URL.'/';
 
 			$ARMember->arm_session_start();
-	        $file_name = (isset($_SERVER['HTTP_X_FILENAME']) ? "arm_".arm_generate_random_code()."_".($ARMember->arm_get_basename($_SERVER['HTTP_X_FILENAME'])) : false); //phpcs:ignore
+
+			$file_name = false;
+
+			if ( isset( $_SERVER['HTTP_X_FILENAME'] ) ) {
+				$original_file_name = sanitize_file_name( wp_unslash( $_SERVER['HTTP_X_FILENAME'] ) );
+			
+				$file_type = wp_check_filetype( $original_file_name );
+				$validated_ext = ! empty( $file_type['ext'] ) ? strtolower( $file_type['ext'] ) : '';
+			
+				if ( ! empty( $validated_ext ) ) {
+					$original_base_name = pathinfo( $original_file_name, PATHINFO_FILENAME );
+			
+					$file_name = 'arm_' . arm_generate_random_code() . '_' . $original_base_name . '.' . $validated_ext;
+				}
+			}
+
+
 	        $file_meta_name = (isset($_SERVER['HTTP_FILEMETANAME']) ? sanitize_text_field($_SERVER['HTTP_FILEMETANAME']) : false); //phpcs:ignore
 
 			if($file_meta_name){
@@ -1408,7 +1510,7 @@ if (!class_exists('ARM_members_activity'))
 	            	$arm_upload_file_path = $upload_dir.$file_name;
 	            	$file_result = $this->arm_upload_file_function($_FILES['armfileselect']['tmp_name'], $arm_upload_file_path); //phpcs:ignore
 
-	                if(isset($_REQUEST['arm_file_type']) && $_REQUEST['arm_file_type'] == 'arm_stripe_icon' ) 
+	                if(isset($_REQUEST['arm_file_type']) && $_REQUEST['arm_file_type'] == 'arm_stripe_icon' ) //phpcs:ignore
 					{
 						$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:Verifying nonce
 	                	if(file_exists($upload_dir . $file_name)) {
@@ -1417,7 +1519,7 @@ if (!class_exists('ARM_members_activity'))
 							$width = isset($image[0]) ? $image[0] : 0;
 							$height = isset($image[1]) ? $image[1] : 0;
 							if($width != 70 || $height != 70) {
-								unlink($upload_dir . $file_name);
+								unlink($upload_dir . $file_name); //phpcs:ignore
 								$response['status'] = "error";
 								$response['message'] = esc_html__("Select Logo image with 70X70 px", "ARMember");
 								echo json_encode($response);
@@ -1431,8 +1533,8 @@ if (!class_exists('ARM_members_activity'))
 	            exit;
 	        } else {
 	            $files = $_FILES['armfileselect']; //phpcs:ignore
-	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : '';
-	            $file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_text_field( $_REQUEST['fname'] )) : '';
+	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : ''; //phpcs:ignore
+	            $file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_file_name( basename( str_replace( chr( 92 ), '/', sanitize_text_field( wp_unslash( $_REQUEST['fname'] ) ) ) ) )) : ''; //phpcs:ignore
 	            $file_size_new = intval( $files['size'] );
 	            $file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
 	            $arm_is_valid_file = $this->arm_check_valid_file_ext_data($file_name, $file_size_new, $files);
@@ -1482,7 +1584,7 @@ if (!class_exists('ARM_members_activity'))
 				$allowed = apply_filters('arm_modify_file_validation_external', $allowed);
 	        	if( $arm_is_valid_file && (isset($_SESSION['arm_file_upload_arr'][$file_meta_name]) || $allowed ) )
 	        	{
-					//$oldCover = get_user_meta($userID, 'profile_cover', true);
+					//$oldCover = arm_get_user_meta($userID, 'profile_cover', true);
 					$this->session_for_file_handle($file_meta_name,$file_name);
 
 					$arm_upload_file_path = $upload_dir.$file_name;
@@ -1494,9 +1596,9 @@ if (!class_exists('ARM_members_activity'))
 	            }
 	        } else {
 	            $files = !empty($_FILES['armfileselect']) ? $_FILES['armfileselect'] : ''; //phpcs:ignore
-	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : '';
-	            $file_name = !empty($_REQUEST['fname']) ? "arm_".arm_generate_random_code()."_".(sanitize_text_field( $_REQUEST['fname'] )) : '';
-	            $file_size_new = !empty( $_FILES['armfileselect']['size'] ) ? intval( $_FILES['armfileselect']['size'] ) : '';
+	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : ''; //phpcs:ignore
+	            $file_name = !empty($_REQUEST['fname']) ? "arm_".arm_generate_random_code()."_".(sanitize_file_name( basename( str_replace( chr( 92 ), '/', sanitize_text_field( wp_unslash( $_REQUEST['fname'] ) ) ) ) )) : ''; //phpcs:ignore
+	            $file_size_new = !empty( $_FILES['armfileselect']['size'] ) ? intval( $_FILES['armfileselect']['size'] ) : ''; //phpcs:ignore
 	            $file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
 
 	            $arm_is_valid_file = $this->arm_check_valid_file_ext_data($file_name, $file_size_new, $files );
@@ -1538,7 +1640,7 @@ if (!class_exists('ARM_members_activity'))
 	        $userID = get_current_user_id();
 	        if ($file_name && !empty($userID) && $userID != 0) {
 				
-				//$oldCover = get_user_meta($userID, 'profile_cover', true);
+				//$oldCover = arm_get_user_meta($userID, 'profile_cover', true);
 	            $content_length = (int) $_SERVER['CONTENT_LENGTH']; //phpcs:ignore
 	    	    $file_size_new = number_format( ($content_length/1048576), 2, '.', '');
 				
@@ -1558,8 +1660,8 @@ if (!class_exists('ARM_members_activity'))
 	            }
 	        } else {
 	            $files = $_FILES['armfileselect']; //phpcs:ignore
-	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : '';
-	            $file_name =  !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_text_field( $_REQUEST['fname'] )) : '';
+	            $file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : ''; //phpcs:ignore
+	            $file_name =  !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_file_name( basename( str_replace( chr( 92 ), '/', sanitize_text_field( wp_unslash( $_REQUEST['fname'] ) ) ) ) )) : ''; //phpcs:ignore
 	            $file_size_new = $files['size'];
 	    	    $file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
 
@@ -1619,8 +1721,8 @@ if (!class_exists('ARM_members_activity'))
 					exit;
 				} else {
 					$files = $_FILES['armfileselect']; //phpcs:ignore
-					$file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : '';
-					$file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_text_field( $_REQUEST['fname'] )) : '';
+					$file_size = (isset($_REQUEST['allow_size'])) ? intval( $_REQUEST['allow_size'] ) : ''; //phpcs:ignore
+					$file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_file_name( basename( str_replace( chr( 92 ), '/', sanitize_text_field( wp_unslash( $_REQUEST['fname'] ) ) ) ) )) : ''; //phpcs:ignore
 					$file_size_new = intval( $files['size'] );
 					$file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
 
@@ -1682,8 +1784,8 @@ if (!class_exists('ARM_members_activity'))
 				exit;
 			} else {
 				$files = $_FILES['armfileselect']; //phpcs:ignore
-				$file_size = (isset($_REQUEST['allow_size'])) ? intval($_REQUEST['allow_size']) : '';
-				$file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_text_field($_REQUEST['fname'])) : '';
+				$file_size = (isset($_REQUEST['allow_size'])) ? intval($_REQUEST['allow_size']) : ''; //phpcs:ignore
+				$file_name = !empty( $_REQUEST['fname'] ) ? "arm_".arm_generate_random_code()."_".(sanitize_file_name( basename( str_replace( chr( 92 ), '/', sanitize_text_field( wp_unslash( $_REQUEST['fname'] ) ) ) ) )) : ''; //phpcs:ignore
 				$file_type_new = $_FILES['armfileselect']['type']; //phpcs:ignore
 				$file_size_new = $_FILES['armfileselect']['size']; //phpcs:ignore
 				$file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
@@ -1723,12 +1825,13 @@ if (!class_exists('ARM_members_activity'))
 	        $response = "";
 	        $userID = get_current_user_id();
 	        if ($file_name && !empty($userID) && $userID != 0) {
-				$file_size_new =  !empty($_FILES['armfileselect']['size']) ? intval($_FILES['armfileselect']['size']): '';
+				$file_size_new =  !empty($_FILES['armfileselect']['size']) ? intval($_FILES['armfileselect']['size']): ''; //phpcs:ignore
 	        	$file_size_new = number_format($file_size_new / 1048576, 2, '.', '');
 				
 	        	add_filter( 'upload_mimes', array($this, 'arm_allow_mime_type'), 1);
 				
 				$arm_is_valid_file = $this->arm_check_valid_file_ext_data($file_name, $file_size_new, $_FILES['armfileselect'] ); //phpcs:ignore
+				
 	        	if( $arm_is_valid_file )
 	        	{
 		    		$arm_upload_file_path = $upload_dir.$file_name;
@@ -1764,14 +1867,14 @@ if (!class_exists('ARM_members_activity'))
             
             $file_content = $wp_filesystem->get_contents( $source );
 
-            $result = $wp_filesystem->put_contents( $destination, $file_content, 0777 );
+	    $result = $wp_filesystem->put_contents( $destination, $file_content, FS_CHMOD_FILE );
 
             return $result;
         }
 
 	    function arm_check_for_invalid_data( $file_content = '', $arm_file_array = array() ){
-	    	$arm_valid_pattern_with_short_tag = '/(\<\?(php)|\<\?\=)|(\<(script|iframe))/';
-			$arm_valid_pattern_without_short_tag = '/(\<\?(php))|(\<(script|iframe))/';
+	    	$arm_valid_pattern_with_short_tag = '/(\<\?(php)|\<\?\=)|(\<(script|iframe))/i';
+			$arm_valid_pattern_without_short_tag = '/(\<\?(php))|(\<(script|iframe))/i';
 
 			$is_short_tag_enabled = ini_get( 'short_open_tag' ); //phpcs:ignore
 
@@ -1809,7 +1912,7 @@ if (!class_exists('ARM_members_activity'))
         	if ($file_name && $file_size <= 20 )
 	        {
 	        	$arm_allowed_mimes = $this->arm_allowed_wp_mime_types();
-        		$denyExts = array("php", "php2", "php3", "php4", "php5", "pl", "py", "jsp", "asp", "exe", "cgi", "css", "js", "html", "htm", 'htaccess' );
+        		$denyExts = array( 'html','js','css','php', 'php2', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'phtml', 'py', 'pl', 'jsp', 'asp', 'aspx', 'cgi', 'ext', 'htm', 'htaccess', 'shtml', 'xhtml' );
 
 	        	$checkext = explode(".", $file_name);
 	            $ext = strtolower( $checkext[count($checkext) - 1] );
@@ -1831,7 +1934,7 @@ if (!class_exists('ARM_members_activity'))
             		$valid_data = $this->arm_check_for_invalid_data( $file_content, $arm_files_arr );
 
             		if( ! $valid_data ){
-            			echo "<p class='error_upload_size'>" . esc_html__('The file could not be uploaded due to security reason as it contains malicious code', 'ARMember'). "</p>";
+            			echo "<p class='error_upload_size'>" . esc_html__('File upload failed for security reasons: malicious code detected.', 'ARMember'). "</p>";
             			header('HTTP/1.0 401 Unauthorized');
         				die;
             		}
@@ -1841,7 +1944,7 @@ if (!class_exists('ARM_members_activity'))
 	            }
 	        }
 	        else {
-	        	echo "<p class='error_upload_size'>" . esc_html__('This file could not be processed due file limit exceeded.', 'ARMember'). "</p>";
+	        	echo "<p class='error_upload_size'>" . esc_html__('This file could not be processed because the file size limit was exceeded.', 'ARMember'). "</p>";
         		die;
 	        }
 	        return $is_valid_file;

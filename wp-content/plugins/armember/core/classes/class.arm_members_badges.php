@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_members_badges'))
 {
 	class ARM_members_badges
@@ -135,7 +137,7 @@ if (!class_exists('ARM_members_badges'))
                             'arm_badges_name' => $badges_name,
                             'arm_badges_icon' => $new_file_name,
                         );
-                        $ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $badges_data);
+                        $ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $badges_data); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
                     }
                 }
             }
@@ -149,7 +151,7 @@ if (!class_exists('ARM_members_badges'))
                 $badge_data = array();
                 foreach ($results as $badge) {
                     $badgeID = $badge->arm_badges_id;
-                    $badge->arm_badges_achievement = maybe_unserialize($badge->arm_badges_achievement);
+                    $badge->arm_badges_achievement = arm_maybe_unserialize($badge->arm_badges_achievement);
                     $badge_data[$badgeID] = $badge;
                     if(filter_var($badge->arm_badges_icon, FILTER_VALIDATE_URL))
                     {
@@ -204,7 +206,7 @@ if (!class_exists('ARM_members_badges'))
                             } else {
                                 $badge_arr['arm_badges_icon'] = $this->arm_badges_url.$badge_arr['arm_badges_icon'];
                             }
-                            $badge_arr['arm_badges_achievement'] = maybe_unserialize($badge_arr['arm_badges_achievement']);
+                            $badge_arr['arm_badges_achievement'] = arm_maybe_unserialize($badge_arr['arm_badges_achievement']);
                             
                             $badge_data_array[$arm_badges_id] = $badge_arr;
                     }
@@ -231,7 +233,7 @@ if (!class_exists('ARM_members_badges'))
                                     } else {
                                         $badge_data['arm_badges_icon'] = $this->arm_badges_url.$badge_data['arm_badges_icon'];
                                     }
-                                    $badge_data['arm_badges_achievement'] = maybe_unserialize($badge_data['arm_badges_achievement']);
+                                    $badge_data['arm_badges_achievement'] = arm_maybe_unserialize($badge_data['arm_badges_achievement']);
 				}
 				return $badge_data;
 			}
@@ -250,7 +252,7 @@ if (!class_exists('ARM_members_badges'))
                     {
                         if($totalAchievements_val['arm_badges_achievement_type']=='require')
                         {
-                            $arm_badges_achievement = maybe_unserialize($totalAchievements_val['arm_badges_achievement']);
+                            $arm_badges_achievement = arm_maybe_unserialize($totalAchievements_val['arm_badges_achievement']);
                             if(!empty($arm_badges_achievement['arm_achieve_badge_id']))
                             {
                                 foreach ($arm_badges_achievement['arm_achieve_badge_id'] as $key => $value) 
@@ -295,7 +297,7 @@ if (!class_exists('ARM_members_badges'))
                         {
                             if($badge['arm_badges_achievement_type']=='require')
                             {
-                                $arm_badges_achievement = maybe_unserialize($badge['arm_badges_achievement']);
+                                $arm_badges_achievement = arm_maybe_unserialize($badge['arm_badges_achievement']);
                                 if(!empty($arm_badges_achievement['arm_achieve_badge_id']))
                                 {
                                     foreach ($arm_badges_achievement['arm_achieve_badge_id'] as $key => $value) 
@@ -304,7 +306,7 @@ if (!class_exists('ARM_members_badges'))
                                         {
                                             $badgeID = $badge['arm_badges_id'];
                                             $badgeParent = $badge['arm_badges_parent'];
-                                            $badge['arm_badges_achievement'] = maybe_unserialize($badge['arm_badges_achievement']);
+                                            $badge['arm_badges_achievement'] = arm_maybe_unserialize($badge['arm_badges_achievement']);
                                             $allAchievements[$badgeID] = $badge;
                                         }
                                     }
@@ -316,7 +318,7 @@ if (!class_exists('ARM_members_badges'))
                                 {
                                     $badgeID = $badge['arm_badges_id'];
                                     $badgeParent = $badge['arm_badges_parent'];
-                                    $badge['arm_badges_achievement'] = maybe_unserialize($badge['arm_badges_achievement']);
+                                    $badge['arm_badges_achievement'] = arm_maybe_unserialize($badge['arm_badges_achievement']);
                                     $allAchievements[$badgeID] = $badge;
                                 }
                             }
@@ -340,7 +342,7 @@ if (!class_exists('ARM_members_badges'))
                     $parentBadge = isset($allBadges[$badgeParent]) ? $allBadges[$badgeParent] : array();
                     $badge['arm_badges_name'] = isset($parentBadge->arm_badges_name) ? $parentBadge->arm_badges_name : '';
                     $badge['arm_badges_icon'] = isset($parentBadge->arm_badges_icon) ? $parentBadge->arm_badges_icon : '';
-                    $badge['arm_badges_achievement'] = maybe_unserialize($badge['arm_badges_achievement']);
+                    $badge['arm_badges_achievement'] = arm_maybe_unserialize($badge['arm_badges_achievement']);
                     $allAchievements[$badgeID] = $badge;
                 }
             }
@@ -386,7 +388,7 @@ if (!class_exists('ARM_members_badges'))
 			);
             // sesion handling
             if(!empty($_SESSION['arm_file_upload_arr'])){
-                foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                     if(isset($badges_data[$upload_key])){
                         $base_name = $ARMember->arm_get_basename($badges_data[$upload_key]);
                         if(!empty($upload_arr) && (is_string($upload_arr) && $upload_arr!=$base_name) || (is_array($upload_arr) && !in_array($base_name,$upload_arr))){
@@ -397,7 +399,7 @@ if (!class_exists('ARM_members_badges'))
             }
            
 			if ($op_type == 'add') {
-					$ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $badges_data);
+					$ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $badges_data); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 				if ($ins) {
 					$message = esc_html__('Badge Added Successfully.', 'ARMember');
 					$status = 'success';
@@ -408,14 +410,14 @@ if (!class_exists('ARM_members_badges'))
 			} else {
 				$badge_id = intval($_REQUEST['edit_id']);//phpcs:ignore
 				$where = array('arm_badges_id' => $badge_id);
-				$up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, $badges_data, $where);
+				$up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, $badges_data, $where); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 				$message = esc_html__('Badge Updated Successfully', 'ARMember');
 				$status = 'success';
 			}
 			$response = array('status' => $status, 'message' => $message);
                         
 
-			echo arm_pattern_json_encode($response);
+			echo arm_pattern_json_encode($response); //phpcs:ignore
 			die();
 		}
 		function arm_edit_badges_data()
@@ -424,8 +426,8 @@ if (!class_exists('ARM_members_badges'))
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_badges'], '1',1); //phpcs:ignore --Reason:Verifying nonce
             $ARMember->arm_session_start();
 			$return = array('status' => 'error');
-			if (isset($_REQUEST['action']) && isset($_REQUEST['badge_id']) && $_REQUEST['badge_id'] != '') {
-				$bid = intval($_REQUEST['badge_id']);
+			if (isset($_REQUEST['action']) && isset($_REQUEST['badge_id']) && $_REQUEST['badge_id'] != '') { //phpcs:ignore
+				$bid = intval($_REQUEST['badge_id']); //phpcs:ignore
 				$result = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_id`= %d" , $bid)); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 				$global_settings = $arm_global_settings->global_settings;
 				$badge_width = !empty($global_settings['badge_width']) ? $global_settings['badge_width'] : 30;
@@ -456,8 +458,8 @@ if (!class_exists('ARM_members_badges'))
                             if ($display_file) {
                                 $badge_html .= '<div class="arm_uploaded_file_info" id="'.$file_id.'">';
                                 
-                                $badge_html .= '<img alt="" class="arm_edit_badges_icon" src="' . (MEMBERSHIP_UPLOAD_URL.'/social_badges/'.basename($badges_icon)) . '" style="'.$badge_css.'" />';
-                                $badge_html .= '<label>'.$badge_icon_file_name.'</label>';
+                                $badge_html .= '<a href="' . (MEMBERSHIP_UPLOAD_URL.'/social_badges/'.basename($badges_icon)) . '" target=_blank><img alt="" class="arm_edit_badges_icon" src="' . (MEMBERSHIP_UPLOAD_URL.'/social_badges/'.basename($badges_icon)) . '" style="'.$badge_css.'" />';
+                                $badge_html .= '<label>'.$badge_icon_file_name.'</label></a>';
                                 $badge_html .= '<div class="armFileRemoveContainer" id="'.$file_id.'" style="'.(($display_file) ? 'display:inline-block;': '').'"><img src="'.MEMBERSHIPLITE_IMAGES_URL.'/delete.svg" onmouseover="this.src=\''.MEMBERSHIPLITE_IMAGES_URL.'/delete_hover.svg\'" onmouseout="this.src=\''.MEMBERSHIPLITE_IMAGES_URL.'/delete.svg\'"/></div>';
                                 $badge_html .= '</div>';
                             }
@@ -472,7 +474,7 @@ if (!class_exists('ARM_members_badges'))
                         $badge_html .= '</div">';
                     $badge_html .= '</div">';
 				$badge_html .= '</div>';
-				$badge_html .= '<script type="text/javascript" src="'.MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js"></script>';
+				$badge_html .= '<script type="text/javascript" src="'.MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js"></script>'; //phpcs:ignore
                 $arm_badges_name = !empty($result->arm_badges_name) ? stripslashes_deep($result->arm_badges_name) : '';
 				$return = array(
 					'status' => 'success',
@@ -482,7 +484,7 @@ if (!class_exists('ARM_members_badges'))
 					'arm_edit_badge_file_container' => $badge_html,
 				);
 			}
-			echo arm_pattern_json_encode($return);
+			echo arm_pattern_json_encode($return); //phpcs:ignore
 			exit;
 		}
 		function arm_delete_single_badges()
@@ -498,8 +500,8 @@ if (!class_exists('ARM_members_badges'))
                                 if (!current_user_can('arm_badges')) {
                                     $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                                 } else {
-                                    $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_parent' => $id));
-                                    $res_var = $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_id' => $id));
+                                    $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_parent' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
+                                    $res_var = $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_id' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
                                     if ($res_var) {
                                         $this->arm_delete_single_badge_user_data($id);
                                         $message = esc_html__('Badge has been deleted successfully.', 'ARMember');
@@ -508,7 +510,7 @@ if (!class_exists('ARM_members_badges'))
                             }
                         }
                         $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-			echo arm_pattern_json_encode($return_array);
+			echo arm_pattern_json_encode($return_array); //phpcs:ignore
 			exit;
 		}
 		function arm_save_achievements_func()
@@ -529,7 +531,7 @@ if (!class_exists('ARM_members_badges'))
             if (!empty($badgeData) && !empty($action)) {
                 $achievement_type = isset($_POST['arm_achievement_type']) ? sanitize_text_field($_POST['arm_achievement_type']) : '';//phpcs:ignore
                 $arm_badges_tooltip = !empty($_POST['arm_badges_tooltip']) ? sanitize_text_field($_POST['arm_badges_tooltip']) : '';//phpcs:ignore
-                $arm_require_badges_tootip = !empty($_POST['arm_require_badges_tootip']) ? map_deep($_POST['arm_require_badges_tootip'], 'sanitize_text_field') : array();
+                $arm_require_badges_tootip = !empty($_POST['arm_require_badges_tootip']) ? map_deep($_POST['arm_require_badges_tootip'], 'sanitize_text_field') : array(); //phpcs:ignore
                 $achieve_num = isset($_POST['arm_achieve_num']) ? $_POST['arm_achieve_num'] : array(); //phpcs:ignore
                 $achievement_options = isset($_POST['arm_achievement_options']) ? $_POST['arm_achievement_options'] : array(); //phpcs:ignore
                 $achieveOptions = isset($achievement_options[$achievement_type]) ? $achievement_options[$achievement_type] : '';
@@ -548,8 +550,8 @@ if (!class_exists('ARM_members_badges'))
                 );
                 if ($action == 'update') {
                     $oldBadgeData = $this->arm_get_single_badge($edit_badge_id);
-                    $oldAchievementOpt = maybe_unserialize($oldBadgeData['arm_badges_achievement']);
-                    $up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, $achievement_data, array('arm_badges_id' => $edit_badge_id));
+                    $oldAchievementOpt = arm_maybe_unserialize($oldBadgeData['arm_badges_achievement']);
+                    $up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, $achievement_data, array('arm_badges_id' => $edit_badge_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
                         $status = 'success';
                     $message = esc_html__('Achievement Updated Successfully.', 'ARMember');
                     $response = array('status' => 'success', 'message' => $message);
@@ -569,7 +571,7 @@ if (!class_exists('ARM_members_badges'))
                         'arm_old_achieve_badges_tooltip' => $oldAchievementOpt['arm_achieve_badges_tooltip']
                     );
                 } else {
-                    $ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $achievement_data);
+                    $ins = $wpdb->insert($ARMember->tbl_arm_badges_achievements, $achievement_data); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
                     $edit_badge_id = $wpdb->insert_id;
                     if ($ins) {
                         $status = 'success';
@@ -607,7 +609,7 @@ if (!class_exists('ARM_members_badges'))
                     }
                 }
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
         function arm_edit_achievements_data()
@@ -620,8 +622,8 @@ if (!class_exists('ARM_members_badges'))
             $badge_height = !empty($global_settings['badge_height']) ? $global_settings['badge_height'] : 30;
             $badge_css = "width:" . $badge_width . "px; height:" . $badge_height . "px;";
             $return = array('status' => 'error');
-            if (isset($_REQUEST['action']) && isset($_REQUEST['badge_id']) && $_REQUEST['badge_id'] != '') {
-                $bid = intval($_REQUEST['badge_id']);
+            if (isset($_REQUEST['action']) && isset($_REQUEST['badge_id']) && $_REQUEST['badge_id'] != '') { //phpcs:ignore
+                $bid = intval($_REQUEST['badge_id']); //phpcs:ignore
                 $badgeData = $this->arm_get_single_badge($bid);
                 if ($badgeData) {
                     $badge_icon = '<img src="' . $badgeData['arm_badges_icon'] . '" alt="" style="'.$badge_css.'" />';
@@ -678,7 +680,7 @@ if (!class_exists('ARM_members_badges'))
                                                                 name="arm_require_achive_badges_id[]" class="arm_achivement_badge_icon" value="'.$achieve_badge_icon_id[$arm_achievement_cnt].'"/>';
                                                                 $arm_badges_require_icon = $this->arm_get_single_badge($achieve_badge_icon_id[$arm_achievement_cnt]);
                                                                 
-                                                                $arm_selected_achievement_badge = '<img src=\'' . esc_attr($arm_badges_require_icon['arm_badges_icon']) . '\' alt=\'\' class=\'arm_badge_icon\' style=\''.$badge_css.'\' />'.stripslashes_deep($arm_badges_require_icon['arm_badges_name']).'';
+                                                                $arm_selected_achievement_badge ='<img src=\'' . esc_attr($arm_badges_require_icon['arm_badges_icon'] ?? '') . '\' alt=\'\' class=\'arm_badge_icon\' style=\''.$badge_css.'\' />'. stripslashes_deep($arm_badges_require_icon['arm_badges_name'] ?? '');
                             $arm_achivement_edit_response .= '<dl class="arm_selectbox arm_achievement_badge_select arm_badge_select column_level_dd arm_width_250" >
                                                                 <dt><span class="arm_no_auto_complete arm_display_flex">'.$arm_selected_achievement_badge.'</span><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                                 <dd>
@@ -800,7 +802,7 @@ if (!class_exists('ARM_members_badges'))
                     );
                 }
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
         function arm_delete_single_achievements()
@@ -817,8 +819,8 @@ if (!class_exists('ARM_members_badges'))
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                     } else {
                         $oldBadgeData = $this->arm_get_single_badge($id);
-                        $oldAchievementOpt = maybe_unserialize($oldBadgeData['arm_badges_achievement']);
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_id' => $id));
+                        $oldAchievementOpt = arm_maybe_unserialize($oldBadgeData['arm_badges_achievement']);
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_badges_achievements, array('arm_badges_id' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
                         if ($res_var) {
                             $this->arm_delete_single_badge_user_data($id);
                             $user_achievement_arr = array(
@@ -849,7 +851,7 @@ if (!class_exists('ARM_members_badges'))
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
         function arm_delete_single_achievements_old()
@@ -864,7 +866,7 @@ if (!class_exists('ARM_members_badges'))
             $old_achievement_data = isset($old_arm_achievement[$achievement_type][$achieve_num]) ? $old_arm_achievement[$achievement_type][$achieve_num] : array();
             unset($old_arm_achievement[$achievement_type][$achieve_num]);
             $new_arm_achievement = maybe_serialize($old_arm_achievement);
-            $up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, array('arm_badges_achievement' => $new_arm_achievement), array('arm_badges_id' => $badge_id));
+            $up_badge = $wpdb->update($ARMember->tbl_arm_badges_achievements, array('arm_badges_achievement' => $new_arm_achievement), array('arm_badges_id' => $badge_id));//phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
             $user_achievement_arr = array(
                 'arm_achieve_action' => 'delete_achieve',
                 'badge_id' => $badge_id,
@@ -925,7 +927,7 @@ if (!class_exists('ARM_members_badges'))
             $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$profileTemplate} WHERE arm_type = %s", 'profile')); //phpcs:ignore --Reason $profileTemplate is a table name
             $display_admin_user = 0;
             if (!empty($templateOptions)) {
-                $templateOptions = maybe_unserialize($templateOptions);
+                $templateOptions = arm_maybe_unserialize($templateOptions);
                 $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : 0;
             }
             
@@ -1006,7 +1008,7 @@ if (!class_exists('ARM_members_badges'))
                                 }
                             } else {
                                 $user_achieve_meta_key = 'arm_total_user_' . $achievement_type . '_' . $arm_achieve;
-                                $total_achieve = get_user_meta($user_id, $user_achieve_meta_key, true);
+                                $total_achieve = arm_get_user_meta($user_id, $user_achieve_meta_key, true);
                                 $total_achieve = (!empty($total_achieve) && $total_achieve != 0) ? $total_achieve : 0;
                                 
                                 if(is_array($arm_achieve_num))
@@ -1034,7 +1036,7 @@ if (!class_exists('ARM_members_badges'))
                             }
                         }
                         $new_user_achievements = maybe_serialize($old_user_achievements);
-                        $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                        $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
                     }
                 }
             }
@@ -1067,7 +1069,7 @@ if (!class_exists('ARM_members_badges'))
             $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$profileTemplate} WHERE arm_type = %s", 'profile')); //phpcs:ignore --Reason $profileTemplate is a table name
             $display_admin_user = 0; 
             if (!empty($templateOptions)) {
-                $templateOptions = maybe_unserialize($templateOptions);
+                $templateOptions = arm_maybe_unserialize($templateOptions);
                 $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : 0;
             }
             
@@ -1121,7 +1123,7 @@ if (!class_exists('ARM_members_badges'))
                                     break;
                                 case 'plans':
                                     $badgePlans = explode(',', $arm_achieve);
-                                    $planIDs = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                    $planIDs = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                     if(!empty($planIDs) && is_array($planIDs)){
                                         foreach($planIDs as $planID){
                                             if (in_array($planID, $badgePlans)) {
@@ -1137,7 +1139,7 @@ if (!class_exists('ARM_members_badges'))
                             }
                         }
                         $new_user_achievements = maybe_serialize($old_user_achievements);
-                        $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                        $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
                     }
                 }
             }
@@ -1162,7 +1164,7 @@ if (!class_exists('ARM_members_badges'))
                     $parent_badge_id = $badges->arm_badges_parent;
                     if (!empty($badges->arm_badges_achievement)) {
                         $achievement_type = $badges->arm_badges_achievement_type;
-                        $achieve = maybe_unserialize($badges->arm_badges_achievement);
+                        $achieve = arm_maybe_unserialize($badges->arm_badges_achievement);
                         $arm_achieve = $achieve['arm_achieve'];
                         $arm_achieve_num = $achieve['arm_achieve_num'];
                         $arm_achieve_badge_id = isset($achieve['arm_achieve_badge_id']) ? $achieve['arm_achieve_badge_id'] : array();
@@ -1218,7 +1220,7 @@ if (!class_exists('ARM_members_badges'))
                                 if ($achievement_type == 'plans') {
                                     $badgePlans = explode(',', $arm_achieve);
                              
-                                    $planIDs = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                    $planIDs = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                     $planIDs = (isset($planIDs) && !empty($planIDs)) ? $planIDs : array(); 
                                     
                                     if(!empty($planIDs) && is_array($planIDs)){
@@ -1273,7 +1275,7 @@ if (!class_exists('ARM_members_badges'))
                     }
                 }
                 $new_user_achievements = maybe_serialize($old_user_achievements);
-                $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
             }
             return false;
         }
@@ -1292,7 +1294,7 @@ if (!class_exists('ARM_members_badges'))
                     $parent_badge_id = $badges->arm_badges_parent;
                     if (!empty($badges->arm_badges_achievement)) {
                         $achievement_type = $badges->arm_badges_achievement_type;
-                        $achieve = maybe_unserialize($badges->arm_badges_achievement);
+                        $achieve = arm_maybe_unserialize($badges->arm_badges_achievement);
                         $arm_achieve = isset($achieve['arm_achieve']) ? $achieve['arm_achieve'] : '';
                         $arm_achieve_num = isset($achieve['arm_achieve_num']) ? $achieve['arm_achieve_num'] : 0;
                         $arm_achieve_badge_id = isset($achieve['arm_achieve_badge_id']) ? $achieve['arm_achieve_badge_id'] : 0;
@@ -1322,16 +1324,20 @@ if (!class_exists('ARM_members_badges'))
                                                     continue;
                                                 }
                                                 $old_user_achievements = $this->arm_get_user_achievements_data($user_id);
+                                                do_action('arm_general_log_entry', 'cron', 'user achievements old array check', 'armember', $old_user_achievements);
                                                 if($arm_flag_inside_condition == '')
                                                 {
                                                     $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve] = (!empty($old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve])) ? $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve] : array();
-                                                    $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve]['achieve_num'] = $arm_achieve_number;
-                                                    $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve]['arm_achieve_badges_tooltip'] = $arm_achieve_badges_tooltip[$arm_achieve_num_key];
-                                                    $arm_flag_inside_condition = 1;
+                                                    if(!empty($old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve]))
+                                                    {
+                                                        $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve]['achieve_num'] = $arm_achieve_number;
+                                                        $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve]['arm_achieve_badges_tooltip'] = $arm_achieve_badges_tooltip[$arm_achieve_num_key];
+							$arm_flag_inside_condition = 1;
+                                                    }
                                                 }
                                                 $new_user_achievements = maybe_serialize($old_user_achievements);
-                                                $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
-                                                //do_action('arm_general_log_entry', 'cron', 'user achievements achieve_num array check', 'armember', array('user_id'=>$user_id,'user_register_date'=>$user_register_date,'new_user_meta'=>$new_user_achievements));
+                                                $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                                                do_action('arm_general_log_entry', 'cron', 'user achievements achieve_num array check', 'armember', array('user_id'=>$user_id,'user_register_date'=>$user_register_date,'new_user_meta'=>$new_user_achievements));
                                             }
                                         }
                                     }
@@ -1357,7 +1363,7 @@ if (!class_exists('ARM_members_badges'))
                                             $old_user_achievements = $this->arm_get_user_achievements_data($user_id);
                                             $old_user_achievements[$parent_badge_id][$badge_id][$achievement_type][$arm_achieve] = $arm_achieve_num;
                                             $new_user_achievements = maybe_serialize($old_user_achievements);
-                                            $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                                            $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
                                             do_action('arm_general_log_entry', 'cron', 'user achievements achieve_num not array check', 'armember', array('user_id'=>$user_id,'user_register_date'=>$user_register_date,'new_user_meta'=>$new_user_achievements));
                                         }
                                     }
@@ -1402,7 +1408,7 @@ if (!class_exists('ARM_members_badges'))
                     $old_user_achievements = $this->arm_get_user_achievements_data($uID);
                     $old_user_achievements[$badge_id][] = array('admin' => '1');
                     $new_user_achievements = maybe_serialize($old_user_achievements);
-                    $up_user_achievements = update_user_meta($uID, 'arm_achievements', $new_user_achievements);
+                    $up_user_achievements = arm_update_user_meta($uID, 'arm_achievements', $new_user_achievements);
                 }
                 $status = 'success';
                 $message = esc_html__('User Achievement Added Successfully.', 'ARMember');
@@ -1411,13 +1417,13 @@ if (!class_exists('ARM_members_badges'))
 			}else{
                 $message = esc_html__('Sorry, User not found.', 'ARMember');
                 $response = array('status' => 'error', 'message' => $message);
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 die();
             }
                         
                         $redirect_link = admin_url('admin.php?page=' . $arm_slugs->badges_achievements .'&action=manage_user_achievements');
                         $response['redirect_to'] = $redirect_link;
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
         function arm_delete_single_user_achievements()
@@ -1438,10 +1444,10 @@ if (!class_exists('ARM_members_badges'))
                     }
                 }
                 $new_user_achievements = maybe_serialize($old_user_achievements);
-                $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
+                $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);
             }
             $response = array('status' => 'success', 'message' => esc_html__('User badge has been deleted successfully.', 'ARMember'));
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
         function arm_delete_single_badge_user_data($badge_id = 0)
@@ -1457,7 +1463,7 @@ if (!class_exists('ARM_members_badges'))
                             $old_user_achievements = $this->arm_get_user_achievements_data($user_id);
                             unset($old_user_achievements[$badge_id]);
                             $new_user_achievements = maybe_serialize($old_user_achievements);
-                            $up_user_achievements = update_user_meta($user_id, 'arm_achievements', $new_user_achievements);                 
+                            $up_user_achievements = arm_update_user_meta($user_id, 'arm_achievements', $new_user_achievements);                 
                         }
                     }
                 }
@@ -1469,8 +1475,8 @@ if (!class_exists('ARM_members_badges'))
             global $wp, $wpdb, $ARMember, $arm_global_settings;
             $user_achievements = array();
             if (is_numeric($user_id) && $user_id != 0) {
-                $user_achievements = get_user_meta($user_id, 'arm_achievements', true);
-                $user_achievements = (!empty($user_achievements)) ? maybe_unserialize($user_achievements) : array();
+                $user_achievements = arm_get_user_meta($user_id, 'arm_achievements', true);
+                $user_achievements = (!empty($user_achievements)) ? arm_maybe_unserialize($user_achievements) : array();
                 if(!empty($user_achievements) && !is_array($user_achievements))
                 {
                     $user_achievements = array($user_achievements);
@@ -1507,7 +1513,7 @@ if (!class_exists('ARM_members_badges'))
                     $all_badge_ids = array_keys($user_achievements);
                     $total_badge_array = $this->arm_get_single_badge_from_array($all_badge_ids);
                 
-                    $user_suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                    $user_suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                     $user_suspended_plan_ids = (isset($user_suspended_plan_ids) && !empty($user_suspended_plan_ids)) ? $user_suspended_plan_ids : array(); 
                     
                     foreach ($user_achievements as $parentBadgeID => $achievementsData) {
@@ -1783,7 +1789,7 @@ if (!class_exists('ARM_members_badges'))
 			$user_id = isset($post->post_author) ? $post->post_author : get_current_user_id();
             if (!empty($user_id) && $user_id != 0 && !empty($post_id) && $post_id != 0 && !empty($post->post_type)) {
                 $total_posts = count_user_posts($user_id, $post->post_type);
-                update_user_meta($user_id, 'arm_total_user_require_' . $post->post_type, $total_posts);
+                arm_update_user_meta($user_id, 'arm_total_user_require_' . $post->post_type, $total_posts);
                 if (!empty($total_posts) && $total_posts > 0) {
                     $this->arm_add_user_achieve_by_type($user_id, $total_posts, $post->post_type);
                 }
@@ -1803,7 +1809,7 @@ if (!class_exists('ARM_members_badges'))
                 $user_id = $delete_post_data->post_author;
                 if (!empty($user_id) && $user_id != 0 && !empty($post_type)) {
                     $total_posts = count_user_posts($user_id, $post_type);
-                    update_user_meta($user_id, 'arm_total_user_require_' . $post_type, $total_posts);
+                    arm_update_user_meta($user_id, 'arm_total_user_require_' . $post_type, $total_posts);
                     if (!empty($total_posts) && $total_posts > 0) {
                         $this->arm_add_user_achieve_by_type($user_id, $total_posts, $post_type);
                     }
@@ -1813,7 +1819,7 @@ if (!class_exists('ARM_members_badges'))
 						'status' => 'any'
 					);
 					$total_comments = get_comments($comments_args);
-					update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments);
+					arm_update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments);
 					if(!empty($total_comments) && $total_comments > 0){
 						$this->arm_add_user_achieve_by_type($user_id, $total_comments, 'comments');
 					}
@@ -1836,7 +1842,7 @@ if (!class_exists('ARM_members_badges'))
 					'count' => true
 				);
 				$total_comments = get_comments($comments_args);
-				update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments);
+				arm_update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments);
 
 				if(!empty($total_comments) && $total_comments > 0){
 					$this->arm_add_user_achieve_by_type($user_id, $total_comments, 'comments');
@@ -1863,7 +1869,7 @@ if (!class_exists('ARM_members_badges'))
 					$total_comments = get_comments($comments_args);
                     			$total_comments_user = $total_comments-1;
                     
-					update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments_user);
+					arm_update_user_meta($user_id, 'arm_total_user_require_comments', $total_comments_user);
 					if(!empty($total_comments) && $total_comments > 0){
 						$this->arm_add_user_achieve_by_type($user_id, $total_comments_user, 'comments');
 					}
@@ -1899,7 +1905,7 @@ if (!class_exists('ARM_members_badges'))
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_badges'], '1',1);
 			$badge_id = isset($_POST['badge_id']) ? intval($_POST['badge_id']) : 0;//phpcs:ignore
 			if (!empty($badge_id) && $badge_id != 0) {
-                echo $arm_ajax_pattern_start;
+                echo $arm_ajax_pattern_start; //phpcs:ignore
 				$achivements = $this->arm_get_all_achievements_by_badge($badge_id);
 				if(!empty($achivements))
 				{
@@ -1916,7 +1922,7 @@ if (!class_exists('ARM_members_badges'))
                             ?>
                             <tr>
                                 <td><?php 
-                                $achieve = maybe_unserialize($badges->arm_badges_achievement);
+                                $achieve = arm_maybe_unserialize($badges->arm_badges_achievement);
                                 if ($badges->arm_badges_achievement_type == 'require') {
                                     echo $achieve['arm_achieve'];//phpcs:ignore
                                 } else {
@@ -1989,7 +1995,7 @@ if (!class_exists('ARM_members_badges'))
 							
 					<?php
 				}
-                echo $arm_ajax_pattern_end;
+                echo $arm_ajax_pattern_end; //phpcs:ignore
 			}
 			exit;
 		}
@@ -2009,10 +2015,10 @@ if (!class_exists('ARM_members_badges'))
             $row = $wpdb->get_results($get_all_achievements); //phpcs:ignore --Reason $sel_administrator is a query without where clause.
             $total_before_filter = count($row);
 
-            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0;
-            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15;
+            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0; //phpcs:ignore
+            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15; //phpcs:ignore
 
-            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : '';
+            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : ''; //phpcs:ignore
             $allBadges = $this->arm_get_all_badges();
 
             $LIMIT = " LIMIT {$user_offset},{$user_number}";
@@ -2022,11 +2028,11 @@ if (!class_exists('ARM_members_badges'))
                 $sSearch_ = $wpdb->prepare(" AND (arm_badges_achievement LIKE %s OR arm_badges_achievement_type LIKE %s) ",'%'.$search.'%','%'.$search.'%');
             }
 
-            $select_badges_sql = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type`=%s ".$sSearch_." ORDER BY `arm_badges_id` DESC",'achievement'); //
+            $select_badges_sql = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type`=%s ".$sSearch_." ORDER BY `arm_badges_id` DESC",'achievement'); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
             $select_badges = $wpdb->get_results($select_badges_sql); //phpcs:ignore --Reason $select_users is a Query name
             $after_filter = (!empty($select_badges) ) ? count($select_badges) : 0;
 
-            $select_achievement_sql_limit = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC".$LIMIT,'achievement');
+            $select_achievement_sql_limit = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC".$LIMIT,'achievement'); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 
             $allAchievements = $wpdb->get_results($select_achievement_sql_limit);//phpcs:ignore --Reason $select_badges is a Query name
 
@@ -2037,9 +2043,9 @@ if (!class_exists('ARM_members_badges'))
                     // $badges = (object) $badges;
                     $badgesID = $badges->arm_badges_id;
                     if (!empty($badges->arm_badges_achievement)) {
-                        $achieve = maybe_unserialize($badges->arm_badges_achievement);                       
+                        $achieve = arm_maybe_unserialize($badges->arm_badges_achievement);                       
                         $arm_achieve_badge_id = (isset($achieve['arm_achieve_badge_id']) && $achieve['arm_achieve_badge_id'] != 0) ? $achieve['arm_achieve_badge_id'] : 0;
-                        $arm_achieve_require_badge_id_array = maybe_unserialize($arm_achieve_badge_id);
+                        $arm_achieve_require_badge_id_array = arm_maybe_unserialize($arm_achieve_badge_id);
                         $achiement_type = 'Default Badge';
                         if ($badges->arm_badges_achievement_type == 'require') {
                             $achiement_type = ucwords($achieve['arm_achieve']); //phpcs:ignore
@@ -2094,7 +2100,7 @@ if (!class_exists('ARM_members_badges'))
                         if ($badges->arm_badges_achievement_type == 'defaultbadge') {
                             $arm_num_of_achievement = "-";
                         } elseif ($badges->arm_badges_achievement_type == 'require') {
-                            $arm_achive_num_ser =  maybe_unserialize($achieve['arm_achieve_num']);
+                            $arm_achive_num_ser =  arm_maybe_unserialize($achieve['arm_achieve_num']);
                             if(is_array($arm_achive_num_ser))
                             {
                                 $arm_num_of_achievement = implode(',', $arm_achive_num_ser); //phpcs:ignore
@@ -2139,7 +2145,7 @@ if (!class_exists('ARM_members_badges'))
                     $ai++;
                 }
             }
-            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15);
+            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15); //phpcs:ignore
             $columns = esc_html__('Achievement Type','ARMember').','.esc_html__('Badge icon','ARMember').','.esc_html__('Required','ARMember').',';
             $output = array(
                 'sColumns' => $columns,
@@ -2159,10 +2165,10 @@ if (!class_exists('ARM_members_badges'))
             $row = $wpdb->get_results($get_all_badges); //phpcs:ignore --Reason $sel_administrator is a query without where clause.
             $total_before_filter = count($row);
 
-            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0;
-            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15;
+            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0; //phpcs:ignore
+            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15; //phpcs:ignore
 
-            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : '';
+            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : ''; //phpcs:ignore
 
             $LIMIT = " LIMIT {$user_offset},{$user_number}";
 
@@ -2171,11 +2177,11 @@ if (!class_exists('ARM_members_badges'))
                 $sSearch_ = $wpdb->prepare(" AND arm_badges_name LIKE %s ",'%'.$search.'%');
             }
 
-            $select_badges_sql = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC",'badge'); //
+            $select_badges_sql = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC",'badge'); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
             $select_badges = $wpdb->get_results($select_badges_sql); //phpcs:ignore --Reason $select_users is a Query name
             $after_filter = (!empty($select_badges) ) ? count($select_badges) : 0;
 
-            $select_badges_sql_limit = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC".$LIMIT,'badge');
+            $select_badges_sql_limit = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = %s ".$sSearch_." ORDER BY `arm_badges_id` DESC".$LIMIT,'badge'); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 
             $badges_list = $wpdb->get_results($select_badges_sql_limit);//phpcs:ignore --Reason $select_badges is a Query name
             $data = array();
@@ -2238,7 +2244,7 @@ if (!class_exists('ARM_members_badges'))
                     $ai++;
                 }
             }
-            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15);
+            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15); //phpcs:ignore
             $columns = esc_html__('Username','ARMember').','.esc_html__('Email Address','ARMember').','.esc_html__('Badges','ARMember').',';
             $output = array(
                 'sColumns' => $columns,
@@ -2266,16 +2272,16 @@ if (!class_exists('ARM_members_badges'))
             $row = $wpdb->get_results($sel_administrator); //phpcs:ignore --Reason $sel_administrator is a query without where clause.
             $total_before_filter = count($row);
 
-            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0;
-            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15;
-            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : '';
+            $user_offset = isset($_REQUEST['iDisplayStart']) ? intval($_REQUEST['iDisplayStart']) : 0; //phpcs:ignore
+            $user_number = isset($_REQUEST['iDisplayLength']) ? intval($_REQUEST['iDisplayLength']) : 15; //phpcs:ignore
+            $search = isset( $_REQUEST['sSearch'] ) ? sanitize_text_field($_REQUEST['sSearch']) : ''; //phpcs:ignore
             $LIMIT = " LIMIT {$user_offset},{$user_number}";
             $sSearch_ = "";
             if( $search !== '' ){
                 $sSearch_ = $wpdb->prepare(" AND (user_login LIKE %s OR user_email LIKE %s)",'%'.$search.'%','%'.$search.'%');
             }
-            $sort_column = isset($_REQUEST['iSortCol_0']) ? intval($_REQUEST['iSortCol_0']) : 0;
-            $sort_by = isset($_REQUEST['sSortDir_0']) ? sanitize_text_field($_REQUEST['sSortDir_0']) : 'asc';
+            $sort_column = isset($_REQUEST['iSortCol_0']) ? intval($_REQUEST['iSortCol_0']) : 0; //phpcs:ignore
+            $sort_by = isset($_REQUEST['sSortDir_0']) ? sanitize_text_field($_REQUEST['sSortDir_0']) : 'asc'; //phpcs:ignore
             $sort_by = strtolower($sort_by);
             if ( 'asc'!=$sort_by && 'desc'!=$sort_by ) {
                 $sort_by = 'asc';
@@ -2316,7 +2322,7 @@ if (!class_exists('ARM_members_badges'))
                     $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$profileTemplate} WHERE arm_type = %s", 'profile'));//phpcs:ignore --Reason $profileTemplate is a table name
                     $display_admin_user = 0;
                     if (!empty($templateOptions)) {
-                        $templateOptions = maybe_unserialize($templateOptions);
+                        $templateOptions = arm_maybe_unserialize($templateOptions);
                         $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : 0;
                     }
                 
@@ -2348,7 +2354,7 @@ if (!class_exists('ARM_members_badges'))
                     $ai++;
                 }
             }
-            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15);
+            $sEcho = isset( $_REQUEST['sEcho'] ) ? intval($_REQUEST['sEcho'] ) : intval(15); //phpcs:ignore
             $columns = esc_html__('Username','ARMember').','.esc_html__('Email Address','ARMember').','.esc_html__('Badges','ARMember').',';
             $arm_iTotalRecords = intval($total_before_filter) - intval($total_administrators);
             $arm_iTotalDisplayRecords = intval($after_filter) - intval($total_administrators);

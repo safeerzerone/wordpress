@@ -1,11 +1,13 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings,$arm_members_badges,$arm_email_settings,$arm_manage_coupons,$arm_common_lite;
             
 $profileTemplate = $ARMember->tbl_arm_member_templates;
 $templateOptions = $wpdb->get_var($wpdb->prepare("SELECT `arm_options` FROM {$profileTemplate} WHERE arm_type = %s", 'profile')); //phpcs:ignore --Reason $profileTemplate is a table name
 $display_admin_user = 0;
 if (!empty($templateOptions)) {
-    $templateOptions = maybe_unserialize($templateOptions);
+    $templateOptions = arm_maybe_unserialize($templateOptions);
     $display_admin_user = isset($templateOptions['show_admin_users']) ? $templateOptions['show_admin_users'] : 0;
 }
 
@@ -27,8 +29,8 @@ $badge_width = !empty($global_settings['badge_width']) ? $global_settings['badge
 $badge_height = !empty($global_settings['badge_height']) ? $global_settings['badge_height'] : 30;
 $badgeIconStyle = "width:" . $badge_width . "px; height:" . $badge_height . "px;";
 
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
-$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
+$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : ''; //phpcs:ignore
 ?>
 <style type="text/css" title="currentStyle">
 	.paginate_page a{display:none;}
@@ -72,14 +74,14 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
     
     function arm_user_achievements() {
         //action=get_user_achievements
-        var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-        var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('User Badges','ARMember')); //phpcs:ignore?>';
-        var __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore?>';
-        var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-        var __ARM_RECORDS = '<?php echo addslashes(esc_html__('User Badges ','ARMember')); //phpcs:ignore?>';
-        var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?>';
-        var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No any user badge found.','ARMember')); //phpcs:ignore?>';
-        var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore?>';
+        var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+        var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('User Badges','ARMember')); //phpcs:ignore ?>';
+        var __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore ?>';
+        var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+        var __ARM_RECORDS = '<?php echo addslashes(esc_html__('User Badges','ARMember')); //phpcs:ignore ?>';
+        var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?>';
+        var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No user badges found.','ARMember')); //phpcs:ignore ?>';
+        var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore ?>';
         var search_term = jQuery("#armmanageuserachievement_new:last-child").val();
         var ajax_url = '<?php echo admin_url('admin-ajax.php?'); //phpcs:ignore ?>';
         var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
@@ -222,7 +224,7 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
             <input type="hidden" name="page" value="<?php echo esc_attr($get_page); ?>" />
             <input type="hidden" name="armaction" value="list" />
             <div id="armmainformnewlist">
-                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
                 <table cellpadding="0" cellspacing="0" border="0" class="display arm_hide_datatable arm_on_display arm_user_achievements_list_grid" id="armember_datatable"  style="visibility: hidden;">
                     <thead>
                         <tr>
@@ -242,7 +244,7 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
                 <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
                 <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
                 <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching records found.','ARMember');?>"/>
-                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No any user badge found.','ARMember');?>"/>
+                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No user badges found.','ARMember');?>"/>
                 <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
                 <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
             </div>
@@ -282,7 +284,7 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
                                         }else{
                                             $badge->arm_badges_icon = $badge->arm_badges_icon;
                                         }
-                                        $arm_badges_name = !empty($badge->arm_badges_name) ? stripslashes($badge->arm_badges_name) : '';
+                                        $arm_badges_name = !empty($badge->arm_badges_name) ? wp_unslash($badge->arm_badges_name) : '';
                                         echo '<span class="arm_add_user_badges armhelptip_front" data-badge_id="'.esc_attr($badge->arm_badges_id).'" title="'.esc_attr($arm_badges_name).'"><img src="' . esc_attr($badge->arm_badges_icon) . '" alt="" style="'.esc_attr($badgeIconStyle).'" /></span>';
                                     }
                                 }
@@ -301,7 +303,7 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
                                 <input id="arm_user_multi_auto_selection" class="arm_max_width_100_pct arm_width_100_pct" type="text" name="arm_user_ids_text" value="" placeholder="<?php esc_html_e('Search by username or email...', 'ARMember');?>" data-msg-required="<?php esc_html_e('Please select user.', 'ARMember');?>" required>
                                 <div class="arm_users_multiauto_items arm_required_wrapper" id="arm_users_multiauto_items" style="display: none;"></div>
                                 <input type="hidden" name="arm_display_admin_user" id="arm_display_admin_user" value="<?php echo esc_attr($display_admin_user);?>">
-								<?php /*?><select id="arm_user_ids_select" class="arm_chosen_selectbox arm_user_badges_add_achievement" data-msg-required="<?php esc_html_e('Please select atleast one user.', 'ARMember');?>" name="arm_user_ids[]" data-placeholder="<?php esc_html_e('Select User(s)..', 'ARMember');?>" multiple="multiple" style="width:500px;">
+								<?php /*?><select id="arm_user_ids_select" class="arm_chosen_selectbox arm_user_badges_add_achievement" data-msg-required="<?php esc_html_e('Please select at least one user.', 'ARMember');?>" name="arm_user_ids[]" data-placeholder="<?php esc_html_e('Select User(s)..', 'ARMember');?>" multiple="multiple" style="width:500px;">
 									<?php if (!empty($all_members)):?>
 										<?php foreach ($all_members as $user): ?>
 											<option class="arm_message_selectbox_op" value="<?php echo $user->ID;?>"><?php echo $user->user_login;?></option>
@@ -330,10 +332,10 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
 	</form>
 </div>
 <script type="text/javascript">
-    __NO_USER = '<?php echo addslashes( esc_html__('No users(s) Available','ARMember')); //phpcs:ignore?>';
-    __SELECT_USER = '<?php echo addslashes( esc_html__('Select user','ARMember')); //phpcs:ignore?>';
-    __USER_BADGE_DELETED = '<?php echo addslashes( esc_html__('User badge has been deleted successfully.','ARMember')); //phpcs:ignore?>';
-    __USER_BADGE_DELETE_ERROR = '<?php echo addslashes( esc_html__('There is problem while deleting badges.Please try again letter.','ARMember')); //phpcs:ignore?>';
+    __NO_USER = '<?php echo addslashes( esc_html__('No users(s) Available','ARMember')); //phpcs:ignore ?>';
+    __SELECT_USER = '<?php echo addslashes( esc_html__('Select user','ARMember')); //phpcs:ignore ?>';
+    __USER_BADGE_DELETED = '<?php echo addslashes( esc_html__('User badge has been deleted successfully.','ARMember')); //phpcs:ignore ?>';
+    __USER_BADGE_DELETE_ERROR = '<?php echo addslashes( esc_html__('There was a problem while deleting badges. Please try again later.','ARMember')); //phpcs:ignore ?>';
 
 </script>
 <div id="arm_user_lists_chosen" style="display:none;visibility: hidden;opacity:0;">

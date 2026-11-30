@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $ARMemberLite, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_email_settings, $arm_social_feature, $arm_slugs, $arm_subscription_plans, $arm_manage_communication;
 
 $arm_all_email_settings = $arm_email_settings->arm_get_all_email_settings();
@@ -11,7 +13,7 @@ $edit_mode = false;
 $msg_type  = 'on_new_subscription';
 $local = get_locale();
 $local = apply_filters('arm_get_current_locale',$local);
-$get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )) : ''; //phpcs:ignore
+$get_page = isset($_GET['page']) ? sanitize_text_field( $_GET['page']) : ''; //phpcs:ignore
 ?>
 <style type="text/css" title="currentStyle">
 	.paginate_page a{display:none;}
@@ -70,14 +72,14 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 										<?php $is_status_active = ($email_template->arm_template_status == 1) ? 'checked="checked"' : '';?>
 										<div class="divTableCell">
 											<div class="armswitch">
-												<input id="arm_email_status_input_<?php echo intval($tempID)?>" class="armswitch_input  arm_email_status_action" <?php echo $is_status_active;?> type="checkbox" value="1" data-item_id="<?php echo intval($tempID)?>" /><label class="armswitch_label" for="arm_email_status_input_<?php echo intval($tempID)?>"></label>
+												<input id="arm_email_status_input_<?php echo intval($tempID)?>" class="armswitch_input  arm_email_status_action" <?php echo $is_status_active; //phpcs:ignore ?> type="checkbox" value="1" data-item_id="<?php echo intval($tempID)?>" /><label class="armswitch_label" for="arm_email_status_input_<?php echo intval($tempID)?>"></label>
 												<span class="arm_status_loader_img"></span>
 											</div>
 										</div>
 										<div class="divTableCell">
 											<?php echo esc_html($email_template->arm_template_name); ?>
 										</div>
-										<div class="divTableCell"><?php echo esc_html( stripslashes( $email_template->arm_template_subject ) ); ?></div>
+										<div class="divTableCell"><?php echo esc_html( wp_unslash( $email_template->arm_template_subject ) ); ?></div>
 										<div class="divTableCell arm_grid_action_wrapper hidden_section">
 											<div class="arm_grid_action_wrapper">
 												<div class="arm_grid_action_btn_container">
@@ -106,7 +108,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 					<input type="hidden" name="to_grid" id="to_grid" value="<?php esc_attr_e( 'to', 'armember-membership' ); ?>"/>
 					<input type="hidden" name="of_grid" id="of_grid" value="<?php esc_attr_e( 'of', 'armember-membership' ); ?>"/>
 					<input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_attr_e( 'No matching templates found.', 'armember-membership' ); ?>"/>
-					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_attr_e( 'No any email template found.', 'armember-membership' ); ?>"/>
+					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_attr_e( 'No email templates found.', 'armember-membership' ); ?>"/>
 					<input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_attr_e( 'filtered from', 'armember-membership' ); ?>"/>
 					<input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_attr_e( 'total', 'armember-membership' ); ?>"/>
 					<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -121,7 +123,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 <!--./******************** Add New Member Form ********************/.-->
 
 <div class="add_edit_message_wrapper_container"></div>
-<div class="edit_email_template_wrapper arm_common_setting_multi_language_wrapper popup_wrapper" >
+<div class="wrap edit_email_template_wrapper arm_common_setting_multi_language_wrapper popup_wrapper" >
 	<div class="arm_member_popup_header_wrapper">
 		<div class="popup_header page_title">
 			<span class="arm_edit_standard_mail_template_span"><?php esc_html_e('Edit Email Template','armember-membership');?></span>
@@ -148,7 +150,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 							$all_supported_language = array_merge($all_supported_language,$default_supported_language);
 						}
 					}?>
-					<table class="arm_table_label_on_top <?php echo $arm_table_top_class;?> arm_edit_email_table">	
+					<table class="arm_table_label_on_top <?php echo esc_attr($arm_table_top_class);?> arm_edit_email_table">	
 						<?php 						
 							if(empty($email_notifications_page_language_setting)){ ?>
 								<tr class="arm_membership_plan_selection_row arm_margin_top_5">
@@ -168,31 +170,30 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 										<div class="arm_font_size_20 arm-black-600 arm_font_weight_500 arm_margin_top_0"><?php esc_html_e('Message', 'armember-membership'); ?></div>
 									</td>
 								</tr>
-								<tr class="form-field arm_display_grid arm_grid_col_70_30">
-									<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-										<?php esc_html_e( 'Email Notification Description', 'armember-membership' ); ?>
-									</th>
-									<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-										<?php esc_html_e( 'Email Template', 'armember-membership' ); ?>
-									</th>
-								</tr>
 								<tr class="form-field">
 									<td class="arm_email_template_grid arm_grid_col_70_30 arm_padding_bottom_0">
 										<div class="arm_email_content_area_left">
-										<?php 
-										$email_setting_editor = array(
-											'textarea_name' => 'arm_template_content',
-											'editor_class' => 'arm_message_content',
-											'media_buttons' => false,
-											'textarea_rows' => 5,
-											'default_editor' => 'html',
-											'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
-										);
-										wp_editor('', 'arm_template_content', $email_setting_editor);
-										?>
+											<label class="arm_email_label">
+												<?php esc_html_e( 'Email Notification Description', 'armember-membership' ); ?>
+											</label>
+											<?php 
+											$email_setting_editor = array(
+												'textarea_name' => 'arm_template_content',
+												'editor_class' => 'arm_message_content',
+												'media_buttons' => false,
+												'textarea_rows' => 5,
+												'wpautop' => false,
+												'default_editor' => 'html',
+												'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
+											);
+											wp_editor('', 'arm_template_content', $email_setting_editor);
+											?>
 											<span id="arm_responses_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'armember-membership');?></span>
 										</div>
 										<div class="arm_email_content_area_right">
+											<label class="arm_email_label">
+												<?php esc_html_e( 'Email Template', 'armember-membership' ); ?>
+											</label>
 											<div class="arm_constant_variables_wrapper arm_shortcode_wrapper" id="arm_shortcode_wrapper">
 												<div class="arm_shortcode_row">
 													<span class="arm_variable_code arm_standard_email_code" data-code="{ARM_ADMIN_EMAIL}" title="<?php esc_attr_e("Click to add shortcode in textarea", 'armember-membership'); ?>"><?php esc_html_e('Admin Email', 'armember-membership'); ?></span><i class="arm_email_helptip_icon armfa armfa-question-circle" title="<?php esc_attr_e("Displays the admin email that users can contact you at. You can configure it under Mail settings.", 'armember-membership'); ?>"></i>
@@ -282,13 +283,13 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 									}
 									array_unshift($email_notifications_page_language_setting,$local);
 									foreach ($email_notifications_page_language_setting as $language){ ?>
-										<a class="arm_general_settings_tab arm_general_settings_languages_tab arm_general_settings_languages_tab_standard" data-selected-value="<?php echo $language; ?>">&nbsp;<?php echo $all_supported_language[$language] ?>&nbsp;&nbsp;</a>
+										<a class="arm_general_settings_tab arm_general_settings_languages_tab arm_general_settings_languages_tab_standard" data-selected-value="<?php echo esc_attr($language); ?>">&nbsp;<?php echo esc_attr($all_supported_language[$language]); ?>&nbsp;&nbsp;</a>
 									<?php } ?>
 								<div class="armclear"></div>
 								</div>
 								<?php 
 								foreach ($email_notifications_page_language_setting as $lan) { ?>
-								<tr class="arm_general_settings_multi_languages_standard_tab arm_width_auto arm_width_100_pct" data-multi-lang-value="<?php echo $lan; ?>">
+								<tr class="arm_general_settings_multi_languages_standard_tab arm_width_auto arm_width_100_pct" data-multi-lang-value="<?php echo esc_attr($lan); ?>">
 									<td>
 										<table class="arm_email_subject_table">
 										<tr class="arm_membership_plan_selection_row arm_margin_top_0">
@@ -302,7 +303,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 													<?php if($local==$lan){ ?>
 														<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject" id="arm_template_subject" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'armember-membership');?>"/>
 													<?php }else{ ?>
-														<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject_translated[<?php echo $lan; ?>]" id="arm_template_subject_translated_<?php echo $lan; ?>" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'armember-membership');?>"/>
+														<input class="arm_input_tab arm_width_510" type="text" name="arm_template_subject_translated[<?php echo esc_attr($lan); ?>]" id="arm_template_subject_translated_<?php echo esc_attr($lan); ?>" value="" data-msg-required="<?php esc_attr_e('Email Subject Required.', 'armember-membership');?>"/>
 													<?php } ?>
 												</td>
 											</tr>
@@ -312,17 +313,12 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 													<div class="arm_font_size_20 arm-black-600 arm_font_weight_500 arm_margin_top_0"><?php esc_html_e('Message', 'armember-membership'); ?></div>
 												</td>
 											</tr>
-											<tr class="form-field arm_display_grid arm_grid_col_70_30">
-												<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-													<?php esc_html_e( 'Email Notification Description', 'armember-membership' ); ?>
-												</th>
-												<th class="arm_email_content_area_left arm_margin_top_24 arm_margin_bottom_12">
-													<?php esc_html_e( 'Email Template', 'armember-membership' ); ?>
-												</th>
-											</tr>
 											<tr class="form-field arm_auto_message_content">
-												<td class="arm_display_grid arm_grid_col_70_30">
+												<td class="arm_email_template_grid arm_grid_col_70_30">
 													<div class="arm_email_content_area_left">
+														<label class="arm_email_label">
+															<?php esc_html_e( 'Email Notification Description', 'armember-membership' ); ?>
+														</label>
 													<?php 
 													if($local==$lan){
 														
@@ -331,6 +327,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 															'editor_class' => 'arm_message_content',
 															'media_buttons' => false,
 															'textarea_rows' => 5,
+															'wpautop' => false,
 															'default_editor' => 'html',
 															'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 														);
@@ -341,6 +338,7 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 															'editor_class' => 'arm_message_content_translated_'.$lan,
 															'media_buttons' => false,
 															'textarea_rows' => 5,
+															'wpautop' => false,
 															'default_editor' => 'html',
 															'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
 														);
@@ -350,6 +348,9 @@ $get_page = isset($_GET['page']) ? sanitize_text_field(esc_attr( $_GET['page'] )
 														<span id="arm_responses_wp_validate_msg" class="error" style="display:none;"><?php esc_html_e('Content Cannot Be Empty.', 'armember-membership');?></span>
 													</div>
 													<div class="arm_email_content_area_right">
+														<label class="arm_email_label">
+															<?php esc_html_e( 'Email Template', 'armember-membership' ); ?>
+														</label>
 														<div class="arm_constant_variables_wrapper arm_shortcode_wrapper" id="arm_shortcode_wrapper">
 															<div class="arm_shortcode_row">
 																<span class="arm_variable_code arm_standard_email_code" data-code="{ARM_ADMIN_EMAIL}" title="<?php esc_attr_e("Click to add shortcode in textarea", 'armember-membership'); ?>"><?php esc_html_e('Admin Email', 'armember-membership'); ?></span><i class="arm_email_helptip_icon armfa armfa-question-circle" title="<?php esc_attr_e("Displays the admin email that users can contact you at. You can configure it under Mail settings.", 'armember-membership'); ?>"></i>

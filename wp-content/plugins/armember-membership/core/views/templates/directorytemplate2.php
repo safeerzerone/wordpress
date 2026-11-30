@@ -2,9 +2,14 @@
 global $arm_member_forms, $arm_shortcodes;
 if ( isset( $user ) && ! empty( $user ) ) {
 	$tempopt              = $templateOpt['arm_options'];
+	$profile_img = '';
+
+	if (!empty($user['profile_picture'])) {
+		$profile_img = strip_tags($user['profile_picture'], '<img>');
+	}
 	$fileContent         .= '<div class="arm_user_block">';
 		$fileContent     .= '<div class="arm_user_block_left">';
-		$fileContent     .= '<a href="' . $user['user_link'] . '" class="arm_dp_user_link"><div class="arm_user_avatar">' . $user['profile_picture'] . '</div></a>';
+		$fileContent     .= '<a href="' . $user['user_link'] . '" class="arm_dp_user_link"><div class="arm_user_avatar">' . $profile_img . '</div></a>';
 		$fileContent     .= '</div>';
 		$fileContent     .= '<div class="arm_user_block_right">';
 			$fileContent .= '<a class="arm_user_link" href="' . $user['user_link'] . '">' . $arm_shortcodes->arm_com_descaped_all_shortcodes($arm_shortcodes->arm_com_escape_all_shortcodes($user['full_name'])) . '</a>';
@@ -23,7 +28,7 @@ if ( isset( $user ) && ! empty( $user ) ) {
 			} else {
 				$spfMetaKey = 'arm_social_field_' . $skey;
 				if ( in_array( $skey, $slected_social_fields ) ) {
-					$skey_field = get_user_meta( $user['ID'], $spfMetaKey, true );
+					$skey_field = arm_get_user_meta( $user['ID'], $spfMetaKey, true );
 					$skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
 					$skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
 					if ( isset( $skey_field ) && ! empty( $skey_field ) ) {

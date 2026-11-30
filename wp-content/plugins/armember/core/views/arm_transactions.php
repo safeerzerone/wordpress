@@ -1,6 +1,9 @@
-<?php global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_manage_coupons,$arm_payment_gateways,$arm_subscription_plans, $arm_pay_per_post_feature;?>
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-	<?php if($arm_pay_per_post_feature->isPayPerPostFeature && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'paid_post'){ ?>
+global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_manage_coupons,$arm_payment_gateways,$arm_subscription_plans, $arm_pay_per_post_feature;?>
+
+	<?php if($arm_pay_per_post_feature->isPayPerPostFeature && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'paid_post'){  //phpcs:ignore ?>
 	<div class="content_wrapper arm_transactions_container" id="content_wrapper">
 		<div class="arm_paid_post_transactions_grid_container" id="arm_paid_post_transactions_grid_container">
 			<?php 

@@ -1,5 +1,6 @@
-<?php
-global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_manage_coupons, $arm_payment_gateways, $arm_subscription_plans, $arm_transaction,$arm_common_lite;
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_manage_coupons, $arm_payment_gateways, $arm_subscription_plans, $arm_transaction,$arm_common_lite,$arm_version;
 
 $payment_gateways = $arm_payment_gateways->arm_get_all_payment_gateways();
 $global_currency = $arm_payment_gateways->arm_get_global_currency();
@@ -21,7 +22,8 @@ $default_hide = array(
     'arm_amount' => 'Amount',
 );
 $user_id = get_current_user_id();
-$transaction_show_hide_column = maybe_unserialize(get_user_meta($user_id, 'arm_transaction_paid_post_hide_show_columns', true));
+$arm_txn_pp_cols = arm_get_user_meta($user_id, 'arm_transaction_paid_post_hide_show_columns', true);
+$transaction_show_hide_column = arm_maybe_unserialize( $arm_txn_pp_cols );
 
 $arm_common_date_format = $arm_global_settings->arm_check_common_date_format(get_option('date_format'));
 
@@ -41,15 +43,15 @@ if(!empty($transaction_show_hide_column)) {
 
 if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1) {//phpcs:ignore
 
-    $filter_gateway = isset($_REQUEST['arm_filter_pp_gateway']) ? sanitize_text_field($_REQUEST['arm_filter_pp_gateway']) : '';
-    $filter_ptype = isset($_REQUEST['arm_filter_pptype']) ? sanitize_text_field($_REQUEST['arm_filter_pptype']) : '';
-    $filter_pmode = isset($_REQUEST['arm_filter_ppmode']) ? sanitize_text_field($_REQUEST['arm_filter_ppmode']) : '';
-    $filter_pstatus = isset($_REQUEST['arm_filter_ppstatus']) ? sanitize_text_field($_REQUEST['arm_filter_ppstatus']) : '';
-    $payment_start_date = isset($_REQUEST['arm_filter_ppstart_date']) ? sanitize_text_field($_REQUEST['arm_filter_ppstart_date']) : '';
-    $payment_end_date = isset($_REQUEST['arm_filter_ppend_date']) ? sanitize_text_field($_REQUEST['arm_filter_ppend_date']) : '';
-    $sSearch = isset($_REQUEST['armmanagesearch_pp_new']) ? sanitize_text_field($_REQUEST['armmanagesearch_pp_new']) : '';
+    $filter_gateway = isset($_REQUEST['arm_filter_pp_gateway']) ? sanitize_text_field($_REQUEST['arm_filter_pp_gateway']) : ''; //phpcs:ignore
+    $filter_ptype = isset($_REQUEST['arm_filter_pptype']) ? sanitize_text_field($_REQUEST['arm_filter_pptype']) : ''; //phpcs:ignore
+    $filter_pmode = isset($_REQUEST['arm_filter_ppmode']) ? sanitize_text_field($_REQUEST['arm_filter_ppmode']) : ''; //phpcs:ignore
+    $filter_pstatus = isset($_REQUEST['arm_filter_ppstatus']) ? sanitize_text_field($_REQUEST['arm_filter_ppstatus']) : ''; //phpcs:ignore
+    $payment_start_date = isset($_REQUEST['arm_filter_ppstart_date']) ? sanitize_text_field($_REQUEST['arm_filter_ppstart_date']) : ''; //phpcs:ignore
+    $payment_end_date = isset($_REQUEST['arm_filter_ppend_date']) ? sanitize_text_field($_REQUEST['arm_filter_ppend_date']) : ''; //phpcs:ignore
+    $sSearch = isset($_REQUEST['armmanagesearch_pp_new']) ? sanitize_text_field($_REQUEST['armmanagesearch_pp_new']) : ''; //phpcs:ignore
 
-    $arm_is_post_payment = isset($_REQUEST['arm_is_post_payment']) ? sanitize_text_field($_REQUEST['arm_is_post_payment']) : 0;
+    $arm_is_post_payment = isset($_REQUEST['arm_is_post_payment']) ? sanitize_text_field($_REQUEST['arm_is_post_payment']) : 0; //phpcs:ignore
 
     $date_time_format = $arm_global_settings->arm_get_wp_date_time_format();
 
@@ -74,19 +76,19 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
     
     if (!empty($filter_pstatus) && $filter_pstatus != '0') {
         $filter_pstatus = strtolower($filter_pstatus);
-        $status_query = $wpdb->prepare(" AND ( LOWER(`arm_transaction_status`)=%s",$filter_pstatus);
         if(!in_array($filter_pstatus,array('success','pending','canceled'))) {
+            $status_query = $wpdb->prepare(" AND ( LOWER(`arm_transaction_status`)=%s",$filter_pstatus);
             $status_query .= ")";
         }
         switch ($filter_pstatus) {
             case 'success':
-                $status_query .= $wpdb->prepare(" OR `arm_transaction_status`=%s)",'1');
+                $status_query = $wpdb->prepare(" AND `arm_transaction_status`) IN (%s,%s)",$filter_pstatus,'1');
                 break;
             case 'pending':
-                $status_query .= $wpdb->prepare(" OR `arm_transaction_status`=%s)",'0');
+                $status_query = $wpdb->prepare(" AND `arm_transaction_status`) IN (%s,%s)",$filter_pstatus,'0');
                 break;
             case 'canceled':
-                $status_query .= $wpdb->prepare(" OR `arm_transaction_status`=%s)",'2');
+                $status_query = $wpdb->prepare(" AND `arm_transaction_status`) IN (%s,%s)",$filter_pstatus,'2');               
                 break;
         }
         $where_plog .= $status_query;
@@ -94,13 +96,13 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 
     $pt_where = $bt_where = "";
     if(!empty($payment_start_date)) {
-        $payment_start_date = date("Y-m-d", strtotime($payment_start_date));
+        $payment_start_date = date("Y-m-d", strtotime($payment_start_date)); //phpcs:ignore
         $pt_where .= $wpdb->prepare(" WHERE `pt`.`arm_created_date` >= %s ",$payment_start_date);
         $bt_where .= $wpdb->prepare(" WHERE `bt`.`arm_created_date` >= %s ",$payment_start_date);
     }
 
     if(!empty($payment_end_date)) {
-        $payment_end_date = date("Y-m-d", strtotime("+1 day", strtotime($payment_end_date)));
+        $payment_end_date = date("Y-m-d", strtotime("+1 day", strtotime($payment_end_date))); //phpcs:ignore
         if($pt_where != "") $pt_where .= " AND "; else $pt_where = " WHERE ";
         $pt_where .= $wpdb->prepare(" `pt`.`arm_created_date` < %s ",$payment_end_date);
 
@@ -139,7 +141,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
             "Credit_Card_Number" => ''
         );
         foreach ($payment_log as $row) {
-            $ccn = maybe_unserialize($row["arm_extra_vars"]);
+            $ccn = arm_maybe_unserialize($row["arm_extra_vars"]);
             $arm_transaction_status = $row["arm_transaction_status"];
             switch ($arm_transaction_status) {
                 case '0':
@@ -160,36 +162,30 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
                 $tmp["Transaction_Id"] = "";
             }
             $tmp["Invoice_Id"] = $row["arm_invoice_id"];
-            // $tmp["First_Name"] = $row["arm_first_name"];
-            // $tmp["Last_Name"] = $row["arm_last_name"];
+            $tmp["First_Name"] = $row["arm_first_name"];
+            $tmp["Last_Name"] = $row["arm_last_name"];
             $tmp["User"] = $row["arm_user_login"];
-            // $tmp["User Email"] = $row["arm_user_email"];
+            $tmp["User Email"] = $row["arm_user_email"];
             $tmp["Membership"] = $row["arm_subscription_plan_name"];
             $tmp["Gateway"] = $row["arm_payment_gateway"] == "" ? esc_html__('Manual', 'ARMember') : $arm_payment_gateways->arm_gateway_name_by_key($row["arm_payment_gateway"]);
             $tmp["Payment_Type"] = "";
-            // $tmp["Payer_Email"] = $row["arm_payer_email"];
+            $tmp["Payer_Email"] = $row["arm_payer_email"];
             $tmp["Transaction_Status"] = $arm_transaction_status;
             $tmp["Payment_Date"] = date_i18n($date_time_format, strtotime($row["arm_created_date"]));
             $tmp["Amount"] = $row["arm_amount"] . " " . $row["arm_currency"];
-            // $tmp["Credit_Card_Number"] = isset($ccn["card_number"]) ? $ccn["card_number"] : '';
-            // if($tmp["Credit_Card_Number"] == "-") {
-            //     $tmp["Credit_Card_Number"] = "";
-            // }
+            $tmp["Credit_Card_Number"] = isset($ccn["card_number"]) ? $ccn["card_number"] : '';
+            if($tmp["Credit_Card_Number"] == "-") {
+                $tmp["Credit_Card_Number"] = "";
+            }
 
             $log_payment_mode = $row["arm_payment_type"];
             $plan_id = $row["arm_plan_id"];
             $plan_info = new ARM_Plan($plan_id);
             $payment_type_text = $user_payment_mode = "";
+            $payment_type = "";
+            
 
             if($plan_info->is_recurring()) {
-                if($log_payment_mode != '') {
-                    if($log_payment_mode == 'manual_subscription') {
-                        $user_payment_mode .= "";
-                    }
-                    else {
-                        $user_payment_mode .= "(" . esc_html__('Automatic','ARMember') . ")";
-                    }
-                }
                 $payment_type = 'subscription';
             }
 
@@ -213,7 +209,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 
         ob_clean();
         ob_start();
-        $now = gmdate("D, d M Y H:i:s");
+        $now = date("D, d M Y H:i:s");
         header("Expires: Tue, 03 Jul 2001 06:00:00 GMT");
         header("Cache-Control: max-age=0, no-cache, must-revalidate, proxy-revalidate");
         header("Last-Modified: {$now} GMT");
@@ -223,19 +219,23 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
         header("Content-Disposition: attachment;filename=ARMember-export-paid-post-payment-history.csv");
         header("Content-Transfer-Encoding: binary");
         $df = fopen("php://output", 'w');
-        fputcsv($df, array_keys($tmp));
+        fputcsv($df, array_keys($tmp), ',', '"', '\\');
         if(!empty($final_log)) {
             foreach ($final_log as $row) {
-                fputcsv($df, $row);
+                fputcsv($df, $row , ',', '"', '\\');
             }
         }
-        fclose($df);
+        fclose($df); //phpcs:ignore
         exit;
 }
+$arm_is_pro_latest = version_compare($arm_version, '7.2', '>' ) ? 'true' : 'false';
+$arm_is_pro_active = 'true';
 ?>
 <script type="text/javascript" charset="utf-8">
 // <![CDATA[
-
+    var __ARM_PRO_ACTIVE = "<?php echo esc_html($arm_is_pro_active); ?>";
+var __ARM_PRO_LATEST = "<?php echo esc_html($arm_is_pro_latest) ?>";
+var __ARM_SEPERATOR = "|~|ARM|~|";
     jQuery(document).ready(function () {
         jQuery('#paid_post_transactions_list_form .dataTables_scroll').hide();
         jQuery('#paid_post_transactions_list_form .footer').hide();
@@ -258,7 +258,10 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
     jQuery(document).on('change','.chkstanard',function()
 	{
 		var count_checkbox = jQuery('.chkstanard:not(#pp-cb-select-all-1):checked').length;
-		var total_checkbox = jQuery('.arm_transaction_bulk_check').length;
+        	var total_bank_transfer_checkbox = jQuery('.arm_bt_transaction_bulk_check').length;
+		var total_non_bank_transfer_checkbox = jQuery('.arm_transaction_bulk_check').length;
+        	var total_checkbox = total_bank_transfer_checkbox + total_non_bank_transfer_checkbox;
+    
 		if(count_checkbox > 0)
 		{
 			jQuery('.arm_selected_chkcount').html(count_checkbox);
@@ -277,6 +280,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 	});
 
     jQuery(document).on('click','#arm_pp_transaction_grid_filter_btn',function(){
+        jQuery('.arm_pp_transactions_list .arm_pp_transaction_filter_options').hide();
         arm_paid_post_transaction_grid_load_filter_data();
         arm_load_paid_post_trasaction_list_filtered_grid();
 	});
@@ -357,7 +361,9 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 		}
 	});
 
-    function show_grid_loader(){       
+    function show_grid_loader(){
+		jQuery('#paid_post_transactions_list_form .arm_bulk_action_section').hide();
+        jQuery('#paid_post_transactions_list_form #pp-cb-select-all-1').prop('checked', false); 
 		jQuery('#paid_post_transactions_list_form .dataTables_scroll').hide();
         jQuery('#paid_post_transactions_list_form .footer').hide();
 		jQuery('#paid_post_transactions_list_form .arm_loading_grid').show();
@@ -377,44 +383,48 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
         tr.addClass('hide');
     });
     jQuery(document).on('click', '#paid_post_transactions_list_form #armember_datatable_1_wrapper tr:not(.arm_detail_expand_container,.shown) td:not([data-action="selectDay"],.armGridActionTD)', function (e) {
-        if( ( jQuery(e.target) ).is( 'input.arm_transaction_bulk_check' ) )
+        if( ( jQuery(e.target) ).is( 'input.arm_transaction_bulk_check, input.arm_bt_transaction_bulk_check ' ) )
         {
             return;
         }
         jQuery('.arm_detail_expand_container').hide();
         jQuery('tr.shown .arm_show_user_transactions').trigger('click');
         var id = jQuery(this).closest('tr').find('.arm_show_user_transactions').attr('data-id');
-        var tr = jQuery(this).closest('tr');
-        var class_name = jQuery(this).closest('tr').attr('class');
-        var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
-        var row = jQuery('#armember_datatable_1').DataTable().row(tr);
-        var datatable = jQuery('#armember_datatable_1').DataTable();
-        var dataTableHeaderElements = datatable.columns().header();		
-        var headers = [];
-        var headers_label = [];
-        for (var i = 0; i< dataTableHeaderElements.length; i++) {
-            if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
-            {
-                key = dataTableHeaderElements[i].dataset.key;
-                label = jQuery(dataTableHeaderElements[i]).text();
-                headers.push(key);
-                headers_label.push(label);
+        if(id != '' && typeof id != 'undefined')
+        {
+            var tr = jQuery(this).closest('tr');
+            var class_name = jQuery(this).closest('tr').attr('class');
+            var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
+            var row = jQuery('#armember_datatable_1').DataTable().row(tr);
+            var datatable = jQuery('#armember_datatable_1').DataTable();
+            var dataTableHeaderElements = datatable.columns().header();		
+            var headers = [];
+            var headers_label = [];
+            for (var i = 0; i< dataTableHeaderElements.length; i++) {
+                if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
+                {
+                    key = dataTableHeaderElements[i].dataset.key;
+                    label = jQuery(dataTableHeaderElements[i]).text();
+                    headers.push(key);
+                    headers_label.push(label);
+                }
+            }
+            // Open this row
+            if (row.child()) {
+                row.child().removeAttr('style');
+                row.child().removeClass('hide');
+                row.child.show();
+                tr.removeClass('hide');
+                tr.addClass('shown');
+            }
+            else{                
+				var header_labels = headers_label.join(__ARM_SEPERATOR);
+                row.child.show();
+                tr.removeClass('hide');
+                row.child(user_format(id,headers,header_labels,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
+                tr.addClass('shown');
             }
         }
-        // Open this row
-        if (row.child()) {
-			row.child().removeAttr('style');
-			row.child().removeClass('hide');
-			row.child.show();
-			tr.removeClass('hide');
-			tr.addClass('shown');
-		}
-		else{
-			row.child.show();
-            tr.removeClass('hide');
-            row.child(user_format(id,headers,headers_label,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
-            tr.addClass('shown');
-		}
         
     });
 
@@ -425,7 +435,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 
     function user_format(id,headers,headers_label,_wpnonce) {
     // `d` is the original data object for the row
-		var arm_child_row_html = "<div class='arm_child_row_div_"+id+"'><div class='arm_child_row_div'><div class='arm_child_user_data_section'><div class='arm_view_member_left_box arm_no_border arm_margin_top_0' style='display: flex;align-items: center;'><img class='arm_load_subscription_plans' src='<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_loader.gif' alt='<?php esc_attr_e('Load More', 'ARMember'); ?>' style='margin:30px auto;padding: 10px;width:24px; height:24px;display: flex;align-items: center;'></div></div></div></div>";
+		var arm_child_row_html = "<div class='arm_child_row_div_"+id+"'><div class='arm_child_row_div'><div class='arm_child_user_data_section'><div class='arm_view_member_left_box arm_no_border arm_margin_top_0' style='display: flex;align-items: center;'><img class='arm_load_subscription_plans' src='<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif' alt='<?php esc_attr_e('Load More', 'ARMember'); ?>' style='margin:30px auto;padding: 10px;width:24px; height:24px;display: flex;align-items: center;'></div></div></div></div>";
 		setTimeout(function () { 
             jQuery.ajax({
                 type: "POST",
@@ -442,14 +452,14 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 	}
 
     function arm_load_paid_post_transaction_list_grid(is_filtered) {
-        var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-        var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('transactions','ARMember')); //phpcs:ignore?>';
-        var __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore?>';
-        var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-        var __ARM_transactions = '<?php esc_html_e('entries','ARMember'); //phpcs:ignore?>';
-        var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?>';
-        var __ARM_NO_FOUNT = '<?php echo addslashes(esc_html__('No any transaction found yet.','ARMember')); //phpcs:ignore?>';
-        var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching transactions found.','ARMember')); //phpcs:ignore?>';
+        var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+        var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('transactions','ARMember')); //phpcs:ignore ?>';
+        var __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore ?>';
+        var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+        var __ARM_transactions = '<?php esc_html_e('entries','ARMember'); //phpcs:ignore ?>';
+        var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?>';
+        var __ARM_NO_FOUNT = '<?php echo addslashes(esc_html__('No transactions found.','ARMember')); //phpcs:ignore ?>';
+        var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching transactions found.','ARMember')); //phpcs:ignore ?>';
         var __ARM_Paid_Post_Transaction_List_right = [10];
         var payment_gateway = jQuery("#arm_filter_pp_gateway").val();
         var payment_type = jQuery("#arm_filter_pptype").val();
@@ -458,7 +468,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
         var search_term = jQuery("#armmanagesearch_pp_new").val();
         var payment_start_date = jQuery("#arm_filter_ppstart_date_hidden").val();
         var payment_end_date = jQuery("#arm_filter_ppend_date_hidden").val();
-        var ajaxurl = "<?php echo admin_url('admin-ajax.php') //phpcs:ignore?>";
+        var ajaxurl = "<?php echo admin_url('admin-ajax.php') //phpcs:ignore ?>";
         var filtered_data = (typeof is_filtered !== 'undefined' && is_filtered !== false) ? true : false;
         var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
 
@@ -548,6 +558,9 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
             "fnDrawCallback": function () {
                 arm_show_data();
                 jQuery('#paid_post_transactions_list_form .arm_loading_grid').hide();
+                <?php if( !empty($_REQUEST['arm_log_id']) ) { //phpcs:ignore ?>
+                		    arm_preview_log_detail_by_url();
+				<?php } ?>
                 jQuery('#paid_post_transactions_list_form .dataTables_scroll').show();
                 jQuery('#paid_post_transactions_list_form .footer').show();
                 jQuery(".cb-select-all-th").removeClass('sorting_asc');
@@ -593,42 +606,46 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
 					var id = jQuery(this).closest('tr').find('.arm_show_user_transactions').attr('data-id');
 					grid_ids.push(id);
 				})
-
-				var datatable = jQuery('#armember_datatable_1').DataTable();
-				var dataTableHeaderElements = datatable.columns().header();	
-				var headers = [];
-				var headers_label = [];
-				for (var i = 0; i< dataTableHeaderElements.length; i++) {
-					if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
-					{
-						key = dataTableHeaderElements[i].dataset.key;
-						label = jQuery(dataTableHeaderElements[i]).text();
-						headers.push(key);
-						headers_label.push(label);
-					}
-				}
-				jQuery.ajax({
-					type: "POST",
-					url: __ARMAJAXURL,
-					data: "action=get_transaction_all_details_for_grid_loads&inv_ids=" + grid_ids + "&exclude_headers="+headers+"&header_label="+headers_label+"&_wpnonce=" + _wpnonce,
-					dataType: 'json',
-					success: function (response) {
-						
-						jQuery.each(grid_ids, function(index, uid) {
-							var arm_user_d = 'arm_log_id_'+uid;
-							var response_data = response[arm_user_d];
-							var tr = jQuery('.arm_hide_datatable tbody .chkstanard[value="'+uid+'"]').closest('tr');
-							var row = jQuery('#armember_datatable_1').DataTable().row(tr);
-							var class_name = jQuery('.arm_hide_datatable tbody .chkstanard[value="'+uid+'"]').closest('tr').attr('class');
-							if (!row.child()) {
-								row.child(transaction_pp_grid_format(uid,response_data), class_name +" "+"arm_detail_expand_container").hide();							
-								tr.removeClass('shown');
-								tr.addClass('hide');
-							}
-						})
-					}
-				});
+                if(grid_ids != '' && typeof grid_ids != 'undefined') {
+                
+                    var datatable = jQuery('#armember_datatable_1').DataTable();
+                    var dataTableHeaderElements = datatable.columns().header();	
+                    var headers = [];
+                    var headers_label = [];
+                    for (var i = 0; i< dataTableHeaderElements.length; i++) {
+                        if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
+                        {
+                            key = dataTableHeaderElements[i].dataset.key;
+                            label = jQuery(dataTableHeaderElements[i]).text();
+                            headers.push(key);
+                            headers_label.push(label);
+                        }
+                    }
+                    var header_labels = headers_label.join(__ARM_SEPERATOR);
+                    jQuery.ajax({
+                        type: "POST",
+                        url: __ARMAJAXURL,
+                        data: "action=get_transaction_all_details_for_grid_loads&inv_ids=" + grid_ids + "&exclude_headers="+headers+"&header_label="+header_labels+"&_wpnonce=" + _wpnonce,
+                        dataType: 'json',
+                        success: function (response) {
+                            
+                            jQuery.each(grid_ids, function(index, uid) {
+                                var arm_user_d = 'arm_log_id_'+uid;
+                                var response_data = response[arm_user_d];
+                                var tr = jQuery('.arm_hide_datatable tbody .chkstanard[value="'+uid+'"]').closest('tr');
+                                var row = jQuery('#armember_datatable_1').DataTable().row(tr);
+                                var class_name = jQuery('.arm_hide_datatable tbody .chkstanard[value="'+uid+'"]').closest('tr').attr('class');
+                                if (!row.child()) {
+                                    row.child(transaction_pp_grid_format(uid,response_data), class_name +" "+"arm_detail_expand_container").hide();							
+                                    tr.removeClass('shown');
+                                    tr.addClass('hide');
+                                }
+                            })
+                        }
+                    });
+                }
             },
+            "aaSorting": [[9, 'desc']],
             "fnStateSave": function (oSettings, oData) {
                 oData.aaSorting = [];
                 oData.abVisCols = [];
@@ -725,7 +742,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
                 <div class="arm_confirm_box_btn_container arm_margin_0">
                     <div class="arm_dt_filter_block arm_datatable_searchbox">
                         <div class="arm_datatable_filter_item">
-                            <label><input type="text" placeholder="<?php esc_html_e('Search', 'ARMember'); ?>" id="armmanagesearch_pp_new" value="<?php echo esc_attr($filter_search); ?>" tabindex="0" ></label>
+                            <label><input type="text" placeholder="<?php esc_html_e('Search', 'ARMember'); ?>" id="armmanagesearch_pp_new" name="armmanagesearch_pp_new" value="<?php echo esc_attr($filter_search); ?>" tabindex="0" ></label>
                         </div>
                     </div>
                     <?php if ( ! empty( $payment_gateways ) ) : ?>
@@ -819,7 +836,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
                         <div>
                             <div class="arm_datatable_filter_item arm_filter_ppstart_date arm_margin_left_0" >
                                 <input type="text" id="arm_filter_ppstart_date" class="arm_min_width_60 arm_width_220" placeholder="<?php esc_attr_e( 'Start Date', 'ARMember' ); ?>" data-date_format="m/d/Y" />
-                                <input type="hidden" id="arm_filter_ppstart_date_hidden">
+                                <input type="hidden" id="arm_filter_ppstart_date_hidden" name="arm_filter_ppstart_date">
                             </div>
                         </div>
                     </div>
@@ -827,7 +844,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
                         <div>
                             <div class="arm_datatable_filter_item arm_filter_ppend_date">
                                 <input type="text" id="arm_filter_ppend_date" class="arm_min_width_60 arm_width_220" placeholder="<?php esc_attr_e( 'End Date', 'ARMember' ); ?>" data-date_format="m/d/Y"/>
-                                <input type="hidden" id="arm_filter_ppend_date_hidden">
+                                <input type="hidden" id="arm_filter_ppend_date_hidden" name="arm_filter_ppend_date">
                             </div>
                         </div>
                     </div>
@@ -851,7 +868,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
         <input type="button" id="arm_paid_post_payment_grid_export_btn" class="hidden_section"/>
         <input type="hidden" name="armaction" value="list" />
         <div id="armmainformnewlist" class="arm_filter_grid_list_container">
-            <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+            <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
             <div class="response_messages"></div>
             <table cellpadding="0" cellspacing="0" border="0" class="display arm_hide_datatable" id="armember_datatable_1">
                 <thead>
@@ -880,7 +897,7 @@ if(isset($_POST["arm_export_pphistory"]) && $_POST["arm_export_pphistory"] == 1)
             <input type="hidden" name="to_grid" id="paid_post_to_grid" value="<?php esc_html_e('to', 'ARMember'); ?>"/>
             <input type="hidden" name="of_grid" id="paid_post_of_grid" value="<?php esc_html_e('of', 'ARMember'); ?>"/>
             <input type="hidden" name="no_match_record_grid" id="paid_post_no_match_record_grid" value="<?php esc_html_e('No matching transactions found', 'ARMember'); ?>"/>
-            <input type="hidden" name="no_record_grid" id="paid_post_no_record_grid" value="<?php esc_html_e('No any transaction found yet.', 'ARMember'); ?>"/>
+            <input type="hidden" name="no_record_grid" id="paid_post_no_record_grid" value="<?php esc_html_e('No transactions found.', 'ARMember'); ?>"/>
             <input type="hidden" name="filter_grid" id="paid_post_filter_grid" value="<?php esc_html_e('filtered from', 'ARMember'); ?>"/>
             <input type="hidden" name="totalwd_grid" id="paid_post_totalwd_grid" value="<?php esc_html_e('total', 'ARMember'); ?>"/>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>

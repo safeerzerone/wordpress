@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $arm_global_settings,$arm_member_forms,$wp,$wpdb,$ARMember,$arm_pay_per_post_feature,$arm_is_plan_limit_feature;
 
 $arm_html_content='';
@@ -8,7 +10,7 @@ $common_messages         = $arm_global_settings->arm_get_all_common_message_sett
 $default_common_messages = $arm_global_settings->arm_default_common_messages();
 
 if($section=="social_connect"){
-    $social_failed_login_msg = (!empty($common_messages['social_login_failed_msg'])) ? esc_html(stripslashes($common_messages['social_login_failed_msg'])) : '';
+    $social_failed_login_msg = (!empty($common_messages['social_login_failed_msg'])) ? esc_html(wp_unslash($common_messages['social_login_failed_msg'])) : '';
     $arm_html_content = '<tr class="form-field">
         <th class="arm-form-table-label armember_general_setting_lbl"><label for="social_login_failed_msg">'. esc_html__('Login Failed Message for Social Connect', 'ARMember').'</label></th>
         <td class="arm-form-table-content">
@@ -44,7 +46,7 @@ if($section=="payment_related"){
         </td>
     </tr>
     <tr class="form-field">
-        <th class="arm-form-table-label"><label for="arm_payment_fail_authorize_net">'. esc_html__('Payment Fail (Authorize.net)', 'ARMember').'</label></th>
+        <th class="arm-form-table-label"><label for="arm_payment_fail_authorize_net">'. esc_html__('Payment Fail (Authorize.Net)', 'ARMember').'</label></th>
         <td class="arm-form-table-content">
             <input type="text" name="arm_common_message_settings[arm_payment_fail_authorize_net]" id="arm_payment_fail_authorize_net" value="'. $authorize_payment_failed_msg .'"/>
         </td>
@@ -65,7 +67,7 @@ if($section=="payment_related"){
         <th class="arm-form-table-label"><label for="arm_unauthorized_credit_card">'. esc_html__('Credit Card Not Authorized', 'ARMember').'</label></th>
         <td class="arm-form-table-content">
             <input type="text" name="arm_common_message_settings[arm_unauthorized_credit_card]" id="arm_unauthorized_credit_card" value="'. $unauthorized_card_detail_msg .'"/>
-            <br/><span class="remained_login_attempts_notice">('. esc_html__('in case of Authorize.net payment gateway only.','ARMember').')</span>
+            <br/><span class="remained_login_attempts_notice">('. esc_html__('in case of Authorize.Net payment gateway only.','ARMember').')</span>
         </td>
     </tr>
     <tr class="form-field">
@@ -100,7 +102,7 @@ if($section=="payment_related"){
     </tr>';
 }
 if($section=="bank_payment_gateway"){
-    $do_not_allow_pending_msg = (!empty($common_messages['arm_do_not_allow_pending_payment_bank_transfer'])) ? esc_attr($common_messages['arm_do_not_allow_pending_payment_bank_transfer']) : esc_html(stripslashes($default_common_messages['arm_do_not_allow_pending_payment_bank_transfer']));
+    $do_not_allow_pending_msg = (!empty($common_messages['arm_do_not_allow_pending_payment_bank_transfer'])) ? esc_attr($common_messages['arm_do_not_allow_pending_payment_bank_transfer']) : esc_html(wp_unslash($default_common_messages['arm_do_not_allow_pending_payment_bank_transfer']));
     $arm_html_content = '<tr class="form-field">
         <th class="arm-form-table-label"><label for="arm_do_not_allow_pending_payment_bank_transfer">'. esc_html__('Do not allow pending payment (Bank Transfer)', 'ARMember').'</label></th>
         <td class="arm-form-table-content">

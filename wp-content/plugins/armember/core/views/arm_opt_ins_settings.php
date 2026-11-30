@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_global_settings, $arm_email_settings;
 $all_email_settings = $arm_email_settings->arm_get_all_email_settings();
 ?>
@@ -24,7 +26,7 @@ $all_email_settings = $arm_email_settings->arm_get_all_email_settings();
 			?>
 			
 			<div class="arm_submit_btn_container arm_apply_changes_btn_container">
-				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif'; //phpcs:ignore?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_opt_ins_options_btn" type="submit" id="arm_opt_ins_options_btn" name="arm_opt_ins_options_btn"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
+				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif'; //phpcs:ignore ?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_opt_ins_options_btn" type="submit" id="arm_opt_ins_options_btn" name="arm_opt_ins_options_btn"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
 			</div>
 			<?php
 			}

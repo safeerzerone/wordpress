@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans;
 $arm_all_block_settings = $arm_global_settings->arm_get_all_block_settings();
 $all_plans = $arm_subscription_plans->arm_get_all_subscription_plans('all', ARRAY_A, true);
@@ -66,7 +68,7 @@ if(isset($_POST["arm_export_login_history"]) && $_POST["arm_export_login_history
 
         ob_clean();
         ob_start();
-        $now = gmdate("D, d M Y H:i:s");
+        $now = date("D, d M Y H:i:s");
         header("Expires: Tue, 03 Jul 2001 06:00:00 GMT");
         header("Cache-Control: max-age=0, no-cache, must-revalidate, proxy-revalidate");
         header("Last-Modified: {$now} GMT");
@@ -82,12 +84,12 @@ if(isset($_POST["arm_export_login_history"]) && $_POST["arm_export_login_history
                 fputcsv($df, $row);
             }
         }
-        fclose($df);
+        fclose($df); //phpcs:ignore
         exit;
 }
 $arm_block_ips = $arm_all_block_settings['arm_block_ips'];
 $block_ips_data = (!empty($arm_block_ips)) ? esc_textarea( stripslashes_deep($arm_block_ips) ) : '';
-$block_ip_message = (!empty($arm_all_block_settings['arm_block_ips_msg'])) ? esc_attr(stripslashes($arm_all_block_settings['arm_block_ips_msg'])) : '';
+$block_ip_message = (!empty($arm_all_block_settings['arm_block_ips_msg'])) ? esc_attr(wp_unslash($arm_all_block_settings['arm_block_ips_msg'])) : '';
 
 $block_url_data = (!empty($arm_all_block_settings['arm_block_urls'])) ?  esc_textarea( stripslashes_deep($arm_all_block_settings['arm_block_urls']) ) : '';
 
@@ -180,7 +182,7 @@ $arm_block_settings='
                         
                                                         if (!empty($all_plans)) {
                                                             foreach ($all_plans as $p) {
-                                                                $arm_block_settings .= '<li data-label="' . esc_attr(stripslashes($p['arm_subscription_plan_name'])) . '" data-value="' . esc_attr($p['arm_subscription_plan_id']) . '">' . esc_html(stripslashes($p['arm_subscription_plan_name'])) . '</li>';
+                                                                $arm_block_settings .= '<li data-label="' . esc_attr(wp_unslash($p['arm_subscription_plan_name'])) . '" data-value="' . esc_attr($p['arm_subscription_plan_id']) . '">' . esc_html(wp_unslash($p['arm_subscription_plan_name'])) . '</li>';
                                                             }
                                                         }
                         
@@ -224,9 +226,9 @@ $arm_block_settings='
                             
                             $blocked_url_section = ($arm_all_block_settings['arm_block_urls_option']=='redirect') ? '':'hidden_section';
 
-                            $blocked_url_message = (!empty($arm_all_block_settings['arm_block_urls_option_message'])) ? esc_html(stripslashes($arm_all_block_settings['arm_block_urls_option_message'])) : '';
+                            $blocked_url_message = (!empty($arm_all_block_settings['arm_block_urls_option_message'])) ? esc_html(wp_unslash($arm_all_block_settings['arm_block_urls_option_message'])) : '';
 
-                            $blocked_url_redirection = (!empty($arm_all_block_settings['arm_block_urls_option_redirect'])) ? esc_attr(stripslashes($arm_all_block_settings['arm_block_urls_option_redirect'])) : '';
+                            $blocked_url_redirection = (!empty($arm_all_block_settings['arm_block_urls_option_redirect'])) ? esc_attr(wp_unslash($arm_all_block_settings['arm_block_urls_option_redirect'])) : '';
 
                             $arm_block_settings .='</div>
                         </div>
@@ -270,7 +272,7 @@ $arm_block_settings='
 		    <div class="arm_margin_top_24">
                     <div class ="arm_position_relative">
                             <button onclick="showConfirmBoxCallback(\'arm_clear_login_history\');" class="arm_save_btn arm_black_btn" type="button">'. esc_html__('Reset Login History', 'ARMember').'</button>
-                        '. $arm_global_settings->arm_get_confirm_box('arm_clear_login_history', esc_html__("Are you sure want to reset all user's login history?", "ARMember"), 'arm_reset_login_history', '',esc_html__("Reset", 'ARMember'),esc_html__("Cancel", 'ARMember'),esc_html__("Reset Login History", 'ARMember')).'&nbsp;<img src="'. MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif" class="arm_submit_btn_loader" id="arm_reset_history_loader_img" style="display:none;" width="24" height="24" />
+                        '. $arm_global_settings->arm_get_confirm_box('arm_clear_login_history', esc_html__("Are you sure you want to reset all users' login history?", "ARMember"), 'arm_reset_login_history', '',esc_html__("Reset", 'ARMember'),esc_html__("Cancel", 'ARMember'),esc_html__("Reset Login History", 'ARMember')).'&nbsp;<img src="'. MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif" class="arm_submit_btn_loader" id="arm_reset_history_loader_img" style="display:none;" width="24" height="24" />
                     </div>
                 </div>
                 </div>                

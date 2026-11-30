@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_setup_Wizard')) {
     class ARM_setup_Wizard {
         function __construct() {
@@ -120,12 +122,16 @@ if (!class_exists('ARM_setup_Wizard')) {
 
             $posted_data = $_POST;//phpcs:ignore
             $all_global_settings = $arm_global_settings->arm_get_all_global_settings();
+            $all_member_panel_settings = $arm_global_settings->arm_get_member_panel_settings();
             $general_settings = $arm_global_settings->global_settings;
             // $all_general_settings = $all_global_settings['general_settings'];
             $default_rules = $arm_access_rules->arm_get_default_access_rules();
             if(empty($default_rules))
             {
                 $default_rules = array();
+            }
+            if(empty($all_member_panel_settings)){
+                $all_member_panel_settings = array();
             }
             $payment_gateways = get_option('arm_payment_gateway_settings');
             $general_settings['restrict_site_access'] = !empty($posted_data['arm_restrict_entire_website']) ? intval($posted_data['arm_restrict_entire_website']) : '';
@@ -135,11 +141,14 @@ if (!class_exists('ARM_setup_Wizard')) {
             $general_settings['arm_anonymous_data'] = !empty($posted_data['arm_anonymous_data'])? intval($posted_data['arm_anonymous_data']) : 0;
             $general_settings['paymentcurrency'] = sanitize_text_field($posted_data['paymentcurrency']);
             $general_settings['arm_currency_decimal_digit'] = !empty($posted_data['arm_currency_decimal_digit']) ? intval($posted_data['arm_currency_decimal_digit']) : 2;
-            
             $all_global_settings['general_settings'] = $general_settings;
-
+            $all_member_panel_settings['appearance_settings'] = ( !empty($_POST['appearance_settings']) && is_array($posted_data['appearance_settings']) ) ? map_deep($posted_data['appearance_settings'], 'sanitize_text_field') : array(); //phpcs:ignore --Reason:Verifying nonce
+            
+            
             update_option('arm_global_settings', $all_global_settings);
             update_option('arm_default_rules', $default_rules);
+            update_option('arm_member_panel_settings', $all_member_panel_settings);
+
 
             //payment gateways
             
@@ -296,7 +305,7 @@ if (!class_exists('ARM_setup_Wizard')) {
                     'summary_font_color' => '#555F70',
                     'selected_plan_title_font_color' => '#005AEE',
                     'selected_plan_desc_font_color' => '#2C2D42',
-                    'selected_price_font_color' => '#FFFFFF',
+                    'selected_price_font_color' => '#005AEE',
                     'bg_active_color' => '#005AEE',
                 ),
                 'plans_columns'=>3,
@@ -332,12 +341,22 @@ if (!class_exists('ARM_setup_Wizard')) {
                 'arm_setup_type' => 0
             );
             $db_data['arm_status'] = 1;
-            $db_data['arm_created_date'] = date('Y-m-d H:i:s');
+            $db_data['arm_created_date'] = current_time('mysql'); //phpcs:ignore
             /* Insert Form Fields. */
-            $wpdb->insert($ARMember->tbl_arm_membership_setup, $db_data);
+            $wpdb->insert($ARMember->tbl_arm_membership_setup, $db_data); //phpcs:ignore
             $setup_id = $wpdb->insert_id;
             /* Action After Adding Setup Details */
+            $db_data['arm_setup_wizard'] = 1;
             do_action('arm_saved_membership_setup', $setup_id, $db_data);
+            
+            
+            if(in_array('stripe',$all_gateways))
+            {
+                $subscription_plans_data = $arm_subscription_plans->arm_get_subscription_plan($plan_id);
+                do_action('arm_saved_subscription_plan', $plan_id, $subscription_plans_data);
+            }
+
+            do_action('arm_update_apparance_of_forms');
 
             $create_setup_page = array(
                     'post_title' => 'Setup',
@@ -468,10 +487,10 @@ if (!class_exists('ARM_setup_Wizard')) {
                     'arm_subscription_plan_role' => $plan_role,
                 );
                 if ($posted_data['action'] == 'add') {
-                    $subscription_plans_data['arm_subscription_plan_created_date'] = date('Y-m-d H:i:s');
+                    $subscription_plans_data['arm_subscription_plan_created_date'] = current_time('mysql'); //phpcs:ignore
                     //Insert Form Fields.
 
-                    $wpdb->insert($ARMember->tbl_arm_subscription_plans, $subscription_plans_data);
+                    $wpdb->insert($ARMember->tbl_arm_subscription_plans, $subscription_plans_data); //phpcs:ignore
                     $plan_id = $wpdb->insert_id;
                     //Action After Adding Plan
                     do_action('arm_saved_subscription_plan', $plan_id, $subscription_plans_data);
@@ -573,6 +592,24 @@ if (!class_exists('ARM_setup_Wizard')) {
                         </div>
                         <div class="arm-ws-steps-text">'. esc_html__('Content Access','ARMember').'</div>
                     </div>
+
+                    <div class="arm-ws-step-box">
+                        <div class="arm-ws-steps-icon-wrapper">
+                            <span>
+                            <svg class="arm-ws-step-activate-svg" width="18" style="display:block; margin: 0 auto;" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <g clip-path="url(#clip0_8142_2436)">
+                                    <path d="M7.96212 17.9876C3.48042 17.4717 0 13.6551 0 9.02351C0 4.03996 4.02943 0 9 0C13.9705 0 18 4.03996 18 9.02351C18 13.6765 15.0456 13.2939 12.5221 12.9671C11.0668 12.7786 9.75474 12.6086 9.23571 13.4342C8.88066 13.9987 9.26442 14.7027 9.73512 15.1747C10.3233 15.7643 10.3233 16.7203 9.73512 17.31C9.26442 17.7819 8.62344 18.0638 7.96212 17.9876ZM8.1765 4.51154C8.1765 5.25906 7.57206 5.86506 6.8265 5.86506C6.08092 5.86506 5.4765 5.25906 5.4765 4.51154C5.4765 3.764 6.08092 3.15801 6.8265 3.15801C7.57206 3.15801 8.1765 3.764 8.1765 4.51154ZM4.05 9.92586C4.79559 9.92586 5.4 9.31984 5.4 8.57233C5.4 7.82482 4.79559 7.21879 4.05 7.21879C3.30441 7.21879 2.7 7.82482 2.7 8.57233C2.7 9.31984 3.30441 9.92586 4.05 9.92586ZM13.95 9.92586C14.6956 9.92586 15.3 9.31984 15.3 8.57233C15.3 7.82482 14.6956 7.21879 13.95 7.21879C13.2044 7.21879 12.6 7.82482 12.6 8.57233C12.6 9.31984 13.2044 9.92586 13.95 9.92586ZM11.25 5.86526C11.9956 5.86526 12.6 5.25927 12.6 4.51174C12.6 3.76421 11.9956 3.15821 11.25 3.15821C10.5044 3.15821 9.9 3.76421 9.9 4.51174C9.9 5.25927 10.5044 5.86526 11.25 5.86526Z" fill="#637799"/>
+                                </g>
+                                <defs>
+                                    <clipPath id="clip0_8142_2436">
+                                        <rect width="20" height="20" fill="white"/>
+                                    </clipPath>
+                                </defs>
+                            </svg>
+                            </span>
+                        </div>
+                        <div class="arm-ws-steps-text">'. esc_html__('Front-end Appearance','ARMember').'</div>
+                    </div>
                 
                     <div class="arm-ws-step-box">
                         <div class="arm-ws-steps-icon-wrapper">
@@ -619,9 +656,9 @@ if (!class_exists('ARM_setup_Wizard')) {
                             $wpnonce = wp_create_nonce( 'arm_wp_nonce' );
                             $arm_setup_wizard_license_section .= '<input type="hidden" name="arm_wp_nonce" value="'. esc_attr($wpnonce).'"/>
                         </div>
-                        <div class="arm-lic-page-content" style="display:contents;">
-                            <input id="arm_domain_name" class="arm-lic-sectext-field" type="hidden" name="arm_domain_name" placeholder="Enter Purchase Code" value="'. $_SERVER["SERVER_NAME"].'">
-                            <button class="arm-wsc-btn arm-wsc-btn--primary arm-ws-next-btn arm_submit_validate_license" type="button">
+                        <div class="arm-lic-page-content" style="display:contents;">';
+                            $arm_setup_wizard_license_section .= '<input id="arm_domain_name" class="arm-lic-sectext-field" type="hidden" name="arm_domain_name" placeholder="Enter Purchase Code" value="'. $_SERVER["SERVER_NAME"].'">'; //phpcs:ignore
+                            $arm_setup_wizard_license_section .= '<button class="arm-wsc-btn arm-wsc-btn--primary arm-ws-next-btn arm_submit_validate_license" type="button">
                                 '. esc_html__('Activate License','ARMember').'
                             </button>
                             <span id="license_loader" style="display:none;padding-left:10px"><img src="'. MEMBERSHIP_IMAGES_URL . '/loading_activation.gif" height="15" /></span>
@@ -766,7 +803,23 @@ if (!class_exists('ARM_setup_Wizard')) {
                         </div>
                         <div class="arm-ws-steps-text">'. esc_html__('Content Access','ARMember').'</div>
                     </div>
-                
+                    <div class="arm-ws-step-box">
+                        <div class="arm-ws-steps-icon-wrapper">
+                            <span>
+                            <svg class="arm-ws-step-activate-svg" width="18" style="display:block; margin: 0 auto;" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <g clip-path="url(#clip0_8142_2436)">
+                                    <path d="M7.96212 17.9876C3.48042 17.4717 0 13.6551 0 9.02351C0 4.03996 4.02943 0 9 0C13.9705 0 18 4.03996 18 9.02351C18 13.6765 15.0456 13.2939 12.5221 12.9671C11.0668 12.7786 9.75474 12.6086 9.23571 13.4342C8.88066 13.9987 9.26442 14.7027 9.73512 15.1747C10.3233 15.7643 10.3233 16.7203 9.73512 17.31C9.26442 17.7819 8.62344 18.0638 7.96212 17.9876ZM8.1765 4.51154C8.1765 5.25906 7.57206 5.86506 6.8265 5.86506C6.08092 5.86506 5.4765 5.25906 5.4765 4.51154C5.4765 3.764 6.08092 3.15801 6.8265 3.15801C7.57206 3.15801 8.1765 3.764 8.1765 4.51154ZM4.05 9.92586C4.79559 9.92586 5.4 9.31984 5.4 8.57233C5.4 7.82482 4.79559 7.21879 4.05 7.21879C3.30441 7.21879 2.7 7.82482 2.7 8.57233C2.7 9.31984 3.30441 9.92586 4.05 9.92586ZM13.95 9.92586C14.6956 9.92586 15.3 9.31984 15.3 8.57233C15.3 7.82482 14.6956 7.21879 13.95 7.21879C13.2044 7.21879 12.6 7.82482 12.6 8.57233C12.6 9.31984 13.2044 9.92586 13.95 9.92586ZM11.25 5.86526C11.9956 5.86526 12.6 5.25927 12.6 4.51174C12.6 3.76421 11.9956 3.15821 11.25 3.15821C10.5044 3.15821 9.9 3.76421 9.9 4.51174C9.9 5.25927 10.5044 5.86526 11.25 5.86526Z" fill="#637799"/>
+                                </g>
+                                <defs>
+                                    <clipPath id="clip0_8142_2436">
+                                        <rect width="20" height="20" fill="white"/>
+                                    </clipPath>
+                                </defs>
+                            </svg>
+                            </span>
+                        </div>
+                        <div class="arm-ws-steps-text">'. esc_html__('Front-end Appearance','ARMember').'</div>
+                    </div>
                     <div class="arm-ws-step-box">
                         <div class="arm-ws-steps-icon-wrapper">
                             <span>

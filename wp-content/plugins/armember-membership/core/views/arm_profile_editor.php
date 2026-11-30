@@ -1,4 +1,5 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
 
 global $wpdb,$ARMemberLite;
 $get_action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : 'add_profile'; //phpcs:ignore
@@ -175,13 +176,13 @@ if ( ( isset( $get_action ) && $get_action == 'edit_profile') || (isset($_GET['a
 		wp_redirect( admin_url( 'admin.php?page=arm_profiles_directories' ) );
 		exit;
 	}
-	$arm_template_title = !empty($data->arm_title) ? stripslashes_deep($data->arm_title) : '';
+	$arm_template_title = !empty($data->arm_title) ? wp_unslash($data->arm_title) : '';
 	$subscription_plans        = ( isset( $data->arm_subscription_plan ) && $data->arm_subscription_plan != '' ) ? explode( ',', $data->arm_subscription_plan ) : array();
 	$default_data              = $data;
 	unset($default_data->arm_template_html);
 	$temp_slug                 = $data->arm_slug;
-	$options                   = maybe_unserialize( $data->arm_options );
-	$default_data->arm_options = maybe_unserialize( $options );
+	$options                   = arm_maybe_unserialize( $data->arm_options );
+	$default_data->arm_options = arm_maybe_unserialize( $options );
 
 	$display_admin_profile = $data->arm_enable_admin_profile;
 	$is_default_template   = $data->arm_default;
@@ -356,14 +357,16 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 												$font_family = 'Poppins';
 											}else{$font_family = 'Helvetica';}
 												?>
-											<?php foreach ( $fontOptions as $key => $value ) : ?>
+											<?php foreach ( $fontOptions as $key => $value ) : 
+											$arm_template_font_family = ( $get_action == 'edit_profile' && $options[ $key ]['font_family'] != '' ) ? esc_attr($options[ $key ]['font_family']) : $font_family;
+											?>
 												<div class="arm_temp_font_opts_box">
 													<div class="arm_accordion_inner_title"><?php echo esc_html($value); ?></div>
 													<div class="arm_temp_font_opts">
 														<div class="arm_temp_font_opts_wrapper">
-															<input type="hidden" id="arm_template_font_family_<?php echo esc_attr($key); ?>" name="template_options[<?php echo esc_attr($key); ?>][font_family]" value="<?php echo ( $get_action == 'edit_profile' && $options[ $key ]['font_family'] != '' ) ? esc_attr($options[ $key ]['font_family']) : $font_family; ?> "/>
+															<input type="hidden" id="arm_template_font_family_<?php echo esc_attr($key); ?>" name="template_options[<?php echo esc_attr($key); ?>][font_family]" value="<?php echo esc_attr($arm_template_font_family); ?> "/>
 															<dl class="arm_selectbox column_level_dd arm_profile_font_family_select">
-																<dt><span><?php echo ( $get_action == 'edit_profile' ) ? esc_attr($options[ $key ]['font_family']) : $font_family; ?></span><input type="text" style="display:none;" value="" class="arm_autocomplete" readonly="readonly"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
+																<dt><span><?php echo ( $get_action == 'edit_profile' ) ? esc_attr($options[ $key ]['font_family']) : $font_family;  //phpcs:ignore ?></span><input type="text" style="display:none;" value="" class="arm_autocomplete" readonly="readonly"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
 																<dd>
 																	<ul data-id="arm_template_font_family_<?php echo esc_attr($key); ?>"><?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore ?></ul>
 																</dd>
@@ -441,8 +444,8 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 											<dt><span><?php $arm_profile_template_label?></span><input type="text" style="display:none;" class="arm_autocomplete" readonly="readonly"><i class="armfa armfa-caret-down armfa-lg"></i></dt>
 											<dd>
 												<ul data-id="arm_profile_template" style="display: none;">
-													<li data-label="Profile Template 3" data-value="profiletemplate3"><span class="arm_selectbox_option_list"><?php echo esc_html('Profile Template 3','armember-membership')?></span><img class="arm_profile_template_image" src="<?php echo MEMBERSHIPLITE_VIEWS_URL . '/templates/profiletemplate3.svg'?>" width="50" height="50" /></li>
-													<li data-label="Profile Template 6" data-value="profiletemplate6"><span class="arm_selectbox_option_list"><?php echo esc_html('Profile Template 6','armember-membership')?></span><img class="arm_profile_template_image" src="<?php echo MEMBERSHIPLITE_VIEWS_URL . '/templates/profiletemplate6.svg'?>" width="50" height="50" /></li>
+													<li data-label="Profile Template 3" data-value="profiletemplate3"><span class="arm_selectbox_option_list"><?php echo esc_html('Profile Template 3','armember-membership')?></span><img class="arm_profile_template_image" src="<?php echo MEMBERSHIPLITE_VIEWS_URL . '/templates/profiletemplate3.svg'; //phpcs:ignore ?>" width="50" height="50" /></li>
+													<li data-label="Profile Template 6" data-value="profiletemplate6"><span class="arm_selectbox_option_list"><?php echo esc_html('Profile Template 6','armember-membership')?></span><img class="arm_profile_template_image" src="<?php echo MEMBERSHIPLITE_VIEWS_URL . '/templates/profiletemplate6.svg'; //phpcs:ignore ?>" width="50" height="50" /></li>
 											</ul>
 											</dd>
 										</dl>
@@ -521,7 +524,7 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 										'editor_class' => 'arm_accordion_custom_block',
 										'tinymce' => false,
 									);
-									wp_editor(stripslashes_deep($arm_profile_before_content), $editor_id, $arguments);
+									wp_editor(wp_unslash($arm_profile_before_content), $editor_id, $arguments);
 									?>
 									
 
@@ -537,7 +540,7 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 										'editor_class' => 'arm_accordion_custom_block',
 										'tinymce' => false,
 									);
-									wp_editor(stripslashes_deep($arm_profile_after_content), $editor_id, $arguments);
+									wp_editor(wp_unslash($arm_profile_after_content), $editor_id, $arguments);
 									?>
 								
 								</div>
@@ -568,14 +571,14 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 														}
 														$arm_is_deactive = '';
 														if ( in_array( $fieldMetaKey, $profile_fields_data['profile_fields'] ) ) {
-															$arm_is_deactive = ' class="arm_deactive" ';
+															$arm_is_deactive = 'arm_deactive';
 														}
 														?>
-														<li data-code="<?php echo esc_attr($fieldMetaKey); ?>" data-label="<?php echo esc_attr( stripslashes_deep( $fieldOpt['label']) ); ?>" data-value="<?php echo esc_attr( stripslashes_deep( $fieldOpt['label'] ) ); //phpcs:ignore ?>" <?php echo esc_attr($arm_is_deactive); ?>><?php echo esc_html( stripslashes_deep( $fieldOpt['label'] ) ); //phpcs:ignore ?></li>
+														<li data-code="<?php echo esc_attr($fieldMetaKey); ?>" data-label="<?php echo esc_attr( wp_unslash( $fieldOpt['label']) ); ?>" data-value="<?php echo esc_attr( wp_unslash( $fieldMetaKey ) ); //phpcs:ignore ?>" class="<?php echo esc_attr($arm_is_deactive); ?>"><?php echo esc_html( wp_unslash( $fieldOpt['label'] ) ); //phpcs:ignore ?></li>
 														<?php
 													}
 													$arm_additional_profile_fields_data = '';
-													echo apply_filters('arm_additional_profile_fields_data',$arm_additional_profile_fields_data); //phpcs:ignore
+													echo apply_filters('arm_additional_profile_fields_data',$arm_additional_profile_fields_data,$profile_fields_data['profile_fields']); //phpcs:ignore
 													?>
 												</ul>
 											</dd>
@@ -610,7 +613,7 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 														$profile_fields_data['label'][ $pf ] = htmlspecialchars($profile_fields_data['label'][ $pf ], ENT_QUOTES);
 													}
 													?>
-													<input type="text" value="<?php echo esc_attr( stripslashes_deep( $profile_fields_data['label'][ $pf ]) ); //phpcs:ignore ?>" id="arm_profile_field_input_<?php echo esc_attr($pf); ?>" data-id="<?php echo esc_attr($pf); ?>" name="profile_fields[<?php echo esc_attr($pf); ?>]" class="arm_profile_field_input" />
+													<input type="text" value="<?php echo esc_attr( wp_unslash( $profile_fields_data['label'][ $pf ]) ); //phpcs:ignore ?>" id="arm_profile_field_input_<?php echo esc_attr($pf); ?>" data-id="<?php echo esc_attr($pf); ?>" name="profile_fields[<?php echo esc_attr($pf); ?>]" class="arm_profile_field_input" />
 												</div>
 												<div class="arm_add_profile_field_icons">
 													<!-- <span class="arm_profile_field_icon edit_field" id="arm_edit_field" data-code="<?php echo esc_attr($pf); ?>" title="<?php esc_attr_e( 'Edit Field Label', 'armember-membership' ); ?>"></span> -->
@@ -665,7 +668,7 @@ $options = apply_filters( 'arm_profile_default_options_outside', $options );
 										<select id="arm_temp_plans" class="arm_chosen_selectbox arm_template_plans_select" name="template_options[plans][]" data-placeholder="<?php esc_html_e( 'Select Plan(s)..', 'armember-membership' ); ?>" multiple="multiple">
 											<?php if ( ! empty( $subs_data ) ) : ?>
 												<?php foreach ( $subs_data as $sd ) : ?>
-													<option class="arm_message_selectbox_op" <?php echo ( in_array( $sd['arm_subscription_plan_id'], $subscription_plans ) ) ? 'selected="selected"' : ''; ?>  value="<?php echo esc_attr($sd['arm_subscription_plan_id']); ?>"><?php echo stripslashes( $sd['arm_subscription_plan_name'] ); //phpcs:ignore ?></option>
+													<option class="arm_message_selectbox_op" <?php echo ( in_array( $sd['arm_subscription_plan_id'], $subscription_plans ) ) ? 'selected="selected"' : ''; ?>  value="<?php echo esc_attr($sd['arm_subscription_plan_id']); ?>"><?php echo wp_unslash( $sd['arm_subscription_plan_name'] ); //phpcs:ignore ?></option>
 												<?php endforeach; ?>
 											<?php endif; ?>
 										</select>
@@ -806,9 +809,9 @@ if($enable_crop){ ?>
 	var ARM_REMOVE_PROFILE_ROW_MSG = '<?php esc_html_e( 'Are you sure you want to delete this field?', 'armember-membership' ); ?>';
 	var ARM_DELETE = '<?php esc_html_e( 'Delete', 'armember-membership' ); ?>';
 	var ARM_CANCEL = '<?php esc_html_e( 'Cancel', 'armember-membership' ); ?>';
-	var IMAGEURL = '<?php echo MEMBERSHIPLITE_IMAGES_URL;?>';
-	var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-	var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+	var IMAGEURL = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>';
+	var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+	var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>
 <?php
     echo $ARMemberLite->arm_get_need_help_html_content('members-profile-template-add'); //phpcs:ignore

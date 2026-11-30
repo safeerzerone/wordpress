@@ -82,7 +82,7 @@ class arm_user_badge_element_shortcode extends Widget_Base
 		$settings = $this->get_settings_for_display();
 
 		echo '<h5 class="title">';
-		echo $settings['title']; //phpcs:ignore
+		echo esc_html($settings['title']); //phpcs:ignore
 		echo '</h5>';
 		echo '<div class="arm_select">';					
 		echo do_shortcode('[arm_user_badge user_id="'.$settings['arm_user_id'].'"]');

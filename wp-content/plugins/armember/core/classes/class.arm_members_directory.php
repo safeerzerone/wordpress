@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_members_directory')) {
 
     class ARM_members_directory {
@@ -13,8 +15,7 @@ if (!class_exists('ARM_members_directory')) {
             add_action('wp_ajax_arm_save_profile_template', array($this, 'arm_save_profile_template_func'));
 
             /* update user meta while uploading cover and avatar from profile page */
-            add_action('wp_ajax_arm_update_user_meta', array($this, 'arm_update_user_meta'));
-            add_action('wp_ajax_nopriv_arm_update_user_meta', array($this, 'arm_update_user_meta'));
+            add_action('wp_ajax_arm_update_user_meta', array($this, 'arm_update_user_meta_func'));
 
             add_action('wp_ajax_arm_change_profile_template',array($this,'arm_change_profile_template'));
 
@@ -37,7 +38,7 @@ if (!class_exists('ARM_members_directory')) {
             
             add_filter('arm_profile_directories_additional_popup_action',array($this,'arm_profile_directories_additional_popup_action_func'),10,3);
 
-            add_filter('arm_additional_profile_fields_data',array($this,'arm_additional_profile_fields_data_func'),10,1);
+            add_filter('arm_additional_profile_fields_data',array($this,'arm_additional_profile_fields_data_func'),10,2);
 
             add_filter('arm_profile_additional_other_settings_options',array($this,'arm_profile_additional_other_settings_options_func'),10,2);
 
@@ -105,7 +106,7 @@ if (!class_exists('ARM_members_directory')) {
         }
 
         function arm_profile_editor_css_section_func($arm_profile_editor_css_section,$options){
-            $arm_profile_custom_css = !empty($options['custom_css']) ? stripslashes($options['custom_css']) : '';
+            $arm_profile_custom_css = !empty($options['custom_css']) ? wp_unslash($options['custom_css']) : '';
             $arm_profile_editor_css_section = '
                 <div class="arm_custom_css_accordion_container">
                     <textarea class="arm_codemirror_field arm_width_500" id="arm_codemirror_field" name="template_options[custom_css]" cols="10" rows="6" >'.$arm_profile_custom_css.'</textarea>
@@ -151,12 +152,28 @@ if (!class_exists('ARM_members_directory')) {
             return $arm_additional_form_belt_actions;
         }
 
-        function arm_additional_profile_fields_data_func($arm_additional_profile_fields_data){
-            $arm_additional_profile_fields_data = '<li data-code="arm_profile_membership_plan" data-label="'. esc_attr__('Membership Plan', 'ARMember').'" data-value="'. esc_attr__('Membership Plan', 'ARMember').'">'. esc_html__('Membership Plan', 'ARMember').'</li>
+        function arm_additional_profile_fields_data_func($arm_additional_profile_fields_data, $arm_profile_fields){
 
-            <li data-code="arm_profile_membership_plan_expiry_date" data-label="'. esc_attr__('Membership Plan Expire/Due Date', 'ARMember').'" data-value="'. esc_attr__('Membership Plan Expire/Due Date', 'ARMember').'">'. esc_html__('Membership Plan Expire/Due Date', 'ARMember').'</li>
+            $arm_profile_membership_plan_cls = '';
+            if ( in_array( 'arm_profile_membership_plan', $arm_profile_fields ) ) {
+                $arm_profile_membership_plan_cls = 'arm_deactive';
+            }
 
-            <li data-code="arm_profile_membership_plan_renew_date" data-label="'. esc_attr__('Membership Plan Renew Date', 'ARMember').'" data-value="'. esc_attr__('Membership Plan Renew Date', 'ARMember').'" >'. esc_html__('Membership Plan Renew Date', 'ARMember').'</li>';
+            $arm_profile_membership_plan_expiry_date_cls = '';
+            if ( in_array( 'arm_profile_membership_plan_expiry_date', $arm_profile_fields ) ) {
+                $arm_profile_membership_plan_expiry_date_cls = 'arm_deactive';
+            }
+
+            $arm_profile_membership_plan_renew_date_cls = '';
+            if ( in_array( 'arm_profile_membership_plan_renew_date', $arm_profile_fields ) ) {
+                $arm_profile_membership_plan_renew_date_cls = 'arm_deactive';
+            }
+
+            $arm_additional_profile_fields_data = '<li data-code="arm_profile_membership_plan" data-label="'. esc_attr__('Membership Plan', 'ARMember').'" data-value="arm_profile_membership_plan" class="'.esc_attr($arm_profile_membership_plan_cls).'">'. esc_html__('Membership Plan', 'ARMember').'</li>
+
+            <li data-code="arm_profile_membership_plan_expiry_date" data-label="'. esc_attr__('Membership Plan Expire/Due Date', 'ARMember').'" data-value="arm_profile_membership_plan_expiry_date" class="'.esc_attr($arm_profile_membership_plan_expiry_date_cls).'">'. esc_html__('Membership Plan Expire/Due Date', 'ARMember').'</li>
+
+            <li data-code="arm_profile_membership_plan_renew_date" data-label="'. esc_attr__('Membership Plan Renew Date', 'ARMember').'" data-value="arm_profile_membership_plan_renew_date" class="'.esc_attr($arm_profile_membership_plan_renew_date_cls).'">'. esc_html__('Membership Plan Renew Date', 'ARMember').'</li>';
             return $arm_additional_profile_fields_data;
         }
 
@@ -196,12 +213,12 @@ if (!class_exists('ARM_members_directory')) {
             }
             // sesion handling
             if(!empty($_SESSION['arm_file_upload_arr'])){
-                foreach($_SESSION['arm_file_upload_arr'] as $upload_key=>$upload_arr){
+                foreach($_SESSION['arm_file_upload_arr'] as $upload_key=>$upload_arr){ //phpcs:ignore
                     if($upload_key=='profile_cover')$upload_key='default_cover';
                     if(empty($options[$upload_key]))continue;
                     $base_name=$ARMember->arm_get_basename($options[$upload_key]);
                     if(((is_string($upload_arr)&&$upload_arr===$base_name)||(is_array($upload_arr)&&in_array($base_name,$upload_arr))) && "profile_default_cover.png"!=$base_name)continue;
-                    if(empty($_POST['template_options'][$upload_key]))unset($options[$upload_key]);
+                    if(empty($_POST['template_options'][$upload_key]))unset($options[$upload_key]); //phpcs:ignore  
                 }
             }
 
@@ -233,7 +250,7 @@ if (!class_exists('ARM_members_directory')) {
                                 <div class="arm_profile_detail_body">';
                                   foreach($options['profile_fields'] as $k => $value ){
                                     $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                        $arm_template_html .= "<div class='arm_profile_detail_data'>".stripslashes_deep($options['label'][$k])."</div>";
+                                        $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($options['label'][$k]))."</div>";
                                         $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".$k."']</div>";
                                     $arm_template_html .= "</div>";
                                   }
@@ -288,7 +305,7 @@ if (!class_exists('ARM_members_directory')) {
                                         <div class="arm_profile_detail_body">';
                                         foreach($options['profile_fields'] as $k => $value ){
                                             $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                                $arm_template_html .= "<div class='arm_profile_detail_data'>".stripslashes_deep($options['label'][$k])."</div>";
+                                                $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($options['label'][$k]))."</div>";
                                                 $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".$k."']</div>";
                                             $arm_template_html .= "</div>";
                                           }
@@ -332,7 +349,7 @@ if (!class_exists('ARM_members_directory')) {
                                             <div class="arm_profile_detail_body">';
                                             foreach($options['profile_fields'] as $k => $value ){
                                                 $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".stripslashes_deep($options['label'][$k])."</div>";
+                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($options['label'][$k]))."</div>";
                                                     $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".$k."']</div>";
                                                 $arm_template_html .= "</div>";
                                             }
@@ -377,7 +394,7 @@ if (!class_exists('ARM_members_directory')) {
                                         <div class="arm_profile_detail_body">';
                                         foreach($options['profile_fields'] as $k => $value ){
                                             $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                                $arm_template_html .= "<div class='arm_profile_detail_data'>".stripslashes_deep($options['label'][$k])."</div>";
+                                                $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($options['label'][$k]))."</div>";
                                                 $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".$k."']</div>";
                                             $arm_template_html .= "</div>";
                                         }
@@ -525,34 +542,34 @@ if (!class_exists('ARM_members_directory')) {
                 'arm_html_before_fields' => $arm_before_profile_field,
                 'arm_html_after_fields' => $arm_after_profile_field,
                 'arm_enable_admin_profile' => $display_admin_users,
-                'arm_created_date' => date('Y-m-d H:i:s')
+                'arm_created_date' => current_time('mysql') //phpcs:ignore --Reason: Date should be in this format for database entry
             );
             $default_data = $arguments;
-            $default_data['arm_options'] = maybe_unserialize($options);
+            $default_data['arm_options'] = arm_maybe_unserialize($options);
 
             $arm_new_profile_update = isset($_POST['arm_new_profile_update']) ? sanitize_text_field( $posted_data['arm_new_profile_update'] ) : 'no';//phpcs:ignore
             $profile_action = sanitize_text_field( $posted_data['arf_profile_action'] );//phpcs:ignore
             if( $profile_action == 'add_profile' || $profile_action == 'duplicate_profile' ){
-                if( $wpdb->insert($ARMember->tbl_arm_member_templates,$arguments) ){
-                    echo arm_pattern_json_encode(array('type' => 'success','id' => $wpdb->insert_id, 'message' => esc_html__('Template Saved Successfully','ARMember'), 'default_data' => $default_data));
+                if( $wpdb->insert($ARMember->tbl_arm_member_templates,$arguments) ){ //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
+                    echo arm_pattern_json_encode(array('type' => 'success','id' => $wpdb->insert_id, 'message' => esc_html__('Template Saved Successfully','ARMember'), 'default_data' => $default_data)); //phpcs:ignore
                 } else {
-                    echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while saving template, please try again','ARMember')));
+                    echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to save the template. Please try again.','ARMember'))); //phpcs:ignore
                 }
             } else if( $profile_action == 'edit_profile' ) {
                 $id = isset($posted_data['template_id'] ) ? intval($posted_data['template_id']) : 0;//phpcs:ignore
-                if( $id > 0 && $wpdb->update($ARMember->tbl_arm_member_templates,$arguments,array('arm_id' => $id) ) ){
+                if( $id > 0 && $wpdb->update($ARMember->tbl_arm_member_templates,$arguments,array('arm_id' => $id) ) ){ //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                     if($arm_new_profile_update != 'yes')
                     {
-                        echo arm_pattern_json_encode(array('type' => 'success','id' => $id, 'message' => esc_html__('Template Updated Successfully','ARMember'), 'default_data' => $default_data));
+                        echo arm_pattern_json_encode(array('type' => 'success','id' => $id, 'message' => esc_html__('Template Updated Successfully','ARMember'), 'default_data' => $default_data)); //phpcs:ignore
                     }
                 } else {
                     if($arm_new_profile_update != 'yes')
                     {
-                        echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while updating template, please try again','ARMember')));    
+                        echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to update the template. Please try again.','ARMember'))); //phpcs:ignore
                     }
                 }
             } else {
-                echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while saving template, please try again','ARMember')));
+                echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to save the template. Please try again.','ARMember'))); //phpcs:ignore
             }
             if($arm_new_profile_update != 'yes')
             {
@@ -561,14 +578,14 @@ if (!class_exists('ARM_members_directory')) {
         }
         
 
-        function arm_update_user_meta() {
+        function arm_update_user_meta_func() {
             $userID = get_current_user_id();
             $posted_url = esc_url_raw( $_POST['image_url'] );//phpcs:ignore
             $type = sanitize_text_field( $_POST['type'] );//phpcs:ignore
             if ($type == 'cover') {
-                update_user_meta($userID, 'profile_cover', $posted_url);
+                arm_update_user_meta($userID, 'profile_cover', $posted_url);
             } else if ($type =='avatar') {
-                update_user_meta($userID, 'avatar', $posted_url);
+                arm_update_user_meta($userID, 'avatar', $posted_url);
             }
         }
 
@@ -604,8 +621,8 @@ if (!class_exists('ARM_members_directory')) {
                     $GLOBALS['arm_template_data'][$tempID] = $tempData;
                 }
                 if (!empty($tempData)) {
-                    $tempData['options'] = maybe_unserialize($tempData['arm_options']);
-                    $tempData['arm_options'] = maybe_unserialize($tempData['arm_options']);
+                    $tempData['options'] = arm_maybe_unserialize($tempData['arm_options']);
+                    $tempData['arm_options'] = arm_maybe_unserialize($tempData['arm_options']);
                 }
             }
             return $tempData;
@@ -615,8 +632,8 @@ if (!class_exists('ARM_members_directory')) {
             global $wpdb, $ARMember, $arm_slugs,$arm_capabilities_global,$ARMemberAllowedHTMLTagsArray;
             $status = 'error';
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $message = esc_html__('There is an error while adding template, please try again.', 'ARMember');
-            $response = array('type' => 'error', 'message' => esc_html__('There is an error while adding template, please try again.', 'ARMember'));
+            $message = esc_html__('Failed to add the template. Please try again.', 'ARMember');
+            $response = array('type' => 'error', 'message' => esc_html__('Failed to add the template. Please try again.', 'ARMember'));
             //$posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data' ), $_POST );//phpcs:ignore
             $posted_data = $_POST;//phpcs:ignore
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_add_template') {
@@ -636,9 +653,9 @@ if (!class_exists('ARM_members_directory')) {
                     'arm_slug' => $slug,
                     'arm_type' => $templateType,
                     'arm_options' => maybe_serialize($temp_options),
-                    'arm_created_date' => date('Y-m-d H:i:s')
+                    'arm_created_date' => current_time('mysql') //phpcs:ignore --Reason: Date should be in this format for database entry
                 );
-                $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $newTempArg);
+                $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $newTempArg); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                 if ($insrt) {
                     $template_id = $wpdb->insert_id;
                     $status = 'success';
@@ -651,14 +668,14 @@ if (!class_exists('ARM_members_directory')) {
             if ($status == 'success') {
                 $ARMember->arm_set_message($status, $message);
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
         function arm_delete_template_func()
         {
             global $wpdb, $ARMember, $arm_global_settings, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $response = array('type' => 'error', 'message' => esc_html__('There is an error while deleting template, please try again.', 'ARMember'));
+            $response = array('type' => 'error', 'message' => esc_html__('Failed to delete the template. Please try again.', 'ARMember'));
             if (isset($_POST['action']) && $_POST['action'] == 'arm_delete_template') {//phpcs:ignore
                 $id = intval($_POST['id']);//phpcs:ignore
                 if (empty($id)) {
@@ -667,7 +684,7 @@ if (!class_exists('ARM_members_directory')) {
                     if (!current_user_can('arm_manage_member_templates')) {
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                     } else {
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_member_templates, array('arm_id' => $id));
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_member_templates, array('arm_id' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                         if ($res_var) {
                             $message = esc_html__('Template has been deleted successfully.', 'ARMember');
                         }
@@ -675,7 +692,7 @@ if (!class_exists('ARM_members_directory')) {
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
         function arm_update_template_options_func()
@@ -683,8 +700,8 @@ if (!class_exists('ARM_members_directory')) {
             global $wpdb, $ARMember, $arm_slugs, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1); //phpcs:ignore --Reason:Verifying nonce
             $status = 'error';
-            $message = esc_html__('There is an error while updating settings, please try again.', 'ARMember');
-            $response = array('type' => 'error', 'message' => esc_html__('There is an error while updating settings, please try again.', 'ARMember'));
+            $message = esc_html__('Failed to update the settings. Please try again.', 'ARMember');
+            $response = array('type' => 'error', 'message' => esc_html__('Failed to update the settings. Please try again.', 'ARMember'));
             //$posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data' ), $_POST );//phpcs:ignore
 	    $posted_data = $_POST; //phpcs:ignore
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_update_template_options') {
@@ -696,17 +713,17 @@ if (!class_exists('ARM_members_directory')) {
                 }
                 $templateData['arm_title'] = !empty($posted_data['arm_directory_template_name']) ? sanitize_text_field( $posted_data['arm_directory_template_name'] ) : '';
                 
-                $update_temp = $wpdb->update($ARMember->tbl_arm_member_templates, $templateData, array('arm_id' => $temp_id));
+                $update_temp = $wpdb->update($ARMember->tbl_arm_member_templates, $templateData, array('arm_id' => $temp_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                 if ($update_temp !== false) {
                     $status = 'success';
-                    $message = esc_html__('Template options has been saved successfully.', 'ARMember');
-                    $response = array('type' => 'success', 'message' => esc_html__('Template options has been saved successfully.', 'ARMember'));
+                    $message = esc_html__('Template options have been saved successfully.', 'ARMember');
+                    $response = array('type' => 'success', 'message' => esc_html__('Template options have been saved successfully.', 'ARMember'));
                 }
             }
             $redirect_link = admin_url('admin.php?page=' . $arm_slugs->profiles_directories);
             $response['redirect_to'] = $redirect_link;
 
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -722,7 +739,7 @@ if (!class_exists('ARM_members_directory')) {
             $upload_profile_text = (!empty($common_messages['profile_template_upload_profile_photo'])) ? $common_messages['profile_template_upload_profile_photo'] : esc_html__('Upload Profile Photo', 'ARMember');
             $removeProfilePhotoTxt = (!empty($common_messages['profile_template_remove_profile_photo'])) ? $common_messages['profile_template_remove_profile_photo'] : esc_html__('Remove Profile Photo', 'ARMember');
             $removecoverPhotoAlert = (!empty($all_alert_message['coverRemoveConfirm'])) ? $all_alert_message['coverRemoveConfirm'] : esc_html__('Are you sure you want to remove cover photo?', 'ARMember');
-            $removeprofilePhotoAlert = (!empty($all_alert_message['profileRemoveConfirm'])) ? $all_alert_message['profileRemoveConfirm'] : esc_html__('Are you sure you want to remove profile photo?', 'ARMember');
+            $removeprofilePhotoAlert = (!empty($all_alert_message['profileRemoveConfirm'])) ? $all_alert_message['profileRemoveConfirm'] : esc_html__('Are you sure you want to remove the profile photo?', 'ARMember');
             
             $ARMember->arm_session_start();
             if(isset($_SESSION['arm_file_upload_arr'])){
@@ -762,11 +779,11 @@ if (!class_exists('ARM_members_directory')) {
                     $users[$user->ID] = $defaultKeys;
                     $users[$user->ID] = array_merge($users[$user->ID], (array) $user->data);
                     /* Prepare User Meta Details */
-                    $user_metas = get_user_meta($user->ID);
+                    $user_metas = arm_get_user_meta($user->ID);
                     
                     if (!empty($user_metas)) {
                         foreach ($user_metas as $key => $val) {
-                            $meta_value = maybe_unserialize($val[0]);
+                            $meta_value = arm_maybe_unserialize($val[0]);
                             if($user->ID==$user_id){
                                 $arm_members_activity->session_for_file_handle("avatar","");
                                 $arm_members_activity->session_for_file_handle("profile_cover","");
@@ -818,7 +835,7 @@ if (!class_exists('ARM_members_directory')) {
                                     break;
                                 default:
                                     
-                                    $meta_value = maybe_unserialize($meta_value); 
+                                    $meta_value = arm_maybe_unserialize($meta_value); 
                                     if (is_array($meta_value) || $meta_value == '') {
                                         $users[$user->ID][$key] = $meta_value;
                                     }
@@ -826,7 +843,7 @@ if (!class_exists('ARM_members_directory')) {
                                         global $arm_email_settings;
                                         $users[$user->ID][$key] = $arm_email_settings->object2array($meta_value);
                                     } else {
-                                        $users[$user->ID][$key] = '<span class="arm_user_meta_' . esc_attr($key) . '">' . $meta_value . '</span>'; //phpcs:ignore
+                                        $users[$user->ID][$key] = '<span class="arm_user_meta_' . esc_attr($key) . '">' . esc_html( $meta_value ) . '</span>';
                                     }
 
                                     break;
@@ -881,6 +898,8 @@ if (!class_exists('ARM_members_directory')) {
                     $users[$user->ID]['profile_cover'] = '';
                     if (!empty($profileCover) && file_exists(MEMBERSHIP_UPLOAD_DIR . '/' . basename($profileCover))) {
                         $users[$user->ID]['profile_cover'] = $profileCover;
+                    } else if($arm_global_settings->arm_check_image_validate_url($profileCover)) {
+                        $users[$user->ID]['profile_cover'] = $profileCover;
                     } else {
                         if ( !empty($args['template_options']['default_cover_photo']) )
                         {
@@ -890,14 +909,14 @@ if (!class_exists('ARM_members_directory')) {
                                 }
                             }
                             else {
-                                $users[$user->ID]['profile_cover'] = MEMBERSHIPLITE_IMAGES_URL.'/profile_default_cover.png';
+                                $users[$user->ID]['profile_cover'] = '';
                             }
                         }
                     }
 
                     if( $args['type'] == 'directory' && $users[$user->ID]['profile_cover'] == '' ){
                         $plansForQuery = ' WHERE 1=1 ';
-                        $user_plans = get_user_meta($user->ID,'arm_user_plan_ids',true);
+                        $user_plans = arm_get_user_meta($user->ID,'arm_user_plan_ids',true);
 
                         /* Query Monitor Change ONlY VARIABLE */
                         $arm_qm_plans = "";
@@ -935,15 +954,15 @@ if (!class_exists('ARM_members_directory')) {
                         }
                         if(isset($result)){
 
-                        $templateOpt = maybe_unserialize($result->arm_options);
+                        $templateOpt = arm_maybe_unserialize($result->arm_options);
                     }
 
                         if( isset($templateOpt['default_cover_photo']) && $templateOpt['default_cover_photo'] == 1 && isset($templateOpt['default_cover']) && $templateOpt['default_cover'] != '' ){
                             $users[$user->ID]['profile_cover'] = $templateOpt['default_cover'];
                         }
                     }
-
-                    $arm_default_cover = isset($args['template_options']['default_cover']) ? $args['template_options']['default_cover'] : '';
+                    
+                    $arm_default_cover = (isset($args['template_options']['default_cover']) && !empty($args['template_options']['default_cover_photo'])) ? $args['template_options']['default_cover'] : '';
                     $users[$user->ID]['cover_upload_btn'] = '';
                     $users[$user->ID]['profile_upload_btn'] = '';
 
@@ -979,7 +998,7 @@ if (!class_exists('ARM_members_directory')) {
                         $nonce = wp_create_nonce('arm_wp_nonce');
                         $users[$user->ID]['cover_upload_btn'] .= '<input type="hidden" name="arm_wp_nonce" value="'. esc_attr( $nonce ).'"/>';
                         if (!empty($profileCover)) {
-                            $cover_pic_style = 'style="display:block;"';
+                            $cover_pic_style = 'style=""';
                         } else {
                             $cover_pic_style = 'style="display:none;"';
                         }
@@ -988,7 +1007,7 @@ if (!class_exists('ARM_members_directory')) {
                                 <label id="armRemoveCover" class="armRemoveCover armhelptip" data-cover="' . basename($profileCover) . '" data-default-cover="' . esc_attr($arm_default_cover) . '" title="' . esc_attr($removeCoverPhotoTxt) . '" ' . $cover_pic_style . '></label>
                             </div>';
 
-                        $users[$user->ID]['cover_upload_btn'] .='<div id="arm_cover_delete_confirm" class="arm_confirm_box arm_delete_cover_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removecoverPhotoAlert) . '</div><div class="arm_confirm_box_btn_container"><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_cover();">' . esc_html__('Delete', 'ARMember') . '</button><button onclick="hideConfirmBoxCallbackCover();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__('Cancel', 'ARMember') . '</button></div></div></div>';
+                        $users[$user->ID]['cover_upload_btn'] .='<div id="arm_cover_delete_confirm" class="arm_confirm_box arm_delete_cover_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removecoverPhotoAlert) . '</div><div class="arm_confirm_box_btn_container"><button onclick="hideConfirmBoxCallbackCover();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__('Cancel', 'ARMember') . '</button><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_cover();">' . esc_html__('Delete', 'ARMember') . '</button></div></div></div>';
 
                         $users[$user->ID]['cover_upload_btn'] .= '</div>';
                         $uploaderID_profile = 'arm_profile_' . wp_generate_password(5, false, false);
@@ -1013,16 +1032,16 @@ if (!class_exists('ARM_members_directory')) {
 
                         /* 23aug 2016  */
                         if (!empty($users[$user->ID]['profile_pictuer_url']) && file_exists(MEMBERSHIP_UPLOAD_DIR . '/' . basename($users[$user->ID]['profile_pictuer_url']))) {
-                            $pro_pic_style = ' style="display:block;"';
+                            $pro_pic_style = '';
                         } else {
                             $pro_pic_style = ' style="display:none;"';
                         }
                         $arm_load_tipso = 1;
-                        $users[$user->ID]['profile_upload_btn'] .= '<div class="armCoverUploadBtnContainer"  tabindex="0" aria-label="'.esc_attr__( 'Remove profile image', 'ARMember' ).'">
-                                <label id="armRemoveProfilePic" class="armRemoveCover armhelptip" data-cover="' . basename($users[$user->ID]['profile_pictuer_url']) . '" title="' . esc_attr($removeProfilePhotoTxt) . '"' . esc_attr($pro_pic_style) . '></label>
+                        $users[$user->ID]['profile_upload_btn'] .= '<div class="armCoverUploadBtnContainer"  tabindex="0" aria-label="'.esc_attr__( 'Remove profile image', 'ARMember' ).'" style="display:inline-block;" >
+                                <label id="armRemoveProfilePic" class="armRemoveCover armhelptip" data-cover="' . basename($users[$user->ID]['profile_pictuer_url']) . '" title="' . esc_attr($removeProfilePhotoTxt) . '"' . $pro_pic_style . '></label>
                             </div>';
 
-                        $users[$user->ID]['profile_upload_btn'] .='<div id="arm_profile_delete_confirm" class="arm_confirm_box arm_delete_profile_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . $removeprofilePhotoAlert . '</div><div class="arm_confirm_box_btn_container"><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_profile();">' . esc_html__('Delete', 'ARMember') . '</button><button onclick="hideConfirmBoxCallbackprofile();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__('Cancel', 'ARMember') . '</button></div></div></div>';
+                        $users[$user->ID]['profile_upload_btn'] .='<div id="arm_profile_delete_confirm" class="arm_confirm_box arm_delete_profile_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . $removeprofilePhotoAlert . '</div><div class="arm_confirm_box_btn_container"><button onclick="hideConfirmBoxCallbackprofile();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__('Cancel', 'ARMember') . '</button><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_profile();">' . esc_html__('Delete', 'ARMember') . '</button></div></div></div>';
 
                         $users[$user->ID]['profile_upload_btn'] .= '</div>';
                     }
@@ -1064,7 +1083,7 @@ if (!class_exists('ARM_members_directory')) {
                             }else{
                                 $user_achieve['badge_icon'] = $user_achieve['badge_icon'];
                             }
-                            $arm_badge_title = !empty($user_achieve['badge_title']) ? stripslashes($user_achieve['badge_title']) : '';
+                            $arm_badge_title = !empty($user_achieve['badge_title']) ? wp_unslash($user_achieve['badge_title']) : '';
 
                                 $userBadges .= '<span class="arm-user-badge armhelptip_front" title="'.esc_attr($arm_badge_title).'"><img alt="" src="'.esc_attr($user_achieve['badge_icon']).'" style="'.$badge_css.'" /></span>';                               
                             }
@@ -1087,6 +1106,37 @@ if (!class_exists('ARM_members_directory')) {
             return $dbFormFields;
         }
 
+        function arm_template_sorting_fields(){
+            global $arm_global_settings;
+        
+            $common_messages = $arm_global_settings->common_message;
+        
+            $alphabatical_sort_txt = (!empty($common_messages['directory_sort_by_alphabatically'])) ? sanitize_text_field( wp_unslash( $common_messages['directory_sort_by_alphabatically'] ) ) : esc_html__('Alphabetically', 'ARMember');
+            $recently_joined_txt = (!empty($common_messages['directory_sort_by_recently_joined'])) ? sanitize_text_field( wp_unslash( $common_messages['directory_sort_by_recently_joined'] ) ) : esc_html__('Recently Joined', 'ARMember');
+            $arm_sort_by_txt = (!empty($common_messages['directory_sort_by_field'])) ? sanitize_text_field( wp_unslash( $common_messages['directory_sort_by_field'] ) ) : esc_html__('Sort By', 'ARMember');
+
+            $sorting_default = array(
+                'login' => array(
+					'type' => 'text',
+					'label' => $arm_sort_by_txt . esc_html__( '(Username)', 'ARMember' ),
+				),
+                'alphabetical' => array(
+                    'type' => 'text',
+                    'label' => $alphabatical_sort_txt,
+                ),
+                'recently_joined' => array(
+                    'type' => 'text',
+                    'label' => $recently_joined_txt,
+                ),
+            );
+        
+            $dbFormFields = $this->arm_template_profile_fields();
+        
+            $dbFormFields = array_merge($sorting_default, $dbFormFields);
+        
+            return $dbFormFields;
+        }
+
         function arm_profile_template_blocks($template_data = array(), $user_detail = array(), $args = array()) {
             global $wpdb, $ARMember, $arm_member_forms, $arm_members_badges, $arm_social_feature, $arm_global_settings, $arm_ajaxurl, $arm_shortcodes;
             $template = '';
@@ -1106,7 +1156,7 @@ if (!class_exists('ARM_members_directory')) {
                              
                                 
                 $tempopt = $templateOpt['arm_options'];
-                $templateOpt['arm_options'] = maybe_unserialize($templateOpt['arm_options']);
+                $templateOpt['arm_options'] = arm_maybe_unserialize($templateOpt['arm_options']);
 
                 $hide_empty_profile_fields = isset($tempopt['hide_empty_profile_fields']) ? $tempopt['hide_empty_profile_fields'] : 0;
                 $common_messages = $arm_global_settings->arm_get_all_common_message_settings();
@@ -1126,7 +1176,7 @@ if (!class_exists('ARM_members_directory')) {
                         } else {
                             $spfMetaKey = 'arm_social_field_' . $skey;
                             if (in_array($skey, $slected_social_profiles)) {
-                                $skey_field = get_user_meta($user['ID'], $spfMetaKey, true);
+                                $skey_field = arm_get_user_meta($user['ID'], $spfMetaKey, true);
                                 $skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
                                 $skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
                                 if (isset($skey_field) && !empty($skey_field)) {
@@ -1147,7 +1197,7 @@ if (!class_exists('ARM_members_directory')) {
                         } else {
                             $spfMetaKey = 'arm_social_field_' . $skey;
                             if (in_array($skey, $selected_social_profiles)) {
-                                $skey_field = get_user_meta($user['ID'], $spfMetaKey, true);
+                                $skey_field = arm_get_user_meta($user['ID'], $spfMetaKey, true);
                                 $skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
                                 $skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
                                 if (isset($skey_field) && !empty($skey_field)) {
@@ -1253,15 +1303,12 @@ if (!class_exists('ARM_members_directory')) {
         {
             global $wpdb, $ARMember, $arm_global_settings, $arm_members_directory, $arm_members_class, $arm_members_badges, $arm_social_feature, $is_multiple_membership_feature, $arm_pay_per_post_feature;
             extract($opts);
-            $orderby = isset($opts['orderby']) ? $opts['orderby'] : 'display_name';
+            $orderby = isset($opts['orderby']) ? sanitize_text_field($opts['orderby']) : 'display_name';
             $order = isset($opts['order']) ? $opts['order'] : 'DESC';
             $show_admin_users = (isset($opts['show_admin_users']) && $opts['show_admin_users'] == 1 )? $opts['show_admin_users'] : 0;
-            if($orderby == 'user_registered')
-            {
-                $order = 'DESC';
-            }
             $per_page = isset($opts['per_page']) ? intval($opts['per_page']) : 10;
             $offset = (!empty($current_page) && $current_page > 1) ? (($current_page - 1) * $per_page) : 0;
+            $offset = intval($offset);
             $content = '';
             $user_table = $wpdb->users;
             $usermeta_table = $wpdb->usermeta;
@@ -1275,20 +1322,88 @@ if (!class_exists('ARM_members_directory')) {
 
             $filter = 0;
             $arm_where = '';
+            $sort_meta_key = '';
+            $user_joins = "";
+            // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.str_containsFound
             if( str_contains($orderby,'|'))
             {
                 $arm_order_by_arr = explode('|',$orderby);
                 if(!empty($arm_order_by_arr) && is_array($arm_order_by_arr) && count($arm_order_by_arr) > 1)
                 {                   
-                    $meta_key = isset($arm_order_by_arr[0]) ? $arm_order_by_arr[0] : $orderby;
+                    $orderby = $meta_key = isset($arm_order_by_arr[0]) ? $arm_order_by_arr[0] : $orderby;
+                    $sort_meta_key = $meta_key;
                     $order = !empty($arm_order_by_arr[1]) ? $arm_order_by_arr[1] : 'ASC';
                     $order_by_keyword = "um.meta_value";
                     $filter = 1;
-                    $arm_where = " AND um.meta_key='".$meta_key."'";
+                    $arm_where = $wpdb->prepare(" AND um.meta_key=%s", $meta_key);
                 }
             }
+            $order = ( 'desc' === strtolower( $order ) ) ? 'DESC' : 'ASC';
+            if ( 'user_registered' === $orderby ) {
+            	$order = ( 'ASC' === $order ) ? 'DESC' : 'ASC';
+            }
 
-            $order_by = ' ORDER BY '.$order_by_keyword.' '.$order;           
+            $orderby_exp_check = explode( ' ', $orderby );
+            if( count($orderby_exp_check) > 1 )
+            {
+	    	    $order_by_keyword = $orderby = 'u.user_registered';
+	    	    $arm_where     = '';
+	    	    $sort_meta_key = '';
+	    	    $filter        = 0;
+	        }
+	        else {
+                if($orderby != 'user_registered' && $orderby != 'display_name' && $orderby != 'user_login' && $orderby != 'user_email' && $orderby != 'ID' && $orderby != 'arm_last_login_date')
+	            {
+	                //get preset form fields
+	                $presetFormFields = get_option('arm_preset_form_fields', '');
+	                $dbFormFields     = arm_maybe_unserialize($presetFormFields);
+	                $valid_field_check = 0;
+	                if( !empty($dbFormFields) && is_array($dbFormFields['default']) )
+	                {
+	                    foreach($dbFormFields['default'] as $field_key => $field_label)
+	                    {
+	                        if( $orderby === $field_key )
+	                        {
+	                            $valid_field_check = 1;
+	                        }
+	                    }
+	                }
+
+	                if( empty($valid_field_check) && !empty($dbFormFields) && isset($dbFormFields['other']) && is_array($dbFormFields['other']) )
+	                {
+	                    foreach($dbFormFields['other'] as $field_key => $field_label)
+	                    {
+	                        if( $orderby === $field_key )
+	                        {
+	                            $valid_field_check = 1;
+	                        }
+	                    }
+	                }
+
+	                if( empty($valid_field_check) )
+	                {
+	                    $orderby = 'user_registered';
+                        $order_by_keyword = "u.user_registered";
+                        $arm_where = "";
+                        $filter = 0;
+                    } else {
+                        $arm_fields = $this->arm_template_profile_fields();
+
+                        if ( isset( $arm_fields[$orderby] ) ) {
+                            $user_joins .= $wpdb->prepare( " LEFT JOIN `" . $usermeta_table . "` um_order ON u.ID = um_order.user_id AND um_order.meta_key = %s", $orderby );
+                        
+                            $order_by_keyword = "um_order.meta_value";
+                        
+                            if ( $orderby == 'country' ) {
+                                $order_by_keyword = 'CAST(um_order.meta_value AS UNSIGNED) ' . $order . ', um_order.meta_value';
+                            }
+                        } else {
+                            $order_by_keyword = "um.meta_value";
+                        }
+                    }
+	            }
+            }
+            $order_by = ' ORDER BY '.$order_by_keyword.' '.$order.', u.ID '.$order;
             if($orderby === 'arm_last_login_date'){
                 $order_by = "um.arm_last_login_date {$order}";
             }
@@ -1382,12 +1497,11 @@ if (!class_exists('ARM_members_directory')) {
                 
             
             $user_search = "";
-            $user_joins = "";
 
             if( $searchStr !== '' || $arm_directory_field_list != '')
             {
                 $arm_template_options = $opts['template_options'];
-                $arm_search_field_array = $arm_template_options['profile_fields'];
+                $arm_search_field_array = !empty($arm_template_options['profile_fields']) ? $arm_template_options['profile_fields'] : '';
 
                 if($arm_directory_field_list!='all' && empty($arm_directory_field_list))
                 {
@@ -1486,9 +1600,25 @@ if (!class_exists('ARM_members_directory')) {
                                 $user_search .= $wpdb->prepare(" OR (um.meta_key = %s AND um.meta_value LIKE %s)",$key,'%'.$searchStr.'%');
                             }
                             if ($key == "country") {
-                                $search_index = $this->arm_get_member_country($searchStr);
-                                if (!empty($search_index)) {
-                                    $user_search .= $wpdb->prepare(" OR (um.meta_key = %s AND um.meta_value LIKE %s)",$key,$search_index);
+                                $search_index = $this->arm_get_member_country( $searchStr );
+
+                                if ( is_numeric( $search_index ) && (int) $search_index > 0 ) {
+                                    $user_search .= $wpdb->prepare(
+                                        " OR (
+                                            (um.meta_key = %s AND um.meta_value LIKE %s)
+                                            OR (um.meta_key = %s AND um.meta_value = %d)
+                                        )",
+                                        $key,
+                                        $searchStr,
+                                        $key,
+                                        (int) $search_index
+                                    );
+                                } else {
+                                    $user_search .= $wpdb->prepare(
+                                        " OR (um.meta_key = %s AND um.meta_value LIKE %s)",
+                                        $key,
+                                        '%' . $searchStr . '%'
+                                    );
                                 }
                             }
                         }
@@ -1526,7 +1656,7 @@ if (!class_exists('ARM_members_directory')) {
                                         $arm_user_form_id = '101';
                                         if($arm_user_form_id != ''){
                                             $arm_form_settings = $wpdb->get_var( $wpdb->prepare("SELECT `arm_form_settings`  FROM " . $ARMember->tbl_arm_forms . " WHERE `arm_form_id` = %d" , $arm_user_form_id) ); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
-                                            $arm_unserialized_settings = maybe_unserialize($arm_form_settings);
+                                            $arm_unserialized_settings = arm_maybe_unserialize($arm_form_settings);
                                             $form_date_format = isset($arm_unserialized_settings['date_format']) ? $arm_unserialized_settings['date_format'] : '';
                                             $form_show_time = isset($arm_unserialized_settings['show_time']) ? $arm_unserialized_settings['show_time'] : 0;
                                             if ($form_date_format == '') {
@@ -1556,7 +1686,13 @@ if (!class_exists('ARM_members_directory')) {
                                 }
                                 $list_val = $arm_add_link_percentage.''.$arm_directory_list_val.''.$arm_add_link_percentage;
                                 $user_joins .= " INNER JOIN `".$usermeta_table."` um{$arm_joins_cnt} ON u.ID = um{$arm_joins_cnt}.user_id";
-                                $user_search .= $wpdb->prepare(" AND (um{$arm_joins_cnt}.meta_key = %s AND um{$arm_joins_cnt}.meta_value LIKE %s) ",$arm_directory_list_key,$list_val); //phpcs:ignore
+                                if($arm_directory_list_key == 'country')
+                                {
+                                    $user_search .= $wpdb->prepare(" AND ( (um{$arm_joins_cnt}.meta_key = %s AND um{$arm_joins_cnt}.meta_value LIKE %s) OR (um{$arm_joins_cnt}.meta_key = %s AND um{$arm_joins_cnt}.meta_value = %d) ) ",$arm_directory_list_key,$list_val,$arm_directory_list_key,$list_val); //phpcs:ignore
+                                }
+                                else{
+                                    $user_search .= $wpdb->prepare(" AND (um{$arm_joins_cnt}.meta_key = %s AND um{$arm_joins_cnt}.meta_value LIKE %s) ",$arm_directory_list_key,$list_val); //phpcs:ignore
+                                }
                             }
                             $arm_joins_cnt++;
                         }
@@ -1569,12 +1705,27 @@ if (!class_exists('ARM_members_directory')) {
                         }
                         else
                         {
-                            $user_search = " AND (um.meta_key = '".$arm_directory_field_list."' AND um.meta_value LIKE '%{$searchStr}%') ";    
+                            $user_search = $wpdb->prepare(" AND (um.meta_key = %s AND um.meta_value LIKE %s) ", $arm_directory_field_list, '%' . $searchStr . '%'); //phpcs:ignore
                             if ($arm_directory_field_list == "country") {
-                                $search_index = $this->arm_get_member_country($searchStr);
-                                if (!empty($search_index)) {
-                                    $serach_operator = "OR";
-                                    $user_search .= $wpdb->prepare(" OR (um.meta_key = %s AND um.meta_value LIKE %s) ",$arm_directory_field_list,$search_index);
+                                $search_index = $this->arm_get_member_country( $searchStr );
+
+                                if ( is_numeric( $search_index ) && (int) $search_index > 0 ) {
+                                    $user_search .= $wpdb->prepare(
+                                        " OR (
+                                            (um.meta_key = %s AND um.meta_value LIKE %s)
+                                            OR (um.meta_key = %s AND um.meta_value = %d)
+                                        )",
+                                        $arm_directory_field_list,
+                                        $searchStr,
+                                        $arm_directory_field_list,
+                                        (int) $search_index
+                                    );
+                                } else {
+                                    $user_search .= $wpdb->prepare(
+                                        " OR (um.meta_key = %s AND um.meta_value LIKE %s)",
+                                        $arm_directory_field_list,
+                                        '%' . $searchStr . '%'
+                                    );
                                 }
                             }
                         }
@@ -1582,7 +1733,7 @@ if (!class_exists('ARM_members_directory')) {
                 }
                 else
                 {
-                    $user_search = $wpdb->prepare(" AND ( u.display_name LIKE %s OR (um.meta_key = %s AND um.meta_value LIKE %s) OR (um.meta_key = %s AND um.meta_value LIKE %s) ) ",'%'.$searchStr.'%','first_name','%'.$searchStr.'%','last_name','%'.$searchStr.'%');
+                    $user_search = $wpdb->prepare(" AND ( u.display_name LIKE %s OR (um.meta_key = %s AND um.meta_value LIKE %s) OR (um.meta_key = %s AND um.meta_value LIKE %s) OR ( um.meta_value LIKE %s) ) ",'%'.$searchStr.'%','first_name','%'.$searchStr.'%','last_name','%'.$searchStr.'%','%'.$searchStr.'%');
                 }
             }
             $selected_plans = "";
@@ -1652,30 +1803,55 @@ if (!class_exists('ARM_members_directory')) {
             //Get Default Search Field & Value
             if(!empty($opts['default_search_field']) && !empty($opts['default_search_value']))
             {
-                $arm_default_search_fields = explode(',', $opts['default_search_field']);
-                $arm_default_search_value = explode(',', $opts['default_search_value']);
-                
-                if( is_array($arm_default_search_fields) && is_array($arm_default_search_value) )
+                if($opts['default_search_value'] == 'notempty')
                 {
-                    $arm_joins_cnt = 0;
-                    foreach($arm_default_search_fields as $arm_default_search_fields_key)
+                    $arm_default_search_fields = explode(',', $opts['default_search_field']);
+                    
+                    if( is_array($arm_default_search_fields) )
                     {
-                        $arm_default_search_key = !empty($arm_default_search_fields[$arm_joins_cnt]) ? $arm_default_search_fields[$arm_joins_cnt] : '';
-                        $arm_default_search_val = !empty($arm_default_search_value[$arm_joins_cnt]) ? $arm_default_search_value[$arm_joins_cnt] : '';
-
-                        if(!empty($arm_default_search_key))
+                        $arm_joins_cnt = 0;
+                        foreach($arm_default_search_fields as $arm_default_search_fields_key)
                         {
-                            $user_joins .= " INNER JOIN `".$usermeta_table."` ums{$arm_joins_cnt} ON u.ID = ums{$arm_joins_cnt}.user_id";
-                            $user_search .= $wpdb->prepare(" AND (ums{$arm_joins_cnt}.meta_key = %s AND ums{$arm_joins_cnt}.meta_value LIKE %s) ",$arm_default_search_key,'%'.$arm_default_search_val.'%'); //phpcs:ignore
-
-                            $arm_joins_cnt++;
+                            $arm_default_search_key = !empty($arm_default_search_fields[$arm_joins_cnt]) ? $arm_default_search_fields[$arm_joins_cnt] : '';
+    
+                            if(!empty($arm_default_search_key))
+                            {
+                                $user_joins .= " INNER JOIN `".$usermeta_table."` ums{$arm_joins_cnt} ON u.ID = ums{$arm_joins_cnt}.user_id";
+                                $user_search .= $wpdb->prepare(" AND (ums{$arm_joins_cnt}.meta_key = %s AND ums{$arm_joins_cnt}.meta_value != '' ) ",$arm_default_search_key); //phpcs:ignore
+    
+                                $arm_joins_cnt++;
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    $arm_default_search_fields = explode(',', $opts['default_search_field']);
+                    $arm_default_search_value = explode(',', $opts['default_search_value']);
+                    
+                    if( is_array($arm_default_search_fields) && is_array($arm_default_search_value) )
+                    {
+                        $arm_joins_cnt = 0;
+                        foreach($arm_default_search_fields as $arm_default_search_fields_key)
+                        {
+                            $arm_default_search_key = !empty($arm_default_search_fields[$arm_joins_cnt]) ? $arm_default_search_fields[$arm_joins_cnt] : '';
+                            $arm_default_search_val = !empty($arm_default_search_value[$arm_joins_cnt]) ? $arm_default_search_value[$arm_joins_cnt] : '';
+    
+                            if(!empty($arm_default_search_key))
+                            {
+                                $user_joins .= " INNER JOIN `".$usermeta_table."` ums{$arm_joins_cnt} ON u.ID = ums{$arm_joins_cnt}.user_id";
+                                $user_search .= $wpdb->prepare(" AND (ums{$arm_joins_cnt}.meta_key = %s AND ums{$arm_joins_cnt}.meta_value LIKE %s) ",$arm_default_search_key,'%'.$arm_default_search_val.'%'); //phpcs:ignore
+    
+                                $arm_joins_cnt++;
+                            }
                         }
                     }
                 }
             }
-            if(!empty($arm_where))
+            if( !empty($arm_where) && !empty($sort_meta_key) && $orderby === $sort_meta_key && 'um.meta_value' === $order_by_keyword )
             {
-                $user_where .= $arm_where;
+                $user_joins .= $wpdb->prepare( " LEFT JOIN `{$usermeta_table}` um_sort ON u.ID = um_sort.user_id AND um_sort.meta_key = %s", $sort_meta_key ); //phpcs:ignore --Reason $usermeta_table is a table name
+                $order_by = " ORDER BY um_sort.meta_value {$order}, u.ID {$order} ";
             }
             $user_where = apply_filters('arm_profile_and_directory_member_where_condition_outside', $user_where);
             $user_query_total = "SELECT u.ID FROM `{$user_table}` u INNER JOIN `{$usermeta_table}` um  ON u.ID = um.user_id {$user_joins} INNER JOIN `" . $ARMember->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id {$user_where} {$user_search} GROUP BY u.ID {$order_by}";
@@ -1692,7 +1868,7 @@ if (!class_exists('ARM_members_directory')) {
                  
                 foreach($users as $key => $user){
                     
-                    $plan_ids = get_user_meta($user->ID, 'arm_user_plan_ids', true);
+                    $plan_ids = arm_get_user_meta($user->ID, 'arm_user_plan_ids', true);
                     if(!empty($plan_ids) && is_array($plan_ids)){
                         $treturn_array = array_intersect($plan_ids, $opts['template_options']['plans']);
                         if(empty($treturn_array)){
@@ -1711,8 +1887,20 @@ if (!class_exists('ARM_members_directory')) {
                     if (isset($opts['template_options']['pagination']) && $opts['template_options']['pagination'] == 'infinite') {
                         if ($total_users > ($current_page * $per_page)) {
                             $next = $current_page + 1;
-                            $paging = '<a class="arm_directory_load_more_btn arm_directory_load_more_link" href="javascript:void(0)" data-page="' . esc_attr( $next ) . '" data-type="infinite">' . esc_html__('Load More', 'ARMember') . '</a>';
-                            $paging .= '<img class="arm_load_more_loader" src="'.MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif" alt="' . esc_html__('Load More', 'ARMember') . '" style="display:none;">';
+                            $paging = '<a class="arm_directory_load_more_btn arm_directory_load_more_link" href="javascript:void(0)" data-page="' . esc_attr( $next ) . '" data-type="infinite">
+                                        <span>' . esc_html__( 'Load More', 'ARMember' ) . '</span>
+                                        <svg class="arm_load_more_loader" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" aria-hidden="true" style="display:none;">
+                                            <path d="M10.72,19.9a8,8,0,0,1-6.5-9.79A7.77,7.77,0,0,1,10.4,4.16a8,8,0,0,1,9.49,6.52A1.54,1.54,0,0,0,21.38,12h.13a1.37,1.37,0,0,0,1.38-1.54,11,11,0,1,0-12.7,12.39A1.54,1.54,0,0,0,12,21.34h0A1.47,1.47,0,0,0,10.72,19.9Z">
+                                                <animateTransform attributeName="transform"
+                                                                type="rotate"
+                                                                dur="0.8s"
+                                                                values="0 12 12;360 12 12"
+                                                                repeatCount="indefinite">
+                                                </animateTransform>
+                                            </path>
+                                        </svg>
+                                    </a>';
+            
                             $content .= '<div class="arm_directory_paging_container arm_directory_paging_container_infinite">' . $paging . '</div>';
                         }
                      } else {
@@ -1721,20 +1909,29 @@ if (!class_exists('ARM_members_directory')) {
                     }
                 } else {
                     $err_msg = esc_html__('No Users Found.', 'ARMember');
-                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>';
+                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>';
                 }
             } else {
                 if (!empty($searchStr)) {
                     $err_msg = $arm_global_settings->common_message['arm_search_result_found'];
                     $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('No Search Result Found.', 'ARMember');
-                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>';
+                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>';
                 } else {
                     $err_msg =  esc_html__('No Users Found.', 'ARMember');
-                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>';
+                    $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>';
                 }
             }
             return $content;
         }
+
+        function arm_empty_directory_list_svg($err_msg){
+
+            $arm_empty_directory_list_svg = "<div class='arm_no_result_div'>
+            <svg width='161' height='160' viewBox='0 0 221 220' fill='none' xmlns='http://www.w3.org/2000/svg'><rect class='arm-empty-data-svg-icon-background-color' width='160' height='160' transform='translate(0.5)' fill=''></rect><path class='arm-empty-data-svg-icon-color' d='M162.056 82C172.012 82 176.99 82.0004 180.793 83.9424C184.138 85.6506 186.858 88.3758 188.562 91.7285C190.5 95.54 190.5 100.53 190.5 110.509V151.491C190.5 161.47 190.5 166.46 188.562 170.271C186.859 173.624 184.138 176.35 180.793 178.058C176.99 180 172.012 180 162.056 180H58.9443C48.988 180 44.0099 180 40.207 178.058C36.8619 176.35 34.1419 173.624 32.4375 170.271C30.4998 166.46 30.5 161.47 30.5 151.491V110.509C30.5 100.53 30.4998 95.54 32.4375 91.7285C34.1419 88.3759 36.862 85.6506 40.207 83.9424C44.0099 82.0003 48.988 82 58.9443 82H92.5V97.5869C92.5001 108.227 101.348 117 112.172 117C118.478 117 124.407 113.92 128.172 108.88C130.619 105.52 131.843 101.32 131.843 97.2129C131.843 95.2532 130.243 93.6671 128.267 93.667C126.29 93.667 124.69 95.2531 124.689 97.2129C124.689 99.8262 123.843 102.627 122.337 104.773C119.984 108.04 116.125 110 112.172 110C105.301 110 99.6535 104.4 99.6533 97.5869V82H162.056Z' fill='currentColor' fill-opacity='0.2'></path><path class='arm-empty-data-svg-icon-color' d='M78.0537 56C85.3291 56 88.9673 56.0001 92.2383 57.3447C92.761 57.5596 93.2662 57.8048 93.7666 58.0869C92.9453 60.6203 92.5 63.3243 92.5 66.1338V82H58.9443C48.988 82 44.0099 82.0003 40.207 83.9424C36.862 85.6506 34.1419 88.3759 32.4375 91.7285C30.6 95.3428 30.5069 100.017 30.502 109H30.5V82.5C30.5 74.2688 30.4997 70.1529 31.8545 66.9062C33.6611 62.5775 37.1268 59.1378 41.4883 57.3447C44.7595 56 48.9065 56 57.2002 56H78.0537Z' fill='currentColor' fill-opacity='0.3'></path><path class='arm-empty-data-svg-icon-color' d='M162.055 82H144.266C137.678 82 132.69 75.9333 134.007 69.5867L136.831 48.2133C136.925 47.4667 137.584 47 138.149 47C138.525 47 138.807 47.0933 139.09 47.4667L146.243 55.4H159.985L166.95 47.3733C167.232 47.0933 167.608 46.9067 167.891 46.9067C168.456 46.9067 169.114 47.28 169.208 48.0267L172.314 69.7733C173.538 76.12 168.55 82 162.055 82ZM149.161 74.16C146.431 73.5067 142.102 73.5067 139.278 74.16C138.807 74.2533 138.525 74.72 138.619 75.1867C138.713 75.6533 139.09 75.9333 139.56 75.9333C139.655 75.9333 139.749 75.9333 139.749 75.9333C142.196 75.3733 146.243 75.3733 148.69 75.9333C149.161 76.0267 149.725 75.7467 149.82 75.28C149.914 74.8133 149.631 74.2533 149.161 74.16ZM165.632 74.16C162.902 73.5067 158.573 73.5067 155.749 74.16C155.279 74.2533 154.996 74.72 155.09 75.1867C155.184 75.6533 155.561 75.9333 156.032 75.9333C156.126 75.9333 156.22 75.9333 156.22 75.9333C158.667 75.3733 162.714 75.3733 165.161 75.9333C165.632 76.0267 166.197 75.7467 166.291 75.28C166.385 74.8133 166.103 74.2533 165.632 74.16ZM92.5 66.1333V78.5467V82V97.5867C92.5 108.227 101.347 117 112.171 117C118.477 117 124.407 113.92 128.172 108.88C130.619 105.52 131.843 101.32 131.843 97.2133C131.843 95.2533 130.242 93.6667 128.266 93.6667C126.289 93.6667 124.689 95.2533 124.689 97.2133C124.689 99.8267 123.842 102.627 122.336 104.773C119.983 108.04 116.124 110 112.171 110C105.3 110 99.6532 104.4 99.6532 97.5867V82H137.678C136.549 81.3467 135.513 80.4133 134.666 79.3867C132.313 76.4933 131.372 72.8533 132.125 69.2133L134.948 47.84C135.043 47.1867 135.419 46.6267 135.796 46.16C131.184 42.3333 125.254 40 118.76 40C104.265 40 92.5 51.6667 92.5 66.1333Z' fill='currentColor' fill-opacity='0.8'></path><path class='arm-empty-data-svg-icon-color' d='M187.999 31.0315V29.1704L195.057 18.9477V18.8598H188.636V16H199.389V17.9973L192.485 28.0835V28.1717H199.5V31.0315H187.999ZM178.956 36.0161V34.8119L183.523 28.1972V28.1403H179.368V26.2898H186.326V27.5822L181.858 34.1085V34.1657H186.398V36.0161H178.956ZM171.5 40V39.1242L174.822 34.3135V34.2721H171.8V32.9263H176.86V33.8663L173.611 38.6127V38.6542H176.912V40H171.5Z' fill='currentColor' fill-opacity='0.8'></path></svg>" . esc_html($err_msg) . "</div>";
+        
+            return $arm_empty_directory_list_svg;
+        }
+        
         function arm_directory_template_blocks($template_data = array(), $user_data = array(), $args = array())
         {
             global $wpdb, $ARMember, $arm_members_badges, $arm_social_feature, $arm_member_forms, $arm_global_settings;
@@ -1748,7 +1945,7 @@ if (!class_exists('ARM_members_directory')) {
                     $arm_member_since_label = (isset($common_messages['arm_profile_member_since']) && $common_messages['arm_profile_member_since'] != '' ) ? $common_messages['arm_profile_member_since'] : esc_html__('Member Since', 'ARMember');
                     $arm_view_profile_label = (isset($common_messages['arm_profile_view_profile']) && $common_messages['arm_profile_view_profile'] != '' ) ? $common_messages['arm_profile_view_profile'] : esc_html__('View profile', 'ARMember');
                     $templateOpt = $template_data;
-                    $templateOpt['arm_options'] = maybe_unserialize($templateOpt['arm_options']);
+                    $templateOpt['arm_options'] = arm_maybe_unserialize($templateOpt['arm_options']);
                     $fileContent = '';
                     $n = 1;
                     $f = 0;
@@ -1767,7 +1964,7 @@ if (!class_exists('ARM_members_directory')) {
         {
             global $wpdb, $ARMember, $arm_member_forms, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $return = array('status' => 'error', 'message' => esc_html__('There is an error while updating template, please try again.', 'ARMember'), 'popup' => '');
+            $return = array('status' => 'error', 'message' => esc_html__('Failed to update the template. Please try again.', 'ARMember'), 'popup' => '');
             //$posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data' ), $_POST ); //phpcs:ignore
 	    $posted_data = $_POST; //phpcs:ignore
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_template_edit_popup')
@@ -1812,7 +2009,7 @@ if (!class_exists('ARM_members_directory')) {
                     }
                 }
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
         function arm_template_options($tempID = 0, $tempType = 'directory', $tempDetails = array())
@@ -1821,7 +2018,7 @@ if (!class_exists('ARM_members_directory')) {
             if (!function_exists('is_plugin_active')) {
                 include_once( ABSPATH . 'wp-admin/includes/plugin.php' );
             }
-            $template_name = !empty($tempDetails['arm_title']) ? stripslashes($tempDetails['arm_title']) : '';
+            $template_name = !empty($tempDetails['arm_title']) ? wp_unslash($tempDetails['arm_title']) : '';
             $tempOptions = $tempDetails['arm_options'];
             $tempSlug = $tempDetails['arm_slug'];
             $tempOptions = shortcode_atts(array(
@@ -1865,7 +2062,8 @@ if (!class_exists('ARM_members_directory')) {
                 'default_cover' => '',
                 'custom_css' => '',
                 'display_member_fields' => array(),
-                'display_member_fields_label' => array()
+                'display_member_fields_label' => array(),
+                'sorting_fields' => array(),
             ), $tempDetails['arm_options']);
 
 
@@ -1977,7 +2175,7 @@ if (!class_exists('ARM_members_directory')) {
                         
                         </th>';
                         $tempOptHtml .= '<td colspan="2" class="arm_position_relative arm_directory_temp_status_col">';
-                        $tempOptHtml .= '<label for="arm_template_redirect_to_author" class="arm_temp_form_label arm_font_size_16 arm_line_height_24" id="arm_template_redirect_to_author">' . esc_html__('Redirect To Author Archive Page', 'ARMember') . ' <span class="arm_info_text arm_font_weight_400 arm_margin_top_12">'.esc_html__("If Author have no any post than user will be redirect to ARMember Profile Page", 'ARMember').'</span></label>';
+                        $tempOptHtml .= '<label for="arm_template_redirect_to_author" class="arm_temp_form_label arm_font_size_16 arm_line_height_24" id="arm_template_redirect_to_author">' . esc_html__('Redirect To Author Archive Page', 'ARMember') . ' <span class="arm_info_text arm_font_weight_400 arm_margin_top_12">'.esc_html__("If the author has no posts, the user will be redirected to the ARMember Profile Page.", 'ARMember').'</span></label>';
                         $tempOptHtml .= '<div class="arm_directory_template_status_field_wrapper">';
                         $tempOptHtml .= '<div class="armclear arm_height_1"></div>';
                             $tempOptHtml .= '<div class="arm_temp_switch_wrapper arm_temp_switch_style">';
@@ -2085,7 +2283,7 @@ if (!class_exists('ARM_members_directory')) {
                 $tempOptHtml .= '<select id="arm_template_plans" class="arm_chosen_selectbox arm_template_plans_select" name="template_options[plans][]" data-placeholder="' . esc_html__('Select Plan(s)..', 'ARMember') . '" multiple="multiple">';
                 if (!empty($subs_data)) {
                     foreach ($subs_data as $sd) {
-                        $tempOptHtml .= '<option value="' . $sd['arm_subscription_plan_id'] . '" ' . (in_array($sd['arm_subscription_plan_id'], $tempPlans) ? 'selected="selected"' : "" ) . '>' . stripslashes($sd['arm_subscription_plan_name']) . '</option>';
+                        $tempOptHtml .= '<option value="' . $sd['arm_subscription_plan_id'] . '" ' . (in_array($sd['arm_subscription_plan_id'], $tempPlans) ? 'selected="selected"' : "" ) . '>' . wp_unslash($sd['arm_subscription_plan_name']) . '</option>';
                     }
                 }
                 $tempOptHtml .= '</select>';
@@ -2139,9 +2337,9 @@ if (!class_exists('ARM_members_directory')) {
                             $tempOptHtml .= '</td>';
                         $tempOptHtml .= '</tr>';
 
+                        $searchbox_display = checked($tempOptions['searchbox'], '1', false) ? '' : 'display:none;';
 
-
-                        $tempOptHtml .= '<tr class="arm_search_type_div arm_width_100_pct">';
+                        $tempOptHtml .= '<tr class="arm_search_type_div arm_width_100_pct" style="'.$searchbox_display.'">';
                         $tempOptHtml .= '<th>'.esc_html__('Search Type', 'ARMember').'</th>';
                         $tempOptHtml .= '<td>';
                         $tempOptHtml .= '<div class="arm_temp_switch_style">';
@@ -2155,7 +2353,7 @@ if (!class_exists('ARM_members_directory')) {
                         $tempOptHtml .= '</tr>';
                                                 
                                                 
-                        $tempOptHtml .= '<tr class="arm_search_field_div arm_width_32_pct">';
+                        $tempOptHtml .= '<tr class="arm_search_field_div arm_width_32_pct" style="'.$searchbox_display.'">';
                         $tempOptHtml .= '<th>' . esc_html__('Search Members by Profile Fields', 'ARMember') . '</th>';
                         $tempOptHtml .= '<td>';
                         
@@ -2290,6 +2488,68 @@ if (!class_exists('ARM_members_directory')) {
                         $tempOptHtml .= '</div>';
                         $tempOptHtml .= '</td>';
                     $tempOptHtml .= '</tr>';
+
+                    $sortbox_display = checked($tempOptions['sortbox'], '1', false) ? '' : 'display:none;';
+
+                    $tempOptHtml .= '<tr class="arm_width_32_pct arm_sorting_fields_selection_container" style="' . $sortbox_display . '">';
+                    $tempOptHtml .= '<th>' . esc_html__('Sort Members by Profile Fields', 'ARMember') . '</th>';
+                    $tempOptHtml .= '<td>';
+                    
+                    $tempOptHtml .= '<div class="arm_sorting_fields_selection_wrapper">';
+                    $dbProfileFields = $this->arm_template_sorting_fields();
+                            $orderedFields = array();
+                            if (!empty($tempOptions['sorting_fields'])) {
+                               foreach($tempOptions['sorting_fields'] as $fieldK) {
+
+                                    if($fieldK == 'display_name'){
+                                        $fieldK = 'alphabetical';
+                                    }else if($fieldK == 'user_registered'){
+                                        $fieldK = 'recently_joined';
+                                    }
+
+                                   if (isset($dbProfileFields[$fieldK])) {
+                                        $orderedFields[$fieldK] = $dbProfileFields[$fieldK];
+                                        unset($dbProfileFields[$fieldK]);
+                                   }
+                               }
+                            }
+                            
+                            $orderedFields = $orderedFields + $dbProfileFields;
+                         
+                            if (!empty($orderedFields)) {
+                                $tempOptHtml .= '<ul class="arm_sorting_fields_sortable_popup">';
+                                foreach ($orderedFields as $fieldMetaKey => $fieldOpt) {
+                                    if (empty($fieldMetaKey) || $fieldMetaKey == 'user_pass' || $fieldMetaKey == 'display_name' || in_array($fieldOpt['type'], array('html', 'section', 'rememberme', 'file', 'avtar', 'avatar', 'password', 'roles','arm_captcha', 'profile_cover'))) {
+                                        continue;
+                                    }
+                                    $fchecked = $fdisabled = '';
+                                    
+                                    if( $fieldMetaKey == 'alphabetical'){
+                                        $fieldMetaKey = 'display_name';
+                                    }else if( $fieldMetaKey == 'recently_joined' ){
+                                        $fieldMetaKey = 'user_registered';
+                                    }
+
+                                    if ( !empty( $tempOptions['sorting_fields'] ) && is_array( $tempOptions['sorting_fields'] ) &&  in_array($fieldMetaKey, $tempOptions['sorting_fields'])) {
+                                        $fchecked = 'checked="checked"';
+                                    }
+                                    $tempOptHtml .= '<li class="arm_sorting_fields_li">';
+                                    $tempOptHtml .= '<input type="checkbox" value="'.esc_attr($fieldMetaKey).'" class="arm_icheckbox" name="template_options[sorting_fields]['.esc_attr($fieldMetaKey).']" id="arm_sorting_field_input_'.esc_attr($fieldMetaKey).'" '.$fchecked.' '.$fdisabled.'/>';
+                                    $tempOptHtml .= '';
+                                    $tempOptHtml .= '<label for="arm_sorting_field_input_'.esc_attr($fieldMetaKey).'">'.stripslashes_deep($fieldOpt['label']).'</label>';
+                                    $tempOptHtml .= '<div class="arm_list_sortable_icon"></div>';
+                                    $tempOptHtml .= '</li>';
+                                }
+                                $tempOptHtml .= '</ul>';
+                            }
+                            
+                            
+
+                    $tempOptHtml .= '</div>';
+                    $tempOptHtml .= '</td>';
+                    $tempOptHtml .= '<td><div class="arm_error_sorting_field_msg hidden_section"><span class="arm_error_msg">'. esc_html__("Please select atleast one sorting option.", 'ARMember').'</span></div></td>';
+                    $tempOptHtml .= '</tr>';
+
                     $tempOptHtml .= '</tbody>';
                     $tempOptHtml         .= '<tr class="arm_spacing_div"></tr>';
                     $tempOptHtml .= '<tbody class="arm_form_main_content">';
@@ -2411,10 +2671,10 @@ if (!class_exists('ARM_members_directory')) {
                         $tempOptHtml .= '</tr>';
                     }
                     $tempOptHtml .= '<tr>';
-                        $tempOptHtml .= '<th>' . esc_html__('Custom Css', 'ARMember') . '</th>';
+                        $tempOptHtml .= '<th>' . esc_html__('Custom CSS', 'ARMember') . '</th>';
                         $tempOptHtml .= '<td>';
                         $tempOptHtml .= '<div class="arm_custom_css_wrapper">';
-                        $tempOptHtml .= '<textarea class="arm_temp_edit_codemirror_field arm_width_500" name="template_options[custom_css]" cols="10" rows="6" ;">' . stripslashes($tempOptions['custom_css']) . '</textarea>';
+                        $tempOptHtml .= '<textarea class="arm_temp_edit_codemirror_field arm_width_500" name="template_options[custom_css]" cols="10" rows="6" ;">' . wp_unslash($tempOptions['custom_css']) . '</textarea>';
                         $tempOptHtml .= '</div>';
                         $tempOptHtml .= '<div class="armclear" style="min-height: 5px;"></div>';
                         if ($tempType == 'profile'){
@@ -2479,7 +2739,7 @@ if (!class_exists('ARM_members_directory')) {
                     }
                 $tempOptHtml .= '</div>';
             }   
-            $tempOptHtml .= '<script type="text/javascript" src="'.MEMBERSHIP_URL . '/js/arm_file_upload_js.js"></script>';
+            $tempOptHtml .= '<script type="text/javascript" src="'.MEMBERSHIP_URL . '/js/arm_file_upload_js.js"></script>'; //phpcs:ignore
             return $tempOptHtml;
         }
                 
@@ -2578,7 +2838,7 @@ if (!class_exists('ARM_members_directory')) {
             $tempOptHtml .= '</table>';
             $tempOptHtml .= '</div>';
 
-            $tempOptHtml .= '<script type="text/javascript" src="' . MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js"></script>';
+            $tempOptHtml .= '<script type="text/javascript" src="' . MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js"></script>'; //phpcs:ignore
             return $tempOptHtml;
         }
 
@@ -2607,7 +2867,7 @@ if (!class_exists('ARM_members_directory')) {
 						'sample'    => 'true',
 						'is_preview' => '1',
 					);
-                    echo $arm_ajax_pattern_start;
+                    echo $arm_ajax_pattern_start; //phpcs:ignore
                     ?>
                     <div class="arm_template_preview_popup popup_wrapper">
                         <div class="popup_wrapper_inner">
@@ -2631,15 +2891,15 @@ if (!class_exists('ARM_members_directory')) {
                                         break;
                                 }
                                 ?>
-                                <link rel="stylesheet" type="text/css" href="<?php echo MEMBERSHIPLITE_URL; //phpcs:ignore?>/css/arm_front.css"/>
-                                <link rel="stylesheet" type="text/css" href="<?php echo MEMBERSHIP_URL; //phpcs:ignore?>/css/arm_front.css"/>
+                                <link rel="stylesheet" type="text/css" href="<?php echo MEMBERSHIPLITE_URL; //phpcs:ignore ?>/css/arm_front.css"/>
+                                <link rel="stylesheet" type="text/css" href="<?php echo MEMBERSHIP_URL; //phpcs:ignore ?>/css/arm_front.css"/>
                                 
-                                <script type="text/javascript">__ARMAJAXURL = <?php echo $arm_ajaxurl;?></script>
+                                <script type="text/javascript">var __ARMAJAXURL = "<?php echo esc_url($arm_ajaxurl); //phpcs:ignore ?>";</script>
                             </div>
                         </div>
                     </div>
                     <?php
-                    echo $arm_ajax_pattern_end;
+                    echo $arm_ajax_pattern_end; //phpcs:ignore
                 }
             }
             exit;
@@ -3036,7 +3296,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'red' => array(
                         "main_color" => '#fc5468',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#fc5468',
                         "subtitle_color" => '#635859',
                         "border_color" => '#fc5468',
                         "button_color" => '#fc5468',
@@ -3053,7 +3313,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'orange' => array(
                         "main_color" => '#ff7612',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#ff7612',
                         "subtitle_color" => '#615d59',
                         "border_color" => '#ff7612',
                         "button_color" => '#ff7612',
@@ -3070,7 +3330,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'light_green' => array(
                         "main_color" => '#17c9ab',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#17c9ab',
                         "subtitle_color" => '#464d4c',
                         "border_color" => '#17c9ab',
                         "button_color" => '#17c9ab',
@@ -3087,7 +3347,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'purple' => array(
                         "main_color" => '#7955d3',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#7955d3',
                         "subtitle_color" => '#514d5a',
                         "border_color" => '#7955d3',
                         "button_color" => '#7955d3',
@@ -3104,7 +3364,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'green' => array(
                         "main_color" => '#8ebd7e',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#8ebd7e',
                         "subtitle_color" => '#71776f',
                         "border_color" => '#8ebd7e',
                         "button_color" => '#8ebd7e',
@@ -3121,7 +3381,7 @@ if (!class_exists('ARM_members_directory')) {
                     ),
                     'light_blue' => array(
                         "main_color" => '#32c5fc',
-                        "title_color" => '#ffffff',
+                        "title_color" => '#32c5fc',
                         "subtitle_color" => '#6b7275',
                         "border_color" => '#32c5fc',
                         "button_color" => '#32c5fc',
@@ -3500,10 +3760,252 @@ if (!class_exists('ARM_members_directory')) {
                         "box_bg_color" => '#F4F4F4',
                     ),
                 ),
+                'directorytemplate7' => array(
+                    'blue' => array(
+                        "main_color" => '#1A2538',
+                        "title_color" => '#1A2538',
+                        "subtitle_color" => '#2F3F5C',
+                        "border_color" => '#005AEE',
+                        "button_color" => '#005AEE',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#1A2538',
+                        "tab_link_color" => '#ffffff',
+                        "tab_link_hover_color" => '#1A2538',
+                        'tab_link_bg_color' => '#1A2538',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#1A2538',
+                        "link_hover_color" => '#005AEE',
+                        "content_font_color" => '#3E4857',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'red' => array(
+                        "main_color" => '#fc5468',
+                        "title_color" => '#fc5468',
+                        "subtitle_color" => '#635859',
+                        "border_color" => '#fc5468',
+                        "button_color" => '#fc5468',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#5a52a7',
+                        "tab_link_color" => '#a9a9e5',
+                        "tab_link_hover_color" => '#ffffff',
+                        'tab_link_bg_color' => '#5a52a7',
+                        'tab_link_hover_bg_color' => '#a9a9e5',
+                        "link_color" => '#fc5468',
+                        "link_hover_color" => '#5a52a7',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'orange' => array(
+                        "main_color" => '#ff7612',
+                        "title_color" => '#ff7612',
+                        "subtitle_color" => '#615d59',
+                        "border_color" => '#ff7612',
+                        "button_color" => '#ff7612',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#312f2d',
+                        "tab_link_color" => '#aa9c91',
+                        "tab_link_hover_color" => '#ff7612',
+                        'tab_link_bg_color' => '#312f2d',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#ff7612',
+                        "link_hover_color" => '#312f2d',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'light_green' => array(
+                        "main_color" => '#17c9ab',
+                        "title_color" => '#1e1e28',
+                        "subtitle_color" => '#464d4c',
+                        "border_color" => '#17c9ab',
+                        "button_color" => '#17c9ab',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#15b69b',
+                        "tab_link_color" => '#016554',
+                        "tab_link_hover_color" => '#FFFFFF',
+                        'tab_link_bg_color' => '#15b69b',
+                        'tab_link_hover_bg_color' => '#016554',
+                        "link_color" => '#17c9ab',
+                        "link_hover_color" => '#1e1e28',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'purple' => array(
+                        "main_color" => '#7955d3',
+                        "title_color" => '#191d2e',
+                        "subtitle_color" => '#514d5a',
+                        "border_color" => '#7955d3',
+                        "button_color" => '#7955d3',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#4f446c',
+                        "tab_link_color" => '#a695d1',
+                        "tab_link_hover_color" => '#ffffff',
+                        'tab_link_bg_color' => '#4f446c',
+                        'tab_link_hover_bg_color' => '#a695d1',
+                        "link_color" => '#7955d3',
+                        "link_hover_color" => '#191d2e',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'green' => array(
+                        "main_color" => '#8ebd7e',
+                        "title_color" => '#1e1e28',
+                        "subtitle_color" => '#71776f',
+                        "border_color" => '#8ebd7e',
+                        "button_color" => '#8ebd7e',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#e9eae9',
+                        "tab_link_color" => '#8b8b8b',
+                        "tab_link_hover_color" => '#303030',
+                        'tab_link_bg_color' => '#e9eae9',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#7dbc68',
+                        "link_hover_color" => '#4b4b5d',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'light_blue' => array(
+                        "main_color" => '#32c5fc',
+                        "title_color" => '#32c5fc',
+                        "subtitle_color" => '#6b7275',
+                        "border_color" => '#32c5fc',
+                        "button_color" => '#32c5fc',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#ecf3f9',
+                        "tab_link_color" => '#73808b',
+                        "tab_link_hover_color" => '#1f1f1f',
+                        'tab_link_bg_color' => '#ecf3f9',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#32c5fc',
+                        "link_hover_color" => '#1e1e28',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                ),
+                'directorytemplate8' => array(
+                    'blue' => array(
+                        "main_color" => '#1A2538',
+                        "title_color" => '#1A2538',
+                        "subtitle_color" => '#2F3F5C',
+                        "border_color" => '#005AEE',
+                        "button_color" => '#005AEE',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#1A2538',
+                        "tab_link_color" => '#ffffff',
+                        "tab_link_hover_color" => '#1A2538',
+                        'tab_link_bg_color' => '#1A2538',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#1A2538',
+                        "link_hover_color" => '#005AEE',
+                        "content_font_color" => '#3E4857',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'red' => array(
+                        "main_color" => '#fc5468',
+                        "title_color" => '#fc5468',
+                        "subtitle_color" => '#635859',
+                        "border_color" => '#fc5468',
+                        "button_color" => '#fc5468',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#5a52a7',
+                        "tab_link_color" => '#a9a9e5',
+                        "tab_link_hover_color" => '#ffffff',
+                        'tab_link_bg_color' => '#5a52a7',
+                        'tab_link_hover_bg_color' => '#a9a9e5',
+                        "link_color" => '#fc5468',
+                        "link_hover_color" => '#5a52a7',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'orange' => array(
+                        "main_color" => '#ff7612',
+                        "title_color" => '#ff7612',
+                        "subtitle_color" => '#615d59',
+                        "border_color" => '#ff7612',
+                        "button_color" => '#ff7612',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#312f2d',
+                        "tab_link_color" => '#aa9c91',
+                        "tab_link_hover_color" => '#ff7612',
+                        'tab_link_bg_color' => '#312f2d',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#ff7612',
+                        "link_hover_color" => '#312f2d',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'light_green' => array(
+                        "main_color" => '#17c9ab',
+                        "title_color" => '#1e1e28',
+                        "subtitle_color" => '#464d4c',
+                        "border_color" => '#17c9ab',
+                        "button_color" => '#17c9ab',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#15b69b',
+                        "tab_link_color" => '#016554',
+                        "tab_link_hover_color" => '#FFFFFF',
+                        'tab_link_bg_color' => '#15b69b',
+                        'tab_link_hover_bg_color' => '#016554',
+                        "link_color" => '#17c9ab',
+                        "link_hover_color" => '#1e1e28',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'purple' => array(
+                        "main_color" => '#7955d3',
+                        "title_color" => '#191d2e',
+                        "subtitle_color" => '#514d5a',
+                        "border_color" => '#7955d3',
+                        "button_color" => '#7955d3',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#4f446c',
+                        "tab_link_color" => '#a695d1',
+                        "tab_link_hover_color" => '#ffffff',
+                        'tab_link_bg_color' => '#4f446c',
+                        'tab_link_hover_bg_color' => '#a695d1',
+                        "link_color" => '#7955d3',
+                        "link_hover_color" => '#191d2e',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'green' => array(
+                        "main_color" => '#8ebd7e',
+                        "title_color" => '#1e1e28',
+                        "subtitle_color" => '#71776f',
+                        "border_color" => '#8ebd7e',
+                        "button_color" => '#8ebd7e',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#e9eae9',
+                        "tab_link_color" => '#8b8b8b',
+                        "tab_link_hover_color" => '#303030',
+                        'tab_link_bg_color' => '#e9eae9',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#7dbc68',
+                        "link_hover_color" => '#4b4b5d',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                    'light_blue' => array(
+                        "main_color" => '#32c5fc',
+                        "title_color" => '#32c5fc',
+                        "subtitle_color" => '#6b7275',
+                        "border_color" => '#32c5fc',
+                        "button_color" => '#32c5fc',
+                        "button_font_color" => '#FFFFFF',
+                        "tab_bg_color" => '#ecf3f9',
+                        "tab_link_color" => '#73808b',
+                        "tab_link_hover_color" => '#1f1f1f',
+                        'tab_link_bg_color' => '#ecf3f9',
+                        'tab_link_hover_bg_color' => '#ffffff',
+                        "link_color" => '#32c5fc',
+                        "link_hover_color" => '#1e1e28',
+                        "content_font_color" => '#616175',
+                        "box_bg_color" => '#F4F4F4',
+                    ),
+                ),
                             );
             return apply_filters('arm_directory_template_default_color_scheme', $color_schemes);
         }
-        function arm_template_style($tempID = 0, $tempOptions = array(),$is_return=0)
+        function arm_template_style($tempID = 0, $tempOptions = array(),$is_return=0, $directoryTemplateSlug = '')
         {
             global $ARMember, $arm_member_forms;
             $templateStyle = '';
@@ -3511,7 +4013,6 @@ if (!class_exists('ARM_members_directory')) {
             $posted_data = $_POST; //phpcs:ignore
             $tempID = isset($posted_data['arm_profile_template']) ? sanitize_text_field($posted_data['arm_profile_template']) : sanitize_text_field($tempID); //phpcs:ignore
             $tempOptions = !empty($posted_data['template_options']) ? $posted_data['template_options'] : $tempOptions; //phpcs:ignore
-
 
             if (!empty($tempOptions)) {
                 $tempOptions = shortcode_atts(array(
@@ -3594,7 +4095,7 @@ if (!class_exists('ARM_members_directory')) {
                     //$templateStyle .= '<link id="google-font-' . $tempID . '" rel="stylesheet" type="text/css" href="' . $gFontUrl . '" />';
                     wp_enqueue_style( 'google-font-' . $tempID, $gFontUrl, array(), MEMBERSHIP_VERSION );
                 }
-                $custom_css = (!empty($tempOptions['custom_css'])) ? stripslashes($tempOptions['custom_css']) : '';
+                $custom_css = (!empty($tempOptions['custom_css'])) ? wp_unslash($tempOptions['custom_css']) : '';
                 $borderRGB = $arm_member_forms->armHexToRGB($tempOptions['border_color']);
                 $borderRGB['r'] = (!empty($borderRGB['r'])) ? $borderRGB['r'] : 0;
                 $borderRGB['g'] = (!empty($borderRGB['g'])) ? $borderRGB['g'] : 0;
@@ -3604,7 +4105,16 @@ if (!class_exists('ARM_members_directory')) {
                 $buttonColorRGB['r'] = (!empty($buttonColorRGB['r'])) ? $buttonColorRGB['r'] : 0;
                 $buttonColorRGB['g'] = (!empty($buttonColorRGB['g'])) ? $buttonColorRGB['g'] : 0;
                 $buttonColorRGB['b'] = (!empty($buttonColorRGB['b'])) ? $buttonColorRGB['b'] : 0;
+
+                $subtitleColorRGB = $arm_member_forms->armHexToRGB($tempOptions['subtitle_color']);
+                $subtitleColorRGB['r'] = (!empty($subtitleColorRGB['r'])) ? $subtitleColorRGB['r'] : 0;
+                $subtitleColorRGB['g'] = (!empty($subtitleColorRGB['g'])) ? $subtitleColorRGB['g'] : 0;
+                $subtitleColorRGB['b'] = (!empty($subtitleColorRGB['b'])) ? $subtitleColorRGB['b'] : 0;
+                
                 $templateStyle = '';
+
+                $arm_button_hover_color = $arm_member_forms->arm_darker_color($tempOptions['button_color'], 10);
+                
                 if(empty($is_return))
                 {
                     $templateStyle = '<style type="text/css">';
@@ -3620,231 +4130,377 @@ if (!class_exists('ARM_members_directory')) {
                     $tempWrapperClass .arm_profile_container .arm_profile_detail_text,
                     $tempWrapperClass .arm_profile_name_link,
                     $tempWrapperClass .arm_profile_name_link a,
-                    $tempWrapperClass .arm_directory_container .arm_user_link{
-                        color: {$tempOptions['title_color']} !important;
-                        {$tempOptions['title_font']['font']}
+                    $tempWrapperClass .arm_directory_container .arm_user_link {
+                        color: {$tempOptions['subtitle_color']} !important;
+                        {$tempOptions['subtitle_font']['font']}
                     }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_paging_container.arm_directory_empty_list .arm_no_result_div svg path{
+                        fill: {$tempOptions['button_color']} !important;
+                    }
+
+                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current):hover,
+                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current):focus,
+                    $tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):focus,
+                    $tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):hover {
+                        background-color: {$arm_button_hover_color} !important;
+                    }
+                    
+                    $tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):focus,
+                    $tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):hover {
+                        border-color: {$arm_button_hover_color} !important;
+                    }
+
+                    $tempWrapperClass .arm_social_prof_div.arm_social_field_tiktok:hover > a::before{
+                        background-color: {$tempOptions['button_color']} !important;
+                    }
+                    $tempWrapperClass .arm_user_social_blocks .arm_social_prof_div:hover a,
+                    $tempWrapperClass .arm_directory_filter_select.arm-is-active i.armfa {
+                        color: {$tempOptions['button_color']} !important;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button svg:not(.arm_sorting_order_desc) path.arm_sorting_order_path_asc,
+					$tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button svg.arm_sorting_order_desc path.arm_sorting_order_path_desc,
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_search_filter_button:focus svg path,
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button:focus svg path,
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_search_filter_button:hover svg path,
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button:hover svg path{
+                        stroke: {$tempOptions['button_color']} !important;                    
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button svg path{
+                        stroke: {$tempOptions['subtitle_color']} !important;                    
+                    }
+
+                    $tempWrapperClass .arm_temp_sorting_order_button:hover,
+					$tempWrapperClass .arm_temp_sorting_order_button:focus,
+                    $tempWrapperClass:not(.arm_template_wrapper_directorytemplate4) .arm_user_social_blocks .arm_social_prof_div:hover,
+                    .arm_template_wrapper$tempWrapperClass div#arm_template_advanced_search_container.arm_template_advanced_search input:hover,
+                    .arm_template_wrapper$tempWrapperClass div#arm_template_advanced_search_container.arm_template_advanced_search input:focus,
+                    .arm_template_wrapper$tempWrapperClass .arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper_top#arm_search_filter_fields_wrapper input:hover,
+                    .arm_template_wrapper$tempWrapperClass .arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper_top#arm_search_filter_fields_wrapper input:focus,
+                    $tempWrapperClass .arm_directory_filter_select.arm-is-active,
+                    $tempWrapperClass .arm_directory_filter_select.arm-is-active dd,
+                    $tempWrapperClass .arm_directory_filter_select.arm-is-active dt,
+                    $tempWrapperClass .arm_directory_search_wrapper .arm_search_input_wrapper:hover,
+                    $tempWrapperClass .arm_directory_search_wrapper .arm_search_input_wrapper:focus-within,
+                    $tempWrapperClass .arm_directory_search_wrapper .arm_advance_search_filter_button:hover,
+                    $tempWrapperClass .arm_directory_search_wrapper .arm_advance_search_filter_button:focus,
+                    $tempWrapperClass .arm_directory_search_wrapper .arm_advance_search_filter_button:active,
+                    $tempWrapperClass .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button:hover,
+                    $tempWrapperClass .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button:focus,
+                    $tempWrapperClass .arm_advance_sorting_filter_container .arm_advance_sorting_filter_button:active,
+                    $tempWrapperClass .arm_directory_filter_select dt:hover,
+                    $tempWrapperClass .arm_directory_filter_select dt:focus,
+                    $tempWrapperClass .arm_directory_filter_select dt:active,
+                    $tempWrapperClass .arm_directory_clear_btn:hover,
+                    $tempWrapperClass .arm_directory_clear_btn:active,
+                    $tempWrapperClass .arm_directory_clear_btn:focus{
+                        outline: 0;
+                        border-color: {$tempOptions['button_color']} !important;
+                        box-shadow: none;
+                    }
+
+                    $tempWrapperClass .arm_advance_sorting_filters_container {
+                        color: {$tempOptions['subtitle_color']} !important;
+                        {$tempOptions['content_font']['font_family']}
+                        {$tempOptions['content_font']['font_size']}
+                    }
+
+
+                    $tempWrapperClass .arm_directory_filter_select,
+                    $tempWrapperClass .arm_directory_filter_select dt,
+                    $tempWrapperClass .arm_directory_filter_select dt span,
+                    $tempWrapperClass .arm_directory_filter_select dt input.arm_autocomplete,
+                    $tempWrapperClass .arm_directory_filter_select dd ul li{
+                        font-weight: normal !important;
+                        color: {$tempOptions['subtitle_color']} !important;
+                        {$tempOptions['content_font']['font_family']}
+                        {$tempOptions['content_font']['font_size']}
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_form_container .arm_directory_load_more_link:focus ,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_form_container .arm_directory_load_more_link:active ,
+                    $tempWrapperClass .arm_directory_filter_option.active,
+                    $tempWrapperClass .arm_directory_filter_option:hover,
+                    $tempWrapperClass .arm_directory_filter_option.hovered {
+                        background-color: {$tempOptions['button_color']} !important;
+                        border-color: {$tempOptions['button_color']} !important;
+                        color: {$tempOptions['button_font_color']} !important;
+                    }
+                    
+                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current),
+                    .arm_template_wrapper$tempWrapperClass .arm_search_filter_container_type_0 .arm_directory_filters_wrapper .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) .arm_directory_search_btn:not(.arm_directory_clear_btn),
                     .arm_template_wrapper$tempWrapperClass .arm_button_search_filter_btn_div .arm_directory_search_btn:not(.arm_directory_clear_btn) {
                         background-color: {$tempOptions['button_color']};
                         border-color: {$tempOptions['button_color']};
                         color: {$tempOptions['button_font_color']};
                     }
 
-                    .arm_template_wrapper$tempWrapperClass .arm_button_search_filter_btn_div .arm_directory_search_btn.arm_directory_clear_btn{
-                        background-color: #FFF;                       
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt,
+                    $tempWrapperClass.arm_template_wrapper dd ul li,
+                    .arm_template_preview_popup $tempWrapperClass.arm_template_wrapper input:not(.arm_autocomplete, .arm_directory_search_box),
+                    .arm_template_preview_popup $tempWrapperClass.arm_template_wrapper .arm_search_filter_container_type_1 .arm_search_input_wrapper,
+                    .arm_template_preview_popup $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:hover,
+                    .arm_template_preview_popup $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:active,
+                    .arm_template_preview_popup $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:focus{
+                        background-color: rgba(".$subtitleColorRGB['r'].", ".$subtitleColorRGB['g'].", ".$subtitleColorRGB['b'].", 0.03) !important;
                     }
-                    $tempWrapperClass .arm_profile_tab_detail .arm_general_info_container .arm_profile_detail_text,
-                    $tempWrapperClass .arm_template_container .arm_user_link span{
+                    
+                    $tempWrapperClass.arm_template_wrapper input,
+                    $tempWrapperClass.arm_template_wrapper input[type='text']:not(.arm_autocomplete, .arm_directory_search_box),
+                    $tempWrapperClass.arm_template_wrapper .arm_search_filter_container_type_1 .arm_search_input_wrapper,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:hover,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:active,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:focus,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:hover,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:active,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:focus{
+                        background-color: rgba(".$subtitleColorRGB['r'].", ".$subtitleColorRGB['g'].", ".$subtitleColorRGB['b'].", 0.03) !important;
+                    }                    
+                    
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_paging_container_numeric .arm_paging_wrapper .arm_page_numbers:not(.current) svg path {
+                        stroke: {$tempOptions['button_font_color']} !important;
+                    }
+
+                    $tempWrapperClass .arm_profile_tab_detail .arm_general_info_container .arm_profile_detail_text{
                         color: {$tempOptions['title_color']} !important;
                         {$tempOptions['title_font']['font']}
                     }
-                    $tempWrapperClass .arm_directory_form_container .arm_search_filter_title_div .arm_search_filter_title_label{
+                    
+                    $tempWrapperClass .arm_template_container .arm_user_link span {
+                        color: {$tempOptions['subtitle_color']} !important;
+                        {$tempOptions['subtitle_font']['font']}
+                    }
+
+                    $tempWrapperClass .arm_directory_form_container .arm_search_filter_title_div .arm_search_filter_title_label {
                         color: {$tempOptions['title_color']};
                         {$tempOptions['title_font']['font']}
-                        font-size:26px !important;
-
                     }
-                    $tempWrapperClass .arm_profile_container .arm_profile_tabs{
+
+                    $tempWrapperClass .arm_profile_container .arm_profile_tabs {
                         background-color: {$tempOptions['tab_bg_color']} !important;
                     }
+
                     $tempWrapperClass .arm_profile_container .arm_user_last_login_time,
                     $tempWrapperClass .arm_profile_container .arm_user_last_active_text,
-                    $tempWrapperClass .arm_profile_container .arm_user_about_me{
+                    $tempWrapperClass .arm_profile_container .arm_user_about_me {
                         color: {$tempOptions['subtitle_color']} !important;
                         {$tempOptions['subtitle_font']['font']}
                     }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_link:before{
+
+                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_link:before,
+                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_user_link:before {
                         background-color: {$tempOptions['title_color']} !important;
                     }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_user_link:before{
-                        background-color: {$tempOptions['title_color']} !important;
-                    }
+
                     $tempWrapperClass .arm_profile_picture_block .arm_user_avatar,
-                    $tempWrapperClass .arm_profile_picture_block_inner .arm_user_avatar
-                    {
+                    $tempWrapperClass .arm_profile_picture_block_inner .arm_user_avatar {
                         border-color: {$tempOptions['border_color']} !important;
-                        display:none;
+                        display: none;
                     }
-                    
-                    $tempWrapperClass .arm_directory_container .arm_user_desc_box,
-                    $tempWrapperClass .arm_directory_container .arm_last_active_text,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_field_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_field_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_field_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_field_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_field_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_field_label,
-                    .arm_search_filter_field_item_label,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_since_detail_wrapper,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_field_label {
+
+                    $tempWrapperClass .arm_profile_picture_block {
+                        border-color: {$tempOptions['border_color']} !important;
+                    }
+
+                    $tempWrapperClass .arm_directory_container .arm_user_desc_box{
                         color: {$tempOptions['subtitle_color']} !important;
                         {$tempOptions['subtitle_font']['font']}
                     }
-                    
+
+                    $tempWrapperClass .arm_directory_container .arm_last_active_text{
+                        color: {$tempOptions['subtitle_color']} !important;
+                        {$tempOptions['content_font']['font_family']}
+                        {$tempOptions['content_font']['font_size']}
+                    }
+
                     $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers.current,
-                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:hover{
+                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:hover {
                         color: {$tempOptions['link_hover_color']} !important;
                         border-bottom-color: {$tempOptions['border_color']};
                     }
-                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers.arm_prev,
-                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers.arm_next{
-                        border-color: #FFF;
-                    }
 
+                    $tempWrapperClass .arm_directory_container .arm_directory_search_box ,
+                    $tempWrapperClass .arm_search_filter_field_item_label ,
+                    $tempWrapperClass .arm_template_advanced_search .arm_dir_filter_input input,
                     $tempWrapperClass .arm_directory_search_wrapper .arm_directory_search_box,
                     $tempWrapperClass .arm_directory_field_list_filter select,
                     $tempWrapperClass .arm_directory_list_by_filters select,
-                    $tempWrapperClass .arm_directory_list_of_filters label, .arm_search_filter_field_item_".$armSearchPosition." input, $tempWrapperClass .arm_search_filter_field_item_".$armSearchPosition." .arm_chk_field_div label, .arm_search_filter_field_item_".$armSearchPosition." .arm_search_filter_radio label, $tempWrapperClass .arm_template_advanced_search .arm_chk_field_div label, $tempWrapperClass .arm_template_advanced_search .arm_search_filter_radio label{
-                        {$tempOptions['subtitle_font']['font_family']}
-                        {$tempOptions['subtitle_font']['font_size']}
+                    $tempWrapperClass .arm_directory_list_of_filters label,
+                    .arm_search_filter_field_item_".$armSearchPosition." input,
+                    $tempWrapperClass .arm_search_filter_field_item_".$armSearchPosition." .arm_chk_field_div label,
+                    .arm_search_filter_field_item_".$armSearchPosition." .arm_search_filter_radio label,
+                    $tempWrapperClass .arm_template_advanced_search .arm_chk_field_div label,
+                    $tempWrapperClass .arm_template_advanced_search .arm_search_filter_radio label {
+                        {$tempOptions['content_font']['font_family']}
+                        {$tempOptions['content_font']['font_size']}
+                        color: {$tempOptions['subtitle_color']} !important;
+                        font-weight: normal !important;
                     }
-                    $tempWrapperClass .arm_template_advanced_search .arm_search_filter_title_label_advanced { {$tempOptions['title_font']['font']} }
-                    $tempWrapperClass .arm_directory_list_of_filters label.arm_active{
+
+                    $tempWrapperClass .arm_template_advanced_search .arm_search_filter_title_label_advanced{
+                        {$tempOptions['subtitle_font']['font']}
+                    }
+
+                    $tempWrapperClass .arm_directory_list_of_filters label.arm_active {
                         color: {$tempOptions['button_color']} !important;
                         border-color: {$tempOptions['button_color']};
                     }
-                    $tempWrapperClass .arm_profile_tabs .arm_profile_tab_link{
+
+                    $tempWrapperClass .arm_profile_tabs .arm_profile_tab_link {
                         background-color: {$tempOptions['tab_link_bg_color']} !important;
                         color: {$tempOptions['tab_link_color']} !important;
                         {$tempOptions['tab_link_font']['font']}
                     }
+
                     $tempWrapperClass .arm_profile_tabs .arm_profile_tab_link:hover,
-                    $tempWrapperClass .arm_profile_tabs .arm_profile_tab_link.arm_profile_tab_link_active{
+                    $tempWrapperClass .arm_profile_tabs .arm_profile_tab_link.arm_profile_tab_link_active {
                         background-color: {$tempOptions['tab_link_hover_bg_color']} !important;
                         color: {$tempOptions['tab_link_hover_color']} !important;
                         {$tempOptions['tab_link_font']['font']}
                     }
+
                     $tempWrapperClass .arm_profile_tabs_container .arm_profile_tab_detail,
                     $tempWrapperClass .arm_profile_tab_detail,
-                    $tempWrapperClass .arm_profile_tabs_container .arm_profile_tab_detail *:not(i,.arm_profile_detail_text)
-                    {
-                        color: {$tempOptions['content_font_color']} !important;                       
+                    $tempWrapperClass .arm_profile_tabs_container .arm_profile_tab_detail *:not(i, .arm_profile_detail_text) {
+                        color: {$tempOptions['content_font_color']} !important;
                     }
-                    $tempWrapperClass .arm_profile_tab_detail .arm_profile_detail_tbl .arm_profile_detail_row .arm_profile_detail_data{
-                        {$tempOptions['content_font']['font']} 
+
+                    $tempWrapperClass .arm_profile_tab_detail .arm_profile_detail_tbl .arm_profile_detail_row .arm_profile_detail_data {
+                        {$tempOptions['content_font']['font']}
                     }
+
                     $tempWrapperClass .arm_confirm_box .arm_confirm_box_text,
-                    $tempWrapperClass .arm_confirm_box .arm_confirm_box_btn{
+                    $tempWrapperClass .arm_confirm_box .arm_confirm_box_btn {
                         {$tempOptions['content_font']['font_family']};
                     }
 
-                    $tempWrapperClass .arm_profile_defail_container .arm_profile_tab_detail a{
+                    $tempWrapperClass .arm_directory_paging_container.arm_directory_empty_list {
+                        {$tempOptions['content_font']['font']} 
+                        color: {$tempOptions['subtitle_color']} !important;                       
+                    }
+
+                    $tempWrapperClass .arm_profile_defail_container .arm_profile_tab_detail a {
                         color: {$tempOptions['link_color']} !important;
                     }
+
                     $tempWrapperClass .arm_profile_defail_container .arm_profile_tab_detail a:focus,
-                    $tempWrapperClass .arm_profile_defail_container .arm_profile_tab_detail a:hover{
+                    $tempWrapperClass .arm_profile_defail_container .arm_profile_tab_detail a:hover {
                         color: {$tempOptions['link_hover_color']} !important;
                     }
+
                     $tempWrapperClass .arm_directory_list_by_filters select:focus,
                     $tempWrapperClass .arm_directory_search_wrapper .arm_directory_search_box:focus,
-                    $tempWrapperClass .arm_directory_field_list_filter select:focus, .arm_search_filter_field_item_".$armSearchPosition." input:focus, .arm_search_filter_field_item_".$armSearchPosition." select:focus{
+                    $tempWrapperClass .arm_directory_field_list_filter select:focus,
+                    .arm_search_filter_field_item_".$armSearchPosition." input:focus,
+                    .arm_search_filter_field_item_".$armSearchPosition." select:focus {
                         border-color: {$tempOptions['button_color']} !important;
                     }
-                    $tempWrapperClass .arm_search_filter_fields_wrapper input[type='checkbox']:checked, $tempWrapperClass .arm_search_filter_radio input[type='radio']:checked, $tempWrapperClass .arm_template_advanced_search input[type='checkbox']:checked{
+
+                    $tempWrapperClass .arm_search_filter_fields_wrapper input[type='checkbox']:checked,
+                    $tempWrapperClass .arm_search_filter_radio input[type='radio']:checked,
+                    $tempWrapperClass .arm_template_advanced_search input[type='checkbox']:checked {
                         background-color: {$tempOptions['button_color']} !important;
                         border-color: {$tempOptions['button_color']} !important;
                     }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_container .arm_view_profile_btn_wrapper a,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_container .arm_view_profile_btn_wrapper a,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_container .arm_view_profile_btn_wrapper a,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper a {
+
+                    $tempWrapperClass.arm_template_wrapper .arm_member_field_value a{
+                        color: {$tempOptions['link_color']} !important;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_member_field_value a:hover{
+                        color: {$tempOptions['link_hover_color']} !important;
+                    }
+                    
+                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper {
+                        color: {$tempOptions['button_font_color']} !important;
+                    }
+
+                    $tempWrapperClass .arm_directory_container .arm_directory_load_more_link {
                         color: {$tempOptions['subtitle_color']} !important;
                         {$tempOptions['button_font']['font']}
                     }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
-                        background-color: {$tempOptions['button_color']} !important;
-                        border-color: {$tempOptions['button_color']} !important;
-                        color: {$tempOptions['button_font_color']} !important;
-                    }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_paging_container a.arm_directory_load_more_link:focus {
-                        box-shadow: 0px 4px 12px 0px rgba(".$buttonColorRGB['r'].", ".$buttonColorRGB['g'].", ".$buttonColorRGB['b'].", 0.2);
-                    }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_user_link{
-                        background-color: {$tempOptions['button_color']} !important;
-                        
-                    }
-                    
-                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers,
-                    $tempWrapperClass .arm_directory_load_more_link
-                    {
-                        color: {$tempOptions['link_color']} !important;
-                        {$tempOptions['subtitle_font']['font']}
-                    }
 
-
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_search_filter_field_item_".$armSearchPosition." input,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_search_filter_field_item_".$armSearchPosition." input,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_search_filter_field_item_".$armSearchPosition." input, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_search_filter_field_item_".$armSearchPosition." input,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_search_filter_field_item_".$armSearchPosition." input,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_search_filter_field_item_".$armSearchPosition." input,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 select,                    
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 select,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 select,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 select,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 select,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 select {
-                        color: {$tempOptions['subtitle_color']} !important;
-                    }
-
-                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_paging_info, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_field_value, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_field_value, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_field_value, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_field_value, 
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_field_value,
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_field_value {
+                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_paging_info {
                         color: {$tempOptions['subtitle_color']} !important;
                         {$tempOptions['content_font']['font']}
                     }
-                    $tempWrapperClass .arm_directory_load_more_link:hover{
-                        color: {$tempOptions['link_hover_color']} !important;
+
+                    $tempWrapperClass .arm_temp_sorting_order_button ,
+                    $tempWrapperClass .arm_directory_search_btn {
+                        {$tempOptions['button_font']['font']}
                     }
                     
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_user_block:hover{
-                        box-shadow: 0px 0px 25px 0px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
-                        -webkit-box-shadow: 0px 0px 25px 0px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
-                        -moz-box-shadow: 0px 0px 25px 0px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
-                        -o-box-shadow: 0px 0px 25px 0px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
-                    }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_cover_bg_wrapper,
-		            $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_cover_bg_wrapper {
-                        background-color: {$tempOptions['box_bg_color']};
-                    }
-                    $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_user_avatar:hover:after{
-                        background-color: rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.5);
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:active,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:hover,
+                    $tempWrapperClass .arm_directory_clear_btn:active,
+                    $tempWrapperClass .arm_directory_clear_btn:hover{
+                        color: {$tempOptions['button_color']} !important;
                     }
 
-                                        /* Ripple Out */
+                    $tempWrapperClass input:hover,
+                    $tempWrapperClass input:focus,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:hover,
+                    $tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:active,
+                    $tempWrapperClass .arm_directory_clear_btn:hover,
+                    $tempWrapperClass .arm_directory_clear_btn:active{
+                        outline: 0;
+                        border-color: {$tempOptions['button_color']} !important;
+                        box-shadow: none;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper svg.arm_search_group_icon path{
+						stroke:  {$tempOptions['subtitle_color']} !important;
+                        opacity: 0.8
+					}
+
+					$tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button,
+                    $tempWrapperClass .arm_directory_clear_btn {
+                        color: {$tempOptions['subtitle_color']} !important;
+                    }
+
+                    .arm_template_wrapper$tempWrapperClass .arm_directory_filter_select.arm-is-active i.armfa {
+                        color: {$tempOptions['button_color']} !important;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_temp_sorting_order_button,
+                    $tempWrapperClass .arm_directory_form_container dl.arm_directory_filter_select dd,
+                    $tempWrapperClass .arm_directory_form_container dl.arm_directory_filter_select {
+                        background-color: {$tempOptions['button_font_color']} !important ;
+                    }
+
+                    $tempWrapperClass #arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper_top .arm_dir_filter_input .arm_chk_field_div input:checked,
+                    $tempWrapperClass #arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper.arm_search_filter_fields_wrapper_top .arm_dir_filter_input .arm_radio_field_div input:checked,
+                    $tempWrapperClass #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_chk_field_div input:checked,
+                    $tempWrapperClass #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_radio_field_div input:checked {
+                        background-color: {$tempOptions['button_color']} !important;
+                        border-color: {$tempOptions['button_color']} !important;
+                    }
+
+                    $tempWrapperClass:not(.arm_template_wrapper_directorytemplate4) .arm_user_social_blocks .arm_social_prof_div:hover{
+                        background-color: rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.08) !important;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_form_container input::placeholder{
+                        color: {$tempOptions['subtitle_color']} !important;
+                        opacity: 0.8;
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper input[type='text']:not(.arm_directory_search_box, .arm_autocomplete):focus,
+                    $tempWrapperClass.arm_template_wrapper .arm_search_filter_container_type_0 input.arm_directory_search_box:focus,
+                    $tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper:focus-within,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt:focus-within,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt:focus,
+                    $tempWrapperClass.arm_template_wrapper input[type='email']:focus{
+                        box-shadow: 0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12) !important;
+                        -webkit-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12) !important;
+                        -moz-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12) !important;
+                        -o-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12) !important;
+                    }
+                
+                    /* Ripple Out */
                     @-webkit-keyframes hvr-ripple-out {
                         100% {
                             top: -20px;
@@ -3855,6 +4511,7 @@ if (!class_exists('ARM_members_directory')) {
                             border: 4px solid {$tempOptions['border_color']};
                         }
                     }
+
                     @keyframes hvr-ripple-out {
                         100% {
                             top: -20px;
@@ -3865,9 +4522,527 @@ if (!class_exists('ARM_members_directory')) {
                             border: 4px solid {$tempOptions['border_color']};
                         }
                     }
+
                     {$custom_css}
                 ";
+                
+                    if($directoryTemplateSlug == 'directorytemplate1'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_container .arm_view_profile_btn_wrapper a {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            border-color: #E1E4EB;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background: {$tempOptions['button_color']};
+                            color: {$tempOptions['button_font_color']} !important;
+                            border-color: transparent !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate1 .arm_user_avatar::before{
+                            border: 4px solid {$tempOptions['button_color']};
+                        }
 
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate2'){
+                    $templateStyle .= "
+                    $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_size']}
+                            {$tempOptions['content_font']['font_family']}
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_container .arm_view_profile_btn_wrapper a {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            border-color: #E1E4EB;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background: {$tempOptions['button_color']};
+                            color: {$tempOptions['button_font_color']} !important;
+                            border-color: transparent !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_member_field_label{
+                            font-weight: normal !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_user_block:hover {
+                            border-color: {$tempOptions['button_color']} !important;
+                            outline: 0;
+                            box-shadow: none;
+                            box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -webkit-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -moz-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -o-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_user_block::before,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_user_block::after{
+                            background: {$tempOptions['button_color']} !important;
+                        }
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate3'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_paging_container a.arm_directory_load_more_link {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            border-color: #E1E4EB;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_paging_container a.arm_directory_load_more_link:focus ,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background: {$tempOptions['button_color']};
+                            color: {$tempOptions['button_font_color']} !important;
+                            border-color: transparent !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_cover_bg_wrapper {
+                            background-color: {$tempOptions['box_bg_color']};
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_block:hover {
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: none;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_block::after{
+                            background: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_block:hover {
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -webkit-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -moz-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -o-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                        }
+
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate4'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['subtitle_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper a{
+                            color: {$tempOptions['subtitle_color']} !important;
+                            border-color: #E1E4EB;
+                            {$tempOptions['button_font']['font']}
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background: {$tempOptions['button_color']};
+                            color: {$tempOptions['button_font_color']} !important;
+                            border-color: transparent !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_user_link {
+                            background-color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_user_name {
+                            {$tempOptions['subtitle_font']['font']}
+
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_user_social_blocks .arm_social_prof_div a:hover::before {
+                            color: {$tempOptions['button_color']} !important;
+                        }
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate5'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_container .arm_view_profile_btn_wrapper a {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            border-color: #E1E4EB;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background: {$tempOptions['button_color']};
+                            color: {$tempOptions['button_font_color']} !important;
+                            border-color: transparent !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate5 .arm_user_block:hover{
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: none;
+                        }
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate6'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_field_label{
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                            color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_container .arm_view_profile_btn_wrapper a:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_paging_container a.arm_directory_load_more_link:focus {
+                            box-shadow: 0px 4px 12px 0px rgba(".$buttonColorRGB['r'].", ".$buttonColorRGB['g'].", ".$buttonColorRGB['b'].", 0.2);
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_search_filter_field_item_".$armSearchPosition." input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 select {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_cover_bg_wrapper {
+                            background-color: {$tempOptions['box_bg_color']};
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 #arm_search_filter_fields_wrapper input.arm_directory_search_box:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 #arm_template_advanced_search_container input:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 #arm_search_filter_fields_wrapper input.arm_directory_search_box:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 #arm_template_advanced_search_container input:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_filter_select.arm-is-active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_filter_select.arm-is-active dd,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_filter_select.arm-is-active dt,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 input:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 input:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_clear_btn:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_directory_clear_btn:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_user_block:hover{
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: none;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate6 .arm_user_block:hover {
+                            background:
+                                radial-gradient(
+                                    200px circle at var(--x) var(--y),
+                                    rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.13),
+                                    transparent 70%
+                                ),
+                                transparent;
+                        }
+                    ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate7'){
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_container_type_0 .arm_directory_filters_wrapper .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) .arm_directory_search_btn:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_container_type_0 .arm_directory_filters_wrapper .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) .arm_directory_search_btn:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_button_search_filter_btn_div .arm_directory_search_btn:not(.arm_directory_clear_btn):focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_button_search_filter_btn_div .arm_directory_search_btn:not(.arm_directory_clear_btn):hover {
+                            background-color: {$arm_button_hover_color};
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_button_search_filter_btn_div .arm_directory_search_btn.arm_directory_clear_btn {
+                            background-color: #FFF;                       
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_container_title_div {
+                            {$tempOptions['title_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dt,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dt input,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dd ul li,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_advance_sorting_filters_container {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['subtitle_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_container_title_div,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_template_advanced_search .arm_search_filter_title_label_advanced {
+                            color: {$tempOptions['title_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_social_blocks .arm_social_prof_div:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select.arm-is-active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select.arm-is-active dd,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select.arm-is-active dt,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_container_type_0 .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) input.arm_directory_search_box:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_container_type_0 .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) input.arm_directory_search_box:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_container_type_0 .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) input.arm_directory_search_box:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dt:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dt:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select dt:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_search_filter_button:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_search_filter_button:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_search_filter_button:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_clear_btn.arm_directory_search_btn:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_clear_btn.arm_directory_search_btn:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_clear_btn.arm_directory_search_btn:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_input_wrapper:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_input_wrapper:focus-within,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_container .arm_view_profile_btn_wrapper a,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input input:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input input:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block:hover .arm_user_avatar img,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block:hover .arm_member_details_section:has(.arm_memeber_field_wrapper:not(:empty)),
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block.arm-card-open {
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: none;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_chk_field_div input:checked,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_radio_field_div input:checked {
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_paging_container.arm_directory_empty_list {
+                            {$tempOptions['content_font']['font']} 
+                            color: {$tempOptions['subtitle_color']} !important;                       
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_search_btn:not(.arm_directory_clear_btn) {          
+                            color: {$tempOptions['button_font_color']} !important;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_template_container_top.arm_template_container.arm_directory_container .arm_user_block .arm_memeber_field_wrapper{
+                            background-color: rgba(".$subtitleColorRGB['r'].", ".$subtitleColorRGB['g'].", ".$subtitleColorRGB['b'].", 0.03) !important;
+                        }
+
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_container .arm_view_profile_btn_wrapper a{
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_option.active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_option:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_option.hovered {
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                            color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_social_blocks .arm_social_prof_div:hover a,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_filter_select.arm-is-active i.armfa {
+                            color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_search_filter_field_item_".$armSearchPosition." input {
+                            color: {$tempOptions['subtitle_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_member_since_detail_wrapper,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_memeber_field_wrapper li .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_memeber_field_wrapper li .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_directory_container .arm_view_profile_btn_wrapper a:hover{
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                            color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_template_container_top.arm_template_container.arm_directory_container .arm_user_block,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_template_container_top.arm_template_container.arm_directory_container .arm_user_block .arm_member_details_section{
+                            background-color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_social_blocks .arm_social_prof_div:hover{
+                            background-color: rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.08) !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block:hover .arm_member_details_section:has(.arm_memeber_field_wrapper:not(:empty)){
+                            box-shadow: 0 5px 6px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15) !important;
+                            -webkit-box-shadow: 0 5px 6px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15) !important;
+                            -moz-box-shadow: 0 5px 6px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15) !important;
+                            -o-box-shadow: 0 5px 6px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15) !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate7 .arm_user_block:hover {
+                            box-shadow: 0px 0px 16px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
+                            -webkit-box-shadow: 0px 0px 16px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
+                            -moz-box-shadow: 0px 0px 16px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
+                            -o-box-shadow: 0px 0px 16px 1px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.15);
+                        }
+                        ";
+                }
+                elseif($directoryTemplateSlug == 'directorytemplate8'){                    
+                    $templateStyle .= "
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_filter_container_type_0 .arm_directory_filters_wrapper .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) .arm_directory_search_btn:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_filter_container_type_0 .arm_directory_filters_wrapper .arm_directory_search_wrapper:not(.arm_directory_clear_wrapper) .arm_directory_search_btn:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_button_search_filter_btn_div .arm_directory_search_btn:not(.arm_directory_clear_btn):focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_button_search_filter_btn_div .arm_directory_search_btn:not(.arm_directory_clear_btn):hover {
+                            background-color: {$arm_button_hover_color};
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_member_since_detail_wrapper {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font_family']}
+                            {$tempOptions['content_font']['font_size']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_social_blocks .arm_social_prof_div:hover{
+                            background-color: rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.08) !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_social_blocks .arm_social_prof_div:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_search_filter_button:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_search_filter_button:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_search_filter_button:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_wrapper .arm_advance_sorting_filter_button:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_block:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_filter_container_type_0 .arm_directory_search_box:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_filter_container_type_0 .arm_directory_search_box:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_block .arm_user_avatar img,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select  dt:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select  dt:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select  dt:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn:active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select.arm-is-active,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select.arm-is-active dd,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select.arm-is-active dt,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_input_wrapper:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_search_input_wrapper:focus-within,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper.arm_search_filter_container_type_0 input.arm_directory_search_box:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper.arm_search_filter_container_type_0 input.arm_directory_search_box:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper .arm_dir_filter_input input:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper .arm_dir_filter_input input:focus,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input input:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input input:focus {
+                            outline: 0;
+                            border-color: {$tempOptions['button_color']} !important;
+                            box-shadow: none;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper .arm_dir_filter_input .arm_chk_field_div input:checked,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_search_filter_fields_wrapper .arm_dir_filter_input .arm_radio_field_div input:checked,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_chk_field_div input:checked,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 #arm_template_advanced_search_container.arm_template_advanced_search .arm_dir_filter_input .arm_radio_field_div input:checked {
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_paging_container.arm_directory_empty_list {
+                            {$tempOptions['content_font']['font']} 
+                            color: {$tempOptions['subtitle_color']} !important;                       
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_search_btn:not(.arm_directory_clear_btn) {          
+                            color: {$tempOptions['button_font_color']} !important;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_paging_container a.arm_directory_load_more_link:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_container .arm_view_profile_btn_wrapper a:hover{
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                            color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_view_profile_btn_wrapper a,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_view_profile_dropdown_wrapper button {
+                            color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']};
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn:focus ,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn:hover {
+                            color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_clear_btn.arm_directory_search_btn {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['button_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_container .arm_view_profile_btn_wrapper a:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_option:hover,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_option.hovered {
+                            background-color: {$tempOptions['button_color']} !important;
+                            border-color: {$tempOptions['button_color']} !important;
+                            color: {$tempOptions['button_font_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_social_blocks .arm_social_prof_div:hover a,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_directory_filter_select.arm-is-active i.armfa {
+                            color: {$tempOptions['button_color']} !important;
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_memeber_field_wrapper li .arm_member_field_label,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_memeber_field_wrapper li .arm_member_field_value {
+                            color: {$tempOptions['subtitle_color']} !important;
+                            {$tempOptions['content_font']['font']}
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_view_profile_dropdown_wrapper button,
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_view_profile_btn_wrapper a {
+                            background-color: {$tempOptions['button_font_color']} !important;                         
+                        }
+                        $tempWrapperClass.arm_template_wrapper_directorytemplate8 .arm_user_block:hover {
+                            box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -webkit-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -moz-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                            -o-box-shadow: 8px 16px 64px -12px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.12);
+                        }
+                        ";
+                }
+                
                 if (is_admin()) {
                     $templateStyle .= "$tempWrapperClass .arm_profile_tabs_container .arm_profile_tab_detail .arm_slider_box_heading{
                         color: #32323a !important;
@@ -3984,6 +5159,18 @@ if (!class_exists('ARM_members_directory')) {
                 array(
                     'title' => esc_html__('Directory Template 6', 'ARMember'),
                     'arm_slug' => 'directorytemplate6',
+                    'arm_type' => 'directory',
+                    'arm_core' => 1
+                ),
+                array(
+                    'title' => esc_html__('Directory Template 7', 'ARMember'),
+                    'arm_slug' => 'directorytemplate7',
+                    'arm_type' => 'directory',
+                    'arm_core' => 1
+                ),
+                array(
+                    'title' => esc_html__('Directory Template 8', 'ARMember'),
+                    'arm_slug' => 'directorytemplate8',
                     'arm_type' => 'directory',
                     'arm_core' => 1
                 )
@@ -4108,7 +5295,7 @@ if (!class_exists('ARM_members_directory')) {
                 'arm_default' => 1,
                 'arm_core' => 1,
                 'arm_options' => maybe_serialize($profileTemplateOptions),
-                'arm_created_date' => date('Y-m-d H:i:s')
+                'arm_created_date' => current_time('mysql') //phpcs:ignore
             );		
 $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     <div class="arm_profile_picture_block armCoverPhoto" style="{ARM_Profile_Cover_Image}; width:100% !important;">
@@ -4178,7 +5365,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 <div class="armclear"></div>';
 
                     $profileTemplate['arm_template_html'] = $arm_template_html;
-                    $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $profileTemplate);
+                    $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $profileTemplate); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                     $directoryTemplateOptions = array(
                         'color_scheme'         => 'blue',
                         'title_color'          => '#1A2538',
@@ -4196,33 +5383,33 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         'link_hover_color'     => '#005AEE',
                         'content_font_color'   => '#3E4857',
                         'title_font'           => array(
-                            'font_family'     => 'Helvetica',
-                            'font_size'       => '14',
-                            'font_bold'       => '',
+                            'font_family'     => 'inherit',
+                            'font_size'       => '22',
+                            'font_bold'       => '1',
                             'font_italic'     => '',
                             'font_decoration' => '',
                         ),
 
                         'subtitle_font'        => array(
-                            'font_family'     => 'Helvetica',
-                            'font_size'       => '14',
-                            'font_bold'       => '',
+                            'font_family'     => 'inherit',
+                            'font_size'       => '18',
+                            'font_bold'       => '1',
                             'font_italic'     => '',
                             'font_decoration' => '',
                         ),
 
                         'button_font'          => array(
-                            'font_family'     => 'Helvetica',
-                            'font_size'       => '1',
-                            'font_bold'       => '',
+                            'font_family'     => 'inherit',
+                            'font_size'       => '14',
+                            'font_bold'       => '1',
                             'font_italic'     => '',
                             'font_decoration' => '',
                         ),
 
                         'content_font'         => array(
-                            'font_family'     => 'Helvetica',
-                            'font_size'       => '16',
-                            'font_bold'       => '',
+                            'font_family'     => 'inherit',
+                            'font_size'       => '14',
+                            'font_bold'       => '1',
                             'font_italic'     => '',
                             'font_decoration' => '',
                         ),
@@ -4230,17 +5417,21 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         'show_joining'         => 1,
                         'searchbox'            => 1,
                         'sortbox'              => 1,
-                        'per_page_users'       => 10,
+                        'per_page_users'       => 12,
                         'pagination'           => 'infinite',
                         'arm_social_fields'    => array(
                             'facebook' => 'facebook',
                             'twitter'  => 'twitter',
                             'linkedin' => 'linkedin',
                         ),
-
                         'profile_fields'       => array(
                             'first_name' => 'first_name',
                             'last_name'  => 'last_name',
+                        ),
+                        'sorting_fields'       => array(
+                            'login'           => 'login',
+                            'display_name'    => 'display_name',
+                            'user_registered' => 'user_registered',
                         ),
 
                         'custom_css'           => '',
@@ -4328,7 +5519,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     );                    
 
 
-                    $insrt_dir = $wpdb->insert( $ARMember->tbl_arm_member_templates, $CardTemplate ); // 
+                    $insrt_dir = $wpdb->insert( $ARMember->tbl_arm_member_templates, $CardTemplate ); //phpcs:ignore --Reason: $ARMember->tbl_arm_member_templates is a table name
             return;
         }
 
@@ -4362,7 +5553,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             if( $ajax == false ){
                 wp_enqueue_style('arm_template_style_' . $template, MEMBERSHIP_VIEWS_URL . '/templates/' . $template . '.css', array(),MEMBERSHIP_VERSION );
             } else {
-                $template_data .= "<link rel='stylesheet' id='arm_template_style_{$template}-css' type='text/css' href='".MEMBERSHIP_VIEWS_URL."/templates/{$template}.css' />";
+                $template_data .= "<link rel='stylesheet' id='arm_template_style_{$template}-css' type='text/css' href='".MEMBERSHIP_VIEWS_URL."/templates/{$template}.css' />"; //phpcs:ignore
             }
 
             $social_fields_array = array(
@@ -4390,14 +5581,14 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
             $default_avatar_photo = MEMBERSHIP_VIEWS_URL.'/templates/profile_default_avatar.png';
             $dbSocialFields = isset($options['arm_social_fields']) ? $options['arm_social_fields'] : array();
-	        $temp_id = (isset($_REQUEST['id']) && !empty(intval($_REQUEST['id']))) ? intval( $_REQUEST['id'] ) : (isset($_REQUEST['template_id']) ? intval( $_REQUEST['template_id'] ) : null);
+	        $temp_id = (isset($_REQUEST['id']) && !empty(intval($_REQUEST['id']))) ? intval( $_REQUEST['id'] ) : (isset($_REQUEST['template_id']) ? intval( $_REQUEST['template_id'] ) : null); //phpcs:ignore
             $template_data .= "<div class='arm_template_wrapper {$data_type} arm_template_wrapper_{$temp_id} arm_template_wrapper_{$template}'>";
             $template_data .= "<div class='arm_template_container arm_profile_container {$arm_profile_form_rtl}' id='arm_template_container_{$randomTempID}'>";
 
             $arm_args = func_get_args();
         
-            $arm_profile_before_content_outside = apply_filters('arm_profile_dummy_content_before_fields_outside','',$arm_args,$_REQUEST);
-            $arm_profile_after_content_outside = apply_filters('arm_profile_dummy_content_after_fields_outside','',$arm_args,$_REQUEST);
+            $arm_profile_before_content_outside = apply_filters('arm_profile_dummy_content_before_fields_outside','',$arm_args,$_REQUEST); //phpcs:ignore
+            $arm_profile_after_content_outside = apply_filters('arm_profile_dummy_content_after_fields_outside','',$arm_args,$_REQUEST); //phpcs:ignore
 
             if( $template == 'profiletemplate1' ){
 
@@ -4416,7 +5607,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         $template_data .= "<span class='arm_profile_name_link'>Will Smith</span>";
 
                         $display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
-                        $template_data .= "<div class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>";
+                        $template_data .= "<div class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>"; //phpcs:ignore
 
                         $display_badges =  ( isset($options['show_badges']) && $options['show_badges'] == 1 ) ? '' : 'hidden_section';
                         $template_data .= "<div class='arm_user_badges_detail ".esc_attr($display_badges)."'>";
@@ -4479,7 +5670,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                     }
                                     $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                         $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                        $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                        $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                         $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".esc_html($user_value)."</div>";
                                     $template_data .= "</div>";
                                 }
@@ -4557,7 +5748,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 $template_data .= "<div class='armclear'></div>";
 
                 $template_data .= "<span class='arm_profile_name_link'>Will Smith</span>";
-                $template_data .= "<div class='arm_user_last_active_text {$display_joining_date}'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>";
+                $template_data .= "<div class='arm_user_last_active_text {$display_joining_date}'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>"; //phpcs:ignore
 
                 /* Mobile Screen icon start */
                 $template_data .= "<div class='armclear'></div>";
@@ -4617,7 +5808,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                     }
                                     $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                         $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                        $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                        $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                         $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".esc_html($user_value)."</div>";
                                     $template_data .= "</div>";
                                 }
@@ -4665,7 +5856,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                             $display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
                             
-                            $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>";
+                            $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>"; //phpcs:ignore
 
                         $template_data .= "</div>";
 
@@ -4723,7 +5914,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                     }
                                     $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                         $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                        $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                        $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                         $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".esc_html($user_value)."</div>";
                                     $template_data .= "</div>";
                                 }
@@ -4757,7 +5948,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                     $template_data .= "<span class='arm-user-badge armhelptip' title='".esc_attr__('Achieve this badge for Author 100 Posts', 'ARMember')."'><img src='".MEMBERSHIP_IMAGES_URL."/social_badges/author.svg' height='30' width='30' /></span>";
                                 $template_data .= "</div>";
                                 $display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
-                                $template_data .= "<div class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>";
+                                $template_data .= "<div class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</div>"; //phpcs:ignore
                                 if(!empty($social_fields_array))
                                 {
                                     $template_data .= "<div class='social_profile_fields'>";
@@ -4810,7 +6001,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         }
                                         $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                             $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                            $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                            $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                             $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".esc_html($user_value)."</div>";
                                         $template_data .= "</div>";
                                     }
@@ -4860,7 +6051,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                                 $display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
                             
-                                $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>";
+                                $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>"; //phpcs:ignore
 
                             $template_data .= "</div>";
                             if(!empty($social_fields_array))
@@ -4912,7 +6103,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         }
                                         $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                             $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                            $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                            $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                             $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".$user_value."</div>";
                                         $template_data .= "</div>";
                                     }
@@ -4949,7 +6140,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                                             $template_data .= "<span class='arm_profile_name_link'>Will Smith</span>";
                                             $display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
-                                            $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Join at','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>";
+                                            $template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Join at','ARMember').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>"; //phpcs:ignore
                                             $display_badges = ( isset($options['show_badges']) && $options['show_badges'] == 1 ) ? '' : 'hidden_section';
                                             $template_data .= "<div class='arm_user_badges_detail ".esc_attr($display_badges)."'>";
                                                 $template_data .= "<span class='arm-user-badge armhelptip' title='".esc_attr__('Achieve this badge for Trending Topic', 'ARMember')."'><img src='".MEMBERSHIP_IMAGES_URL."/social_badges/trending.svg' height='30' width='30' /></span>";
@@ -5022,7 +6213,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                             }
                                             $template_data .= "<div class='arm_profile_detail_row' id='".esc_attr($meta_key)."'>";
                                                 $user_value = isset($profile_fields_data['default_values'][$meta_key]) ? $profile_fields_data['default_values'][$meta_key] : '';
-                                                $template_data .= "<div class='arm_profile_detail_data'>".stripslashes_deep($profile_fields_data['label'][$meta_key])."</div>";
+                                                $template_data .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profile_fields_data['label'][$meta_key]))."</div>";
                                                 $template_data .= "<div class='arm_profile_detail_data arm_data_value'>".$user_value."</div>";
                                             $template_data .= "</div>";
                                         }
@@ -5085,7 +6276,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
             $template = $this->arm_get_profile_editor_template($profile_template,$profile_fields,$options,intval($posted_data['id']),true,$before_content,$after_content,$data_type);
             $response = array('template' => $template);
-            echo arm_pattern_json_encode($response );
+            echo arm_pattern_json_encode($response ); //phpcs:ignore
             exit;
         }
 
@@ -5098,7 +6289,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
         function arm_membership_all_card_preview_func() {
             $return = array('status' => 'error', 'message' => esc_html__('No user found, please try again.', 'ARMember'));
             $user_id = isset($_POST['arm_member_id']) ? intval( $_POST['arm_member_id'] ) : 0;//phpcs:ignore
-            $user_plan_ids = get_user_meta($user_id,'arm_user_plan_ids',true);
+            $user_plan_ids = arm_get_user_meta($user_id,'arm_user_plan_ids',true);
             $popup = "";
             $status = "";
             $message = "";
@@ -5113,7 +6304,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     $temps = $wpdb->get_results( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_member_templates . "` WHERE arm_type = %s",'arm_card'), ARRAY_A);//phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
     
                     if(!empty($temps)) {
-                        $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                        $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                         $suspended_plan_ids = !empty($suspended_plan_ids) ? $suspended_plan_ids : array();
                         foreach ($user_plan_ids as $plan_id) {
                             $paid_post = false;
@@ -5126,10 +6317,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                             if(!$paid_post)
                             {
                                 foreach ($temps as $key => $template) {
-                                    $n = rand();
+                                    $n = rand(); //phpcs:ignore --Reason: Random number generation for unique ID
                                     $arm_mcard_id = $template["arm_id"];
                                     $temp_slug = $template['arm_slug'];
-                                    $card_opts = maybe_unserialize($template['arm_options']);
+                                    $card_opts = arm_maybe_unserialize($template['arm_options']);
                                     $company_logo = "";
                                     $display_avatar = (isset($card_opts['display_avatar']) && ''!=$card_opts['display_avatar']) ? $card_opts['display_avatar'] : 0;
                                     $card_background = "";
@@ -5145,10 +6336,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         if(empty($gFontUrl)) {
                                             $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                         }
-                        wp_enqueue_style( 'google-font-ttl-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
+                                        wp_enqueue_style( 'google-font-ttl-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
                                         $card_html .= "<br><br>";
-                                        //$arm_card_ttl_font = "<link id='google-font-ttl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                                        //$card_html .= $arm_card_ttl_font;
+                                        $arm_card_ttl_font = "<link id='google-font-ttl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                        $card_html .= $arm_card_ttl_font;
                                         }                                    
     
                                         $arm_card_lbl_font_family = !empty($card_opts["label_font"]["font_family"]) ? $card_opts["label_font"]["font_family"] : "Roboto";
@@ -5159,15 +6350,15 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         if(empty($gFontUrl)) {
                                             $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                         }
-                        wp_enqueue_style( 'google-font-lbl-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
-                                        //$arm_card_lbl_font = "<link id='google-font-lbl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                                        //$card_html .= $arm_card_lbl_font;
+                                        wp_enqueue_style( 'google-font-lbl-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
+                                        $arm_card_lbl_font = "<link id='google-font-lbl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                        $card_html .= $arm_card_lbl_font;
                                         }
     
                                         $card_opts_content_font = !empty($card_opts["content_font"]["font_family"]) && ($card_opts["content_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["content_font"]["font_family"].";" : "";
     
                                         $arm_card_content_font_family = !empty($card_opts["content_font"]["font_family"]) ? $card_opts["content_font"]["font_family"] : "Roboto";
-                        $arm_card_content_font_family = ($arm_card_content_font_family == 'inherit') ? '' : $arm_card_content_font_family;
+                                        $arm_card_content_font_family = ($arm_card_content_font_family == 'inherit') ? '' : $arm_card_content_font_family;
     
                                         if (!empty($arm_card_content_font_family)) {
                                         $tempFontFamilys = array($arm_card_content_font_family);
@@ -5175,13 +6366,13 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         if(empty($gFontUrl)) {
                                             $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                         }
-                        wp_enqueue_style( 'google-font-cnt-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
-                                        //$arm_card_content_font = "<link id='google-font-cnt-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                                        //$card_html .= $arm_card_content_font;
+                                        wp_enqueue_style( 'google-font-cnt-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
+                                        $arm_card_content_font = "<link id='google-font-cnt-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                        $card_html .= $arm_card_content_font;
                                         }                                    
     
                                         $card_css_file = MEMBERSHIP_VIEWS_URL.'/templates/'.$card_opts['arm_card'].'.css';
-                                        $card_html .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>";
+                                        $card_html .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>"; //phpcs:ignore
                                         $card_opts_title_font = (!empty($card_opts["title_font"]["font_family"])) && ($card_opts["title_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["title_font"]["font_family"].";" : '';
                                         $card_opts_label_font = (!empty($card_opts["label_font"]["font_family"])) && ($card_opts["label_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["label_font"]["font_family"].";" : "";
     
@@ -5220,15 +6411,15 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         if($card_opts["arm_card"] == "membershipcard1") {
                                             $card_html .= ".membershipcard1.arm_card_".$arm_mcard_id." .arm_card_title{border-bottom:1px solid ".(!empty($card_opts["custom"]["bg_color"]) ? $card_opts["custom"]["bg_color"] : "#0073c6").";}";
                                         }
-                                        $card_html .= !empty($card_opts['custom_css']) ? stripslashes($card_opts['custom_css']) : '';
+                                        $card_html .= !empty($card_opts['custom_css']) ? wp_unslash($card_opts['custom_css']) : '';
                                         $card_html .= "</style>";
     
                                         $iframe_src =  ARM_HOME_URL."?member_id=".$user_id."&arm_mcard_id=".$arm_mcard_id."&plan_id=".$plan_id."&iframe_id=iframe_".$plan_id."_".$n."&is_display_card_data=1";
     
-                                        $card_html .= '<iframe src="'.$iframe_src.'" data-no-lazy="1" style="display:none;" id="iframe_'.$plan_id.'_'.$n.'"></iframe>';
+                                        $card_html .= '<iframe src="'.$iframe_src.'" data-no-lazy="1" style="position:absolute; visibility:hidden;" id="iframe_'.$plan_id.'_'.$n.'"></iframe>';
                                         
-                                        $user_info = get_user_meta($user_id);
-                                        $plan_info = maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
+                                        $user_info = arm_get_user_meta($user_id);
+                                        $plan_info = arm_maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
     
                                         $card_html .= $this->arm_get_membership_card_view($temp_slug, $card_opts, $user_id, $user_info, $plan_info, '', true, "iframe_".$plan_id."_".$n, $display_avatar, '');
                                     }
@@ -5240,15 +6431,15 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     } else {
                         $status = "success";
                         $link = "<a href='".admin_url("admin.php?page=".$arm_slugs->profiles_directories)."' class='arm_create_card_page_link'>".esc_html__('click here', 'ARMember')."</a>";
-                        $message = esc_html__('No any membership card template found.', 'ARMember');
+                        $message = esc_html__('No membership card templates found.', 'ARMember');
                         $card_html = "<center><h4>".sprintf(esc_html__('No membership card template found. %s.', 'ARMember'), $link)."</h4></center>"; //phpcs:ignore
                     }
                     
                 } else {
                     $user = get_user_by('id', $user_id);
                     $status = "success";
-                    $message = esc_html__('user has no any plan at the moment.', 'ARMember');
-                    $card_html = "<center><h4>".sprintf(esc_html__('%s user has no any plan at the moment.', 'ARMember'), $user->user_login)."</h4></center>"; //phpcs:ignore
+                    $message = esc_html__('User has no plan at the moment.', 'ARMember');
+                    $card_html = "<center><h4>".sprintf(esc_html__('%s User has no plan at the moment.', 'ARMember'), $user->user_login)."</h4></center>"; //phpcs:ignore
                 }
 
                 $return["status"] = $status;
@@ -5256,7 +6447,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 $return["card_html"] = $card_html;
                 $return["popup"] = $popup;
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
 
@@ -5277,7 +6468,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
         function arm_membership_card_preview_func() {
             $temp_slug = isset($_POST['temp_slug']) ? sanitize_text_field( $_POST['temp_slug'] ) : '';//phpcs:ignore
-            $return = array('status' => 'error', 'message' => esc_html__('There is an error while updating card, please try again.', 'ARMember'));
+            $return = array('status' => 'error', 'message' => esc_html__('Failed to update the card. Please try again.', 'ARMember'));
             if(!empty($temp_slug)) {
                 $card_opts = isset($_POST["css"]) ? json_decode(stripcslashes( sanitize_text_field( $_POST["css"] ) ), true) : "";//phpcs:ignore
                 
@@ -5285,7 +6476,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                 $card_selected_fields_label = isset($_POST["card_selected_fields_label"]) ? json_decode(stripcslashes( sanitize_text_field( $_POST["card_selected_fields_label"] )), true) : "";//phpcs:ignore
 
-                $popup = "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_mcard-css' href='".MEMBERSHIP_VIEWS_URL.'/templates/'.$temp_slug.".css' />";
+                $popup = "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_mcard-css' href='".MEMBERSHIP_VIEWS_URL.'/templates/'.$temp_slug.".css' />"; //phpcs:ignore
 
                 global $wpdb, $ARMember, $arm_member_forms, $arm_capabilities_global;
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1);//phpcs:ignore --Reason:Verifying nonce
@@ -5395,7 +6586,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     $temps = $wpdb->get_results( $wpdb->prepare("SELECT arm_options FROM `" . $ARMember->tbl_arm_member_templates . "` WHERE arm_id = %d AND arm_type = %s ",$arm_mcard_id,'arm_card'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                     if(!empty($temps)) {
                         $card_opts = array_column($temps, "arm_options");
-                        $card_opts = maybe_unserialize($card_opts[0]);
+                        $card_opts = arm_maybe_unserialize($card_opts[0]);
                         $card_opts["arm_mcard_id"] = !empty($arm_mcard_id) ? $arm_mcard_id : 0;
 
                         $card_opts_title_font = (!empty($card_opts["title_font"]["font_family"])) && (($card_opts["title_font"]["font_family"]) != 'inherit') ? "font-family: ".$card_opts["title_font"]["font_family"].";" : '';
@@ -5444,7 +6635,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         $card_opts_label_font = !empty($card_opts["label_font"]["font_family"]) && ($card_opts["label_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["label_font"]["font_family"].";" : "";
 
                         $card_css_file = MEMBERSHIP_VIEWS_URL.'/templates/'.$card_opts['arm_card'].'.css';
-                        $popup .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>";
+                        $popup .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>"; //phpcs:ignore
 
                         $popup .= "<style type='text/css'>
                         .".$temp_slug.".arm_membership_card_template_wrapper {
@@ -5481,7 +6672,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         if($card_opts["arm_card"] == "membershipcard1") {
                             $popup .= ".membershipcard1.arm_card_".$arm_mcard_id." .arm_card_title{border-bottom:1px solid ".(!empty($card_opts["custom"]["bg_color"]) ? $card_opts["custom"]["bg_color"] : "#0073c6").";}";
                         }
-                        $popup .= !empty($card_opts['custom_css']) ? stripslashes($card_opts['custom_css']) : '';
+                        $popup .= !empty($card_opts['custom_css']) ? wp_unslash($card_opts['custom_css']) : '';
                         $popup .= "</style>";
 
                         $company_logo = !empty($card_opts["other_opts"]["company_logo"]) ? $card_opts["other_opts"]["company_logo"] :'';
@@ -5508,14 +6699,14 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 $return["message"] = "";
                 $return["popup"] = $popup;
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
 
         function arm_add_membership_card_template_func() {
             global $wpdb, $ARMember, $arm_slugs, $arm_capabilities_global;
             $status = 'error';
-            $message = esc_html__('There is an error while adding card, please try again.', 'ARMember');
+            $message = esc_html__('Failed to add the card. Please try again.', 'ARMember');
             $response = array('type' => 'error', 'message' => $message);
             $posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data' ), $_POST ); //phpcs:ignore
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_add_membership_card_template') {
@@ -5527,7 +6718,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                 // sesion handling
                 if(!empty($_SESSION['arm_file_upload_arr'])){
-                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                         if(isset($temp_options[$upload_key])){
                             $base_name = $ARMember->arm_get_basename($temp_options[$upload_key]);
                             if(!empty($temp_options) && !empty($temp_options[$upload_key]) && (is_string($upload_arr) && $upload_arr!=$base_name) || (is_array($upload_arr) && !in_array($base_name,$upload_arr))){
@@ -5545,9 +6736,9 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     'arm_slug' => $slug,
                     'arm_type' => $templateType,
                     'arm_options' => maybe_serialize($temp_options),
-                    'arm_created_date' => date('Y-m-d H:i:s')
+                    'arm_created_date' => current_time('mysql') //phpcs:ignore
                 );
-                $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $newTempArg);
+                $insrt = $wpdb->insert($ARMember->tbl_arm_member_templates, $newTempArg); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                 if ($insrt) {
                     $template_id = $wpdb->insert_id;
                     $status = 'success';
@@ -5560,13 +6751,13 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             if ($status == 'success') {
                 $ARMember->arm_set_message($status, $message);
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
         function arm_membership_card_template_edit_popup_func() {
             global $wpdb, $ARMember, $arm_member_forms, $arm_subscription_plans, $arm_capabilities_global;
-            $return = array('status' => 'error', 'message' => esc_html__('There is an error while updating card, please try again.', 'ARMember'));
+            $return = array('status' => 'error', 'message' => esc_html__('Failed to update the card. Please try again.', 'ARMember'));
             if (isset($_POST['action']) && $_POST['action'] == 'arm_membership_card_template_edit_popup') {//phpcs:ignore
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_member_templates'], '1',1);//phpcs:ignore --Reason:Verifying nonce
                 $ARMember->arm_session_start();
@@ -5578,7 +6769,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         global $arm_members_directory;
                         $card_info = $template[0];
                         $card_opts = $card_info["arm_options"];
-                        $card_opts = maybe_unserialize($card_opts);
+                        $card_opts = arm_maybe_unserialize($card_opts);
                         $card_opts['arm_title'] = !empty($card_info['arm_title']) ? stripslashes_deep($card_info['arm_title']) : '';
 
                         $popup = '<form action="#" method="post" onsubmit="return false;" class="arm_membership_card_template_edit_form arm_admin_form arm_margin_top_0" id="arm_membership_card_template_edit_form" data-temp_id="'.esc_attr($temp_id).'" onsubmit="return false" enctype="multipart/form-data">';
@@ -5603,7 +6794,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     }
                 }
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
 
@@ -5684,7 +6875,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             }
             $card_user_id_label = !empty($card_opts['user_id_label']) ? $card_opts['user_id_label'] : esc_html__('User ID', 'ARMember');
 
-            $custom_css = !empty($card_opts['custom_css']) ? stripslashes($card_opts['custom_css']) : '';
+            $custom_css = !empty($card_opts['custom_css']) ? wp_unslash($card_opts['custom_css']) : '';
 
             global $arm_members_directory, $arm_member_forms, $arm_subscription_plans;
             $arm_html_cnt = "<div class='arm_add_membership_card_template_options_wrapper'>";
@@ -5931,7 +7122,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $user_selected_plans = !empty($card_opts["plans"]) ? $card_opts["plans"] : array();
             if (!empty($subs_data)) {
                 foreach ($subs_data as $sd) {
-                    $arm_html_cnt .= "<option class='arm_message_selectbox_op' value='".$sd['arm_subscription_plan_id']."' ".(in_array($sd['arm_subscription_plan_id'], $user_selected_plans) ? "selected='selected'" : "")." >".stripslashes($sd['arm_subscription_plan_name'])."</option>";
+                    $arm_html_cnt .= "<option class='arm_message_selectbox_op' value='".$sd['arm_subscription_plan_id']."' ".(in_array($sd['arm_subscription_plan_id'], $user_selected_plans) ? "selected='selected'" : "")." >".wp_unslash($sd['arm_subscription_plan_name'])."</option>";
                 }
             }
             $arm_html_cnt .= "</select>";
@@ -6018,7 +7209,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             }
 
              $arm_html_cnt .= "<div class='arm_temp_opt_box arm_width_100_pct arm_margin_top_24'>";
-            $arm_html_cnt .= "<div class='arm_opt_label'>".esc_html__('Custom Css','ARMember')."</div>";
+            $arm_html_cnt .= "<div class='arm_opt_label'>".esc_html__('Custom CSS','ARMember')."</div>";
             $arm_html_cnt .= "<div class='arm_opt_content_wrapper arm_card_temp_custom_css_container arm_margin_top_12 arm_width_100_pct'>";
             $arm_html_cnt .= "<div class='arm_custom_css_wrapper arm_width_100_pct'>";
             $arm_html_cnt .= "<textarea class='arm_codemirror_field arm_edit_card_temp_codemirror_field' name='membership_card_template_options[custom_css]' cols='10' rows='6'>".$custom_css."</textarea>";
@@ -6036,7 +7227,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
         function arm_edit_membership_card_func() {
             global $wpdb, $ARMember, $arm_slugs, $arm_capabilities_global;
             $status = 'error';
-            $message = esc_html__('There is an error while updating card, please try again.', 'ARMember');
+            $message = esc_html__('Failed to update the card. Please try again.', 'ARMember');
             $response = array('type' => 'error', 'message' => $message);
             $posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data_extend' ), $_POST ); //phpcs:ignore
             if (isset($posted_data['action']) && $posted_data['action'] == 'arm_edit_membership_card') {
@@ -6045,7 +7236,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                  // sesion handling
                 if(!empty($_SESSION['arm_file_upload_arr'])){
-                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) {
+                    foreach ($_SESSION['arm_file_upload_arr'] as $upload_key => $upload_arr) { //phpcs:ignore
                         if(isset($posted_data['membership_card_template_options'][$upload_key])){
                             $base_name = $ARMember->arm_get_basename($posted_data['membership_card_template_options'][$upload_key]);
                             if(!empty($posted_data['membership_card_template_options']) && !empty($posted_data['membership_card_template_options'][$upload_key]) && (is_string($upload_arr) && $upload_arr!=$base_name) || (is_array($upload_arr) && !in_array($base_name,$upload_arr))){
@@ -6063,14 +7254,12 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                             "arm_slug" => sanitize_text_field($posted_data["membership_card_template_options"]["arm_card"] ),
                             "arm_options" => sanitize_text_field( maybe_serialize( $posted_data["membership_card_template_options"]) ),
                         );
-                        
-                        $edit = $wpdb->update($ARMember->tbl_arm_member_templates, 
-                            array(
-                                "arm_title" => !empty($posted_data['arm_card_template_name']) ? sanitize_text_field( $posted_data['arm_card_template_name'] ) : '',
-                                "arm_slug" => isset($posted_data["membership_card_template_options"]["arm_card"] ) ? sanitize_text_field( $posted_data["membership_card_template_options"]["arm_card"] ) : '',
-                                "arm_options" => maybe_serialize($posted_data["membership_card_template_options"]),//phpcs:ignore
-                            ), 
-                            array('arm_id' => $temp_id) );
+                        $edit_template_arr = array(
+                            "arm_title" => !empty($posted_data['arm_card_template_name']) ? sanitize_text_field( $posted_data['arm_card_template_name'] ) : '',
+                            "arm_slug" => isset($posted_data["membership_card_template_options"]["arm_card"] ) ? sanitize_text_field( $posted_data["membership_card_template_options"]["arm_card"] ) : '',
+                            "arm_options" => maybe_serialize($posted_data["membership_card_template_options"]) 
+                        );
+                        $edit = $wpdb->update($ARMember->tbl_arm_member_templates, $edit_template_arr , array('arm_id' => $temp_id) ); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                         if ($edit !== false) {
                             $status = 'success';
                             $message = esc_html__('Template has been updated successfully.', 'ARMember');
@@ -6083,7 +7272,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $redirect_link = admin_url('admin.php?page=' . $arm_slugs->profiles_directories);
             $response['redirect_to'] = $redirect_link;
 
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -6095,17 +7284,17 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             extract($opts);
             if(is_user_logged_in() && !empty($id)) {
                 $user_id = get_current_user_id();
-                $user_info = get_user_meta($user_id);
+                $user_info = arm_get_user_meta($user_id);
                 if(!empty($user_info["arm_user_plan_ids"])) {
                     $user_plans = $user_info["arm_user_plan_ids"][0];
                     if(!empty($user_plans)) {
-                        $user_plans = maybe_unserialize($user_plans);
+                        $user_plans = arm_maybe_unserialize($user_plans);
                         if(!empty($user_plans)) {
                             global $wpdb, $ARMember, $arm_member_forms;
                             $temps = $wpdb->get_results( $wpdb->prepare("SELECT arm_options FROM `" . $ARMember->tbl_arm_member_templates . "` WHERE arm_id = %d AND arm_type = %s ",$id,'arm_card'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                             if(!empty($temps)) {
                                 $card_opts = array_column($temps, "arm_options");
-                                $card_opts = maybe_unserialize($card_opts[0]);
+                                $card_opts = arm_maybe_unserialize($card_opts[0]);
                                 $card_opts = apply_filters('arm_get_modified_card_options_data_externally',$card_opts);
                                 $card_opts["arm_mcard_id"] = !empty($id) ? $id : 0;
                                 if(!empty($card_opts["plans"])) {
@@ -6114,7 +7303,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                 
                                 $display_avatar = (isset($card_opts['display_avatar']) && ''!=$card_opts['display_avatar']) ? $card_opts['display_avatar'] : 0;
 
-                                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                 $suspended_plan_ids = !empty($suspended_plan_ids) ? $suspended_plan_ids : array();
 
                                 if(!empty($user_plans) ) {
@@ -6129,7 +7318,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                             if(empty($gFontUrl)) {
                                                 $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                             }
-                                            $arm_card_ttl_font = "<link id='google-font-ttl-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_url($gFontUrl)."' />";
+                                            $arm_card_ttl_font = "<link id='google-font-ttl-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_url($gFontUrl)."' />"; //phpcs:ignore
                                             $card_css .= $arm_card_ttl_font;
                                         }                                        
 
@@ -6143,7 +7332,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                             $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                         }
 
-                                        $arm_card_lbl_font = "<link id='google-font-lbl-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_url($gFontUrl)."' />";
+                                        $arm_card_lbl_font = "<link id='google-font-lbl-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_url($gFontUrl)."' />"; //phpcs:ignore
                                         $card_css .= $arm_card_lbl_font;
                                         }                                        
 
@@ -6161,7 +7350,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         if(empty($gFontUrl)) {
                                             $gFontUrl = $arm_member_forms->arm_get_google_fonts_url(array("Roboto"));
                                         }
-                                        $arm_card_content_font = "<link id='google-font-cnt-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_attr($gFontUrl)."' />";
+                                        $arm_card_content_font = "<link id='google-font-cnt-". esc_attr($card_opts['arm_card']) ."' rel='stylesheet' type='text/css' href='".esc_attr($gFontUrl)."' />"; //phpcs:ignore
                                         $card_css .= $arm_card_content_font;
                                         }
 
@@ -6203,15 +7392,14 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         }
                                         $card_css .= "</style>";
                                         wp_enqueue_style('arm_membership_card_template_style_' . $card_opts['arm_card'], $card_css_file, array(),MEMBERSHIP_VERSION );
-                                        $card_css .= !empty($card_opts['custom_css']) ?  "<style>".stripslashes($card_opts['custom_css'])."</style>" : '';
+                                        $card_css .= !empty($card_opts['custom_css']) ?  "<style>".wp_unslash($card_opts['custom_css'])."</style>" : '';
                                         //echo $card_css; //phpcs:ignore
                                     }
                                     else {
-                                    ?>
-                                        <link rel="stylesheet" type="text/css" id="arm_membership_card_template_style_<?php echo esc_attr($card_opts["arm_card"]); ?>-css" href="<?php echo esc_attr(MEMBERSHIP_VIEWS_URL)."/templates/membershipcard1.css"?>" />
-                                    <?php
+                                        $card_css_file = MEMBERSHIP_VIEWS_URL."/templates/membershipcard1.css";
+                                        wp_enqueue_style($card_opts['arm_card'], $card_css_file, array(),MEMBERSHIP_VERSION );
                                     }
-                                    $n = rand();
+                                    $n = rand(); //phpcs:ignore
                                     $iframe_src = "";
                                     $member_card_html = "";
                                     foreach ($user_plans as $plan_id) {
@@ -6224,9 +7412,9 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         }
 
                                         if( !$paid_post && !empty( $user_info["arm_user_plan_" . $plan_id] ) && !in_array($plan_id,$suspended_plan_ids)) {                                           
-                                            $plan_info = maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
+                                            $plan_info = arm_maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
                                             $iframe_src =  ARM_HOME_URL."?arm_mcard_id=".$id."&plan_id=".$plan_id."&iframe_id=iframe_".$plan_id."_".$n."&is_display_card_data=1";
-                                            $member_card_html .= '<iframe src="'.esc_url($iframe_src).'" data-no-lazy="1" style="display:none;" id="iframe_'.esc_attr($plan_id).'_'.esc_attr($n).'"></iframe>';
+                                            $member_card_html .= '<iframe src="'.esc_url($iframe_src).'" data-no-lazy="1" style="position:absolute; visibility:hidden;" id="iframe_'.esc_attr($plan_id).'_'.esc_attr($n).'"></iframe>';
                                             $member_card_html .= $this->arm_get_membership_card_view($card_opts['arm_card'], $card_opts, $user_id, $user_info, $plan_info, '', true, "iframe_".$plan_id."_".$n, $display_avatar);
                                         }
                                     }
@@ -6298,7 +7486,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 $arm_image_urls= $company_logo;    
                 $card_comp_logo_style='';
                 if($armpdf_status=='1' && !empty($company_logo)){
-                    $armpdf_parsed = parse_url($company_logo);
+                    $armpdf_parsed = parse_url($company_logo); //phpcs:ignore
                     if (empty($armpdf_parsed['scheme'])) {
                         $arm_pdf_protocol = ($_SERVER['REQUEST_SCHEME'] == 'http') ? 'http:' : 'https:';//phpcs:ignore
                         $company_logo = $arm_pdf_protocol . $company_logo;
@@ -6328,7 +7516,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $card_background = !empty($card_background) ? $card_background : $card_opts["card_background"];
             
             if($armpdf_status=='1' && !empty($card_background)){
-                $armpdf_bg_parsed = parse_url($card_background);
+                $armpdf_bg_parsed = parse_url($card_background); //phpcs:ignore
                 if (empty($armpdf_bg_parsed['scheme'])) {
                     $arm_pdf_protocol = stripos($_SERVER['SERVER_PROTOCOL'],'https') === 0 ? 'https:' : 'http:'; //phpcs:ignore
                     $card_background = $arm_pdf_protocol . $card_background;
@@ -6402,7 +7590,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $card_html = "";
 
             $card_opts['arm_mcard_id'] = !empty($card_opts['arm_mcard_id']) ? $card_opts['arm_mcard_id'] : 0;
-            $user_meta = get_user_meta( $user_id );
+            $user_meta = arm_get_user_meta( $user_id );
             $user_detail = get_user_by( 'id', $user_id );
 
             if( $slug == "membershipcard1" || $slug == "membershipcard2" ) {
@@ -6456,103 +7644,102 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 }
                 $card_html .= "<ul>";
            
-                
                 $default_field = array('arm_show_joining_date', 'arm_membership_plan', 'arm_membership_plan_expiry_date', 'arm_membership_card_user_id', 'user_email', 'arm_membership_mycred_points');
-
 
                 if(isset($card_opts['plan_label']) && $card_opts['plan_label']!='') {
                     $card_html .= "<li>";
-                    $card_html .= "<span class='arm_card_label'>".esc_html($card_opts['plan_label'])."</span>";
+                    $card_html .= "<span class='arm_card_label'>".esc_html( wp_unslash( $card_opts['plan_label'] ) )."</span>";
                     $card_html .= "<span class='arm_card_value'>".esc_html($plan_name)."</span>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['show_joining']) && $card_opts['show_joining']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['join_date_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['join_date_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($user_join_date)."</div>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['expiry_date']) && $card_opts['expiry_date']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['expiry_date_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['expiry_date_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($plan_expiry_date)."</div>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['user_id']) && $card_opts['user_id']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['user_id_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['user_id_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($user_id)."</div>";
                     $card_html .= "</li>";
                 } 
                 
                 if( isset($card_opts['display_member_fields']) && !empty($card_opts['display_member_fields']) ) {
                     foreach ($card_opts['display_member_fields_label'] as $key => $display_field) {
-                        $display_field = stripslashes($display_field);
+                        $display_field = wp_unslash($display_field);
                         $display_field = html_entity_decode($display_field);
                         if(isset($card_opts['display_member_fields'][$key]) && $key == $card_opts['display_member_fields'][$key]) {
                             if( $key=='arm_show_joining_date' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($join_date_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $join_date_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_join_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_card_user_id' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($user_id_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $user_id_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_id)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_plan' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($plan_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $plan_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_name)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_plan_expiry_date' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($plan_expiry_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $plan_expiry_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_expiry_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_email' ) {
                                 $user_meta_value = (isset($user_detail->user_email) && ''!=$user_detail->user_email) ? $user_detail->user_email : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($user_email_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $user_email_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_meta_value)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='display_name' ) {
                                 $user_meta_value = (isset($user_detail->display_name) && ''!=$user_detail->display_name) ? $user_detail->display_name : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_meta_value)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_login' ) {
                                 $user_meta_value = (isset($user_detail->user_login) && ''!=$user_detail->user_login) ? $user_detail->user_login : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_meta_value)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_url' ) {
                                 $user_meta_value = (isset($user_detail->user_url) && ''!=$user_detail->user_url) ? $user_detail->user_url : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'><a href='".esc_url($user_meta_value)."' target='_blank'>".esc_html($user_meta_value)."</a></div>";
                                 $card_html .= "</li>";
                             } else if( $key == "arm_membership_plan_renew_date" ) {
 
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_renew_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_mycred_point' ) {
                                 if($arm_is_mycred_feature_active == 1) {
                                     $mycred_points = $arm_mycred_feature->arm_get_mycred_points_by_user($user_id);
                                     $card_html .= "<li>";
-                                    $card_html .= "<div class='arm_card_label'>".esc_html($mycred_label)."</div>";
+                                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $mycred_label ) )."</div>";
                                     $card_html .= "<div class='arm_card_value'>".esc_html($mycred_points)."</div>";
                                     $card_html .= "</li>";
                                 }
                             } else {
 
                                 $user_meta_value = (isset($user_meta[$key][0]) && ''!=$user_meta[$key][0]) ? $user_meta[$key][0] : '';
-                                
-                                $arm_filed_options=$arm_member_forms->arm_get_field_option_by_meta($key);
+                                $arm_form_id_field_option_check = 0;
+                                $arm_form_id_field_cap_check = false;
+                                $arm_filed_options=$arm_member_forms->arm_get_field_option_by_meta($key, $arm_form_id_field_option_check, $arm_form_id_field_cap_check);
                         
                                 $arm_field_type=(isset($arm_filed_options['type']) && !empty($arm_filed_options['type']))? $arm_filed_options['type']:'';
 
@@ -6620,10 +7807,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                 }*/
                                 else {
                                     if ($key == "country") {
-                                        $user_meta_value = get_user_meta($user_id, "country", true);
+                                        $user_meta_value = arm_get_user_meta($user_id, "country", true);
                                     }
                                     if(is_serialized($user_meta_value)) {
-                                        $unserialize_val = maybe_unserialize($user_meta_value);
+                                        $unserialize_val = arm_maybe_unserialize($user_meta_value);
                                         $arm_meta_val = trim(implode(", ", $unserialize_val), ", ");
                                         $arm_meta_val = ($arm_meta_val !='0') ? $arm_meta_val : '-';
                                     } else {
@@ -6685,25 +7872,25 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                 if(isset($card_opts['plan_label']) && $card_opts['plan_label']!='') {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['plan_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['plan_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($plan_name)."</div>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['show_joining']) && $card_opts['show_joining']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['join_date_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['join_date_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($user_join_date)."</div>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['expiry_date']) && $card_opts['expiry_date']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['expiry_date_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts['expiry_date_label'] ) ) ."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($plan_expiry_date)."</div>";
                     $card_html .= "</li>";
                 } 
                 if(isset($card_opts['user_id']) && $card_opts['user_id']==1) {
                     $card_html .= "<li>";
-                    $card_html .= "<div class='arm_card_label'>".esc_html($card_opts['user_id_label'])."</div>";
+                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $card_opts ['user_id_label'] ) )."</div>";
                     $card_html .= "<div class='arm_card_value'>".esc_html($user_id)."</div>";
                     $card_html .= "</li>";
                 }
@@ -6715,59 +7902,59 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         if(isset($card_opts['display_member_fields'][$key]) && $key == $card_opts['display_member_fields'][$key]) {
                             if( $key=='arm_show_joining_date' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($join_date_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $join_date_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_join_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_card_user_id' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($user_id_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $user_id_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_id)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_plan' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($plan_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $plan_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_name)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_plan_expiry_date' ) {
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($plan_expiry_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $plan_expiry_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_expiry_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_email' ) {
                                 $arm_user_email = isset($user_detail->user_email) ? $user_detail->user_email : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($user_email_label)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $user_email_label ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($arm_user_email)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='display_name' ) {
                                 $user_display_name = isset($user_detail->display_name) ? $user_detail->display_name : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_display_name)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_login' ) {
                                 $user_meta_value = (isset($user_detail->user_login) && ''!=$user_detail->user_login) ? $user_detail->user_login : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($user_meta_value)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='user_url' ) {
                                 $user_meta_value = (isset($user_detail->user_url) && ''!=$user_detail->user_url) ? $user_detail->user_url : '';
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'><a href='".esc_url($user_meta_value)."' target='_blank'>".esc_html($user_meta_value)."</a></div>";
                                 $card_html .= "</li>";
                             } else if( $key == "arm_membership_plan_renew_date" ) {
 
                                 $card_html .= "<li>";
-                                $card_html .= "<div class='arm_card_label'>".esc_html($display_field)."</div>";
+                                $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $display_field ) )."</div>";
                                 $card_html .= "<div class='arm_card_value'>".esc_html($plan_renew_date)."</div>";
                                 $card_html .= "</li>";
                             } else if( $key=='arm_membership_mycred_point' ) {
                                 if($arm_is_mycred_feature_active == 1) {
                                     $mycred_points = $arm_mycred_feature->arm_get_mycred_points_by_user($user_id);
                                     $card_html .= "<li>";
-                                    $card_html .= "<div class='arm_card_label'>".esc_html($mycred_label)."</div>";
+                                    $card_html .= "<div class='arm_card_label'>".esc_html( wp_unslash( $mycred_label ) )."</div>";
                                     $card_html .= "<div class='arm_card_value'>".esc_html($mycred_points)."</div>";
                                     $card_html .= "</li>";    
                                 }
@@ -6775,8 +7962,9 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
                                 $user_meta_value = isset($user_meta[$key][0]) ? $user_meta[$key][0] : '';
                                 $arm_meta_val = "";
-                                
-                                $arm_filed_options=$arm_member_forms->arm_get_field_option_by_meta($key);
+                                $arm_form_id_field_option_check = 0;
+                                $arm_form_id_field_cap_check = false;
+                                $arm_filed_options=$arm_member_forms->arm_get_field_option_by_meta($key, $arm_form_id_field_option_check, $arm_form_id_field_cap_check);
                         
                                 $arm_field_type=(isset($arm_filed_options['type']) && !empty($arm_filed_options['type']))? $arm_filed_options['type']:'';
 
@@ -6842,10 +8030,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                 } */
                                 else {
                                     if ($key == "country") {
-                                        $user_meta_value = get_user_meta($user_id, "country", true);
+                                        $user_meta_value = arm_get_user_meta($user_id, "country", true);
                                     }
                                     if(is_serialized($user_meta_value)) {
-                                        $unserialize_val = maybe_unserialize($user_meta_value);
+                                        $unserialize_val = arm_maybe_unserialize($user_meta_value);
                                         $arm_meta_val = trim(implode(", ", $unserialize_val), ", ");
                                         $arm_meta_val = ($arm_meta_val !='0') ? $arm_meta_val : '-';
                                     } else {
@@ -6946,6 +8134,16 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             return $arm_display_members_fields;
         }
 
+        function arm_is_empty_member_field_value( $value ) {
+            if ( is_array( $value ) ) {
+                return empty( array_filter( array_map( 'trim', $value ) ) );
+            }
+        
+            $value = trim( (string) $value );
+        
+            return $value === '';
+        }
+        
         function arm_template_display_member_details($tempopt,$user,$arm_show_hide_member_details_label=1)
         {
             global $ARMember, $arm_subscription_plans,$arm_global_settings, $arm_pay_per_post_feature;
@@ -6974,13 +8172,13 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $arm_ordered_display_member_fields = $arm_ordered_display_member_fields + $arm_display_members_fields;
 
             if (!empty($arm_ordered_display_member_fields)) {
-                $fileContent .= '<div class="arm_display_members_field_wrapper">';
-                $fileContent .= '<div class="arm_display_member_profile">';
-                $fileContent .= '<ul class="arm_memeber_field_wrapper">';
                 if(isset($tempopt['show_joining']) && $tempopt['show_joining'] == true && !$arm_show_joining_date)
                 {
                     $fileContent .= '<div class="arm_last_active_text">'. $arm_member_since_label . ' ' .$user['user_join_date'].'</div>';
                 }
+                $fileContent .= '<div class="arm_display_members_field_wrapper">';
+                $fileContent .= '<div class="arm_display_member_profile">';
+                $fileContent .= '<ul class="arm_memeber_field_wrapper">';
                 foreach ($arm_ordered_display_member_fields as $fieldMetaKey => $fieldOpt) 
                 {
                     if (empty($fieldMetaKey) || $fieldMetaKey == 'user_pass' || in_array($fieldOpt['type'], array('html', 'section', 'rememberme', 'avtar', 'avatar', 'password', 'roles','arm_captcha'))) {
@@ -6995,22 +8193,26 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         if(!empty($tempopt['hide_empty_directory_fields']) && !in_array($fieldMetaKey,array('arm_display_user_id','arm_show_joining_date')))
                         {   
                             $field_having_value = 0;
-                            $user_fieldmetakey_check_val = !empty($user[$fieldMetaKey]) ? $user[$fieldMetaKey] : '';
-                            if(empty($user_fieldmetakey_check_val))
-                            {
-                                if(!in_array($fieldMetaKey,array('arm_membership_plan','arm_membership_plan_expiry_date','arm_membership_plan_renew_date')))
-                                {
-                                    $check_user_meta = get_user_meta($user['ID'],$fieldMetaKey,true);
-                                    if(!empty($check_user_meta))
-                                    {
+        
+                            $user_fieldmetakey_check_val = isset($user[$fieldMetaKey]) ? $user[$fieldMetaKey] : '';
+
+                            $user_field_value_is_empty = $this->arm_is_empty_member_field_value( $user_fieldmetakey_check_val, $fieldMetaKey);
+                            
+                            if ($user_field_value_is_empty) {
+
+                                if (!in_array($fieldMetaKey, array('arm_membership_plan', 'arm_membership_plan_expiry_date', 'arm_membership_plan_renew_date'))) {
+                            
+                                    $check_user_meta = arm_get_user_meta($user['ID'], $fieldMetaKey, true);
+                            
+                                    if (!$this->arm_is_empty_member_field_value($check_user_meta, $fieldMetaKey)) {
                                         $field_having_value = 1;
                                     }
-                                }
-                                else
-                                {
-                                    $check_user_meta = get_user_meta($user['ID'],'arm_user_plan_ids',true);
-                                    if(!empty($check_user_meta))
-                                    {
+                            
+                                } else {
+                            
+                                    $check_user_meta = arm_get_user_meta($user['ID'], 'arm_user_plan_ids', true);
+                            
+                                    if (!$this->arm_is_empty_member_field_value($check_user_meta, $fieldMetaKey)) {
                                         $field_having_value = 1;
                                     }
                                 }
@@ -7033,10 +8235,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         {
                             if($fieldMetaKey == "arm_show_joining_date") {
                                 $join_date_content .= '<span>';
-                                $join_date_content .= stripslashes_deep($arm_display_field_label);
+                                $join_date_content .= esc_html(stripslashes_deep($arm_display_field_label));
                             } else {
                                 $fileContent .= '<div class="arm_member_field_label">';
-                                $fileContent .= stripslashes_deep($arm_display_field_label);
+                                $fileContent .= esc_html(stripslashes_deep($arm_display_field_label));
                                 $fileContent .= '</div>';
                             }
                         }
@@ -7056,13 +8258,13 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                         }
                         if($fieldMetaKey=='arm_membership_plan' || $fieldMetaKey=='arm_membership_plan_expiry_date' || $fieldMetaKey == 'arm_membership_plan_renew_date')
                         {
-                            $arm_user_plan_ids = get_user_meta($user['ID'],'arm_user_plan_ids',true);
+                            $arm_user_plan_ids = arm_get_user_meta($user['ID'],'arm_user_plan_ids',true);
                             $arm_user_plan_ids = !empty($arm_user_plan_ids) ? $arm_user_plan_ids : array();
                             if(is_array($arm_user_plan_ids))
                             {
                                 if($arm_pay_per_post_feature->isPayPerPostFeature)
                                 {
-                                    $arm_user_post_ids = get_user_meta($user['ID'], 'arm_user_post_ids', true);
+                                    $arm_user_post_ids = arm_get_user_meta($user['ID'], 'arm_user_post_ids', true);
                                     foreach($arm_user_plan_ids as $arm_plan_key => $arm_plan_val)
                                     {
                                         if(isset($arm_user_post_ids[$arm_plan_val]) && in_array($arm_user_post_ids[$arm_plan_val], $arm_user_post_ids))
@@ -7076,7 +8278,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                 $arm_expire_plan = '';
                                 $next_recurring_date = '';
                                 foreach ($arm_user_plan_ids as $arm_user_plan_id) {
-                                    $planData = get_user_meta($user['ID'], 'arm_user_plan_' . $arm_user_plan_id, true);
+                                    $planData = arm_get_user_meta($user['ID'], 'arm_user_plan_' . $arm_user_plan_id, true);
                                     $userPlanDatameta = !empty($planData) ? $planData : array();
                                     $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                     $plan_detail = $planData['arm_current_plan_detail'];
@@ -7087,12 +8289,13 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                     if(empty($arm_membership_plan_name))
                                     {
                                         if (isset($plan_detail['arm_subscription_plan_name'])) {
-                                        $arm_membership_plan_name = $plan_detail['arm_subscription_plan_name'];
+                                            $arm_membership_plan_name = $plan_detail['arm_subscription_plan_name'];
                                         }
                                     }
                                     else
                                     {
-                                        $arm_membership_plan_name .= ',<br>'.$plan_detail['arm_subscription_plan_name'];
+                                        $plan_name = !empty($plan_detail['arm_subscription_plan_name']) ? $plan_detail['arm_subscription_plan_name'] : '';
+                                        $arm_membership_plan_name .= ',<br>'.$plan_name;
                                     }
                                     if(empty($arm_expire_plan))
                                     {
@@ -7160,7 +8363,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             }
 
             $presetFormFields = get_option('arm_preset_form_fields', '');
-            $dbFormFields     = maybe_unserialize($presetFormFields);
+            $dbFormFields     = arm_maybe_unserialize($presetFormFields);
             if (!empty($dbFormFields) && isset($dbFormFields['default']['country'])) {
                 $preset_country = $dbFormFields['default']['country']['options'];
                 if (!empty($preset_country)) {
@@ -7183,7 +8386,12 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                 $tempColorSchemes  = $arm_members_directory->getTemplateColorSchemes();
             }
 
-            $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>'16','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',),'subtitle_font'=>array('font_family'=>'Poppins','font_size'=>'13','font_bold'=>'0','font_italic'=>'0','font_decoration'=>'',),'button_font'=>array('font_family'=>'Poppins','font_size'=>'14','font_bold'=>'0','font_italic'=>'0','font_decoration'=>'',),'content_font'=>array('font_family'=>'Poppins','font_size'=>'15','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',));
+            if (!wp_script_is('arm_directory_templates_js', 'enqueued')) {
+                wp_enqueue_script('arm_directory_templates_js');
+                $ARMember->enqueue_angular_script();
+            }
+
+            $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>'22','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',),'subtitle_font'=>array('font_family'=>'Poppins','font_size'=>'18','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',),'button_font'=>array('font_family'=>'Poppins','font_size'=>'14','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',),'content_font'=>array('font_family'=>'Poppins','font_size'=>'14','font_bold'=>'1','font_italic'=>'0','font_decoration'=>'',));
 
             $backlist_link = 'javascript:void(0)';
             $show_directories_content = 'arm_visible';
@@ -7218,19 +8426,20 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
             $hide_empty_profile_fields = 1;
             $hide_empty_directory_fields = 0;
             $arm_temp_plans = array();
-            $per_page_users = '10';
+            $per_page_users = '12';
             $pagination = 'infinite';
             $activeSPF = array('facebook', 'twitter', 'linkedin');
             $searchbox = 1;
             $sortbox = 1;
             $search_type = 1;
             $activePF = array('first_name', 'last_name');
+            $activeSF = array('login', 'display_name', 'user_registered');
             $display_member_field = array('arm_show_joining_date');
             $display_member_fields_label = array();
             $custom_css = '';
 
-            $action = isset($_GET['action']) ? sanitize_text_field($_GET['action']) : '';
-            $temp_id = isset($_GET['temp_id']) ? intval($_GET['temp_id']) : '';
+            $action = isset($_GET['action']) ? sanitize_text_field($_GET['action']) : ''; //phpcs:ignore
+            $temp_id = isset($_GET['temp_id']) ? intval($_GET['temp_id']) : ''; //phpcs:ignore
             if (!empty($action) && $action == 'duplicate_temp' && !empty($temp_id)) {
                 $show_directories_content = '';
                 $show_directories_templates = 'arm_visible';
@@ -7277,6 +8486,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                     $sortbox = isset($arm_options['sortbox']) ? $arm_options['sortbox'] : 0;
                     $search_type = isset($arm_options['search_type']) ? $arm_options['search_type'] : 0;
                     $activePF = isset($arm_options['profile_fields']) ? $arm_options['profile_fields'] : array();
+                    $activeSF = isset($arm_options['sorting_fields']) ? $arm_options['sorting_fields'] : array();
                     $display_member_field = isset($arm_options['display_member_fields']) ? $arm_options['display_member_fields'] : array();
                     $display_member_fields_label = isset($arm_options['display_member_fields_label']) ? $arm_options['display_member_fields_label'] : array();
                     $custom_css = isset($arm_options['custom_css']) ? $arm_options['custom_css'] : '';
@@ -7469,7 +8679,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         </div>
                                     </div>
                                     <div class="arm_temp_opt_box arm_temp_switch_opt_container arm_temp_directory_options arm_width_32_pct arm_padding_top_12">
-                                        <div class="arm_opt_label">'. esc_html__('Redirect To Author Archive Page','ARMember').'<span class="arm_info_text arm_margin_top_12" >'. esc_html__("If Author have no any post than user will be redirect to ARMember Profile Page", 'ARMember').'</span></div>
+                                        <div class="arm_opt_label">'. esc_html__('Redirect To Author Archive Page','ARMember').'<span class="arm_info_text arm_margin_top_12" >'. esc_html__("If the author has no posts, the user will be redirected to the ARMember Profile Page.", 'ARMember').'</span></div>
                                         <div class="arm_opt_content_wrapper">
                                             <div class="arm_temp_switch_wrapper arm_temp_switch_style">
                                                 <div class="armswitch arm_global_setting_switch">
@@ -7496,7 +8706,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                         <div class="arm_opt_content_wrapper">
                                             <div class="arm_temp_switch_wrapper arm_temp_switch_style">
                                                 <div class="armswitch arm_global_setting_switch">
-                                                    <input type="checkbox" id="arm_temp_hide_empty_directory_fields" value="0" class="armswitch_input" name="template_options[hide_empty_directory_fields]" '.$arm_templete_hide_empty_fields.'/>
+                                                    <input type="checkbox" id="arm_temp_hide_empty_directory_fields" value="1" class="armswitch_input" name="template_options[hide_empty_directory_fields]" '.$arm_templete_hide_empty_fields.'/>
                                                     <label for="arm_temp_hide_empty_directory_fields" class="armswitch_label"></label>
                                                 </div>
                                             </div>
@@ -7520,7 +8730,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                                 if (!empty($subs_data)):
                                                     foreach ($subs_data as $sd):
                                                         $arm_temp_sub_plan_id_selected = (in_array($sd['arm_subscription_plan_id'],$arm_temp_plans)) ? 'selected="selected"' : '';
-                                                        $arm_profile_template_section .= '<option class="arm_message_selectbox_op" '.$arm_temp_sub_plan_id_selected.'  value="'. esc_attr($sd['arm_subscription_plan_id']).'">'. stripslashes( esc_attr($sd['arm_subscription_plan_name']) ).'</option>';
+                                                        $arm_profile_template_section .= '<option class="arm_message_selectbox_op" '.$arm_temp_sub_plan_id_selected.'  value="'. esc_attr($sd['arm_subscription_plan_id']).'">'. wp_unslash( esc_attr($sd['arm_subscription_plan_name']) ).'</option>';
                                                     endforeach;
                                                 endif;
                                             $arm_is_numeric_pg_selected = ($pagination == 'numeric') ? 'checked="checked"' : '';
@@ -7589,7 +8799,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                                         $arm_profile_fields_selected = (in_array($pfKey, $activePF)) ? 'checked="checked"' : '';
                                                         $arm_profile_template_section .= '<div class="arm_profile_search_field_item">
                                                             <input type="checkbox" class="arm_icheckbox arm_pf_active_checkbox" value="'. esc_attr($pfKey).'" name="template_options[profile_fields]['. esc_attr($pfKey).']" id="arm_pf_'. esc_attr($pfKey).'_status" '.$arm_profile_fields_selected.'>
-                                                            <label for="arm_pf_'. esc_attr($pfKey).'_status" class="arm_margin_left_10 arm_margin_right_10">'. stripslashes( esc_html($pfLabel['label']) ).'</label>
+                                                            <label for="arm_pf_'. esc_attr($pfKey).'_status" class="arm_margin_left_10 arm_margin_right_10">'. wp_unslash( esc_html($pfLabel['label']) ).'</label>
                                                         </div>';
                                                     endforeach;
                                                 endif;
@@ -7624,7 +8834,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                                         }
                                                         else
                                                         {                                                       
-                                                            $arm_profile_template_section .= '<label for="arm_display_member_field_add_'. esc_attr($pfKey).'_status" class="arm_margin_left_10 arm_margin_right_10">'. stripslashes( esc_attr($pfLabel['label']) ).'</label>';
+                                                            $arm_profile_template_section .= '<label for="arm_display_member_field_add_'. esc_attr($pfKey).'_status" class="arm_margin_left_10 arm_margin_right_10">'. wp_unslash( esc_attr($pfLabel['label']) ).'</label>';
                                                         }
                                                         $arm_profile_template_section .= '</div>';
                                                     endforeach;
@@ -7654,6 +8864,39 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                                 endif;
 
 							                $arm_profile_template_section .= '</div>
+                                        </div>
+									</div>
+								</div>
+                                <div class="arm_temp_opt_box arm_temp_directory_options arm_sorting_fields_selection_container arm_width_32_pct">
+									<div class="arm_opt_label">'. esc_html__('Sort Members by Profile Fields','ARMember').'</div>
+									<div class="arm_opt_content_wrapper arm_padding_top_12">
+                                        <div class="profile_search_fields">';
+
+                                            $dbProfileFields = $arm_members_directory->arm_template_sorting_fields();
+
+											$arm_profile_template_section .= '<div class="arm_profile_search_fields_list_wrapper">';
+								                if (!empty($dbProfileFields)):
+                                                    foreach ($dbProfileFields as $pfKey => $pfLabel):
+
+                                                        if (empty($pfKey) || $pfKey == 'user_pass' || $pfKey == 'display_name' || in_array($pfLabel['type'], array('html', 'section', 'rememberme', 'file', 'avatar', 'password', 'roles','arm_captcha'))) {
+                                                            continue;
+                                                        }
+
+                                                        if( $pfKey == 'alphabetical'){
+                                                            $pfKey = 'display_name';
+                                                        }else if( $pfKey == 'recently_joined' ){
+                                                            $pfKey = 'user_registered';
+                                                        }
+
+                                                        $arm_sorting_fields_selected = (in_array($pfKey, $activeSF)) ? 'checked="checked"' : '';
+
+                                                        $arm_profile_template_section .= '<div class="arm_profile_search_field_item">
+                                                            <input type="checkbox" class="arm_icheckbox arm_pf_active_checkbox" value="'. esc_attr($pfKey).'" name="template_options[sorting_fields]['. esc_attr($pfKey).']" id="arm_sf_'. esc_attr($pfKey).'_status" '.$arm_sorting_fields_selected.'>
+                                                            <label for="arm_sf_'. esc_attr($pfKey).'_status" class="arm_margin_left_10 arm_margin_right_10">'. wp_unslash( esc_html($pfLabel['label']) ).'</label>
+                                                        </div>';
+                                                    endforeach;
+                                                endif;
+                                            $arm_profile_template_section .= '</div>
                                         </div>
 									</div>
 								</div>
@@ -7842,7 +9085,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                 $arm_profile_template_section .= '</div>
                             </div>
 								<div class="arm_temp_opt_box arm_width_100_pct">
-									<div class="arm_opt_label">'. esc_html__('Custom Css','ARMember').'</div>
+									<div class="arm_opt_label">'. esc_html__('Custom CSS','ARMember').'</div>
 									<div class="arm_opt_content_wrapper arm_padding_top_12">
 										<div class="arm_custom_css_wrapper arm_width_100_pct">
 											<textarea class="arm_codemirror_field arm_width_500" name="template_options[custom_css]" cols="10" rows="6" >'. $custom_css.'</textarea>

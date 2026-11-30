@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_email_settings, $arm_social_feature, $arm_subscription_plans;
 $form_color_schemes = $arm_member_forms->arm_form_color_schemes();
 $form_gradient_scheme = $arm_member_forms->arm_default_button_gradient_color();
@@ -41,15 +43,15 @@ foreach ($activeSocialNetworks as $sk => $so) {
         $social_networks[] = $sk;
     }
 }
-if (!empty($_GET['form_id']) && $_GET['form_id'] != 0) {
+if (!empty($_GET['form_id']) && $_GET['form_id'] != 0) { //phpcs:ignore
     $form_id = !empty( $_REQUEST['form_id']) ? intval($_REQUEST['form_id']) : '';//phpcs:ignore
     //Remove fields for non-saved forms
-    $delete_field_status = $wpdb->delete($ARMember->tbl_arm_form_field, array('arm_form_field_status' => 2));
+    $delete_field_status = $wpdb->delete($ARMember->tbl_arm_form_field, array('arm_form_field_status' => 2)); //phpcs:ignore
     //Update field status for non-saved forms
-    $update_field_status = $wpdb->update($ARMember->tbl_arm_form_field, array('arm_form_field_status' => '1'), array('arm_form_field_form_id' => $form_id));
+    $update_field_status = $wpdb->update($ARMember->tbl_arm_form_field, array('arm_form_field_status' => '1'), array('arm_form_field_form_id' => $form_id)); //phpcs:ignore
 
     $form_detail = $arm_member_forms->arm_get_single_member_forms($form_id);
-    $form_settings = (!empty($form_detail['arm_form_settings'])) ? maybe_unserialize($form_detail['arm_form_settings']) : array();
+    $form_settings = (!empty($form_detail['arm_form_settings'])) ? arm_maybe_unserialize($form_detail['arm_form_settings']) : array();
     $form_settings['style'] = (isset($form_settings['style'])) ? $form_settings['style'] : array();
     $form_settings['style'] = shortcode_atts($default_form_style, $form_settings['style']);
     $login_regex = "/template-login(.*?)/";
@@ -63,13 +65,13 @@ if (!empty($_GET['form_id']) && $_GET['form_id'] != 0) {
         $form_detail['arm_form_type'] = 'registration';
     }
 }
-$get_action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action']) : '';
-$get_set_name = isset( $_GET['set_name'] ) ? sanitize_text_field( $_GET['set_name']) : '';
-$get_form_id = isset( $_GET['form_id'] ) ? intval( $_GET['form_id']) : '';
-if( 'new_form' == sanitize_text_field( $get_action ) && isset( $_GET['arm_form_type'] ) && 'edit_profile' == $_GET['arm_form_type'] ){
+$get_action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action']) : ''; //phpcs:ignore
+$get_set_name = isset( $_GET['set_name'] ) ? sanitize_text_field( $_GET['set_name']) : ''; //phpcs:ignore
+$get_form_id = isset( $_GET['form_id'] ) ? intval( $_GET['form_id']) : ''; //phpcs:ignore
+if( 'new_form' == sanitize_text_field( $get_action ) && isset( $_GET['arm_form_type'] ) && 'edit_profile' == $_GET['arm_form_type'] ){ //phpcs:ignore
     $form_detail['arm_form_type'] = 'edit_profile';
-    if( isset( $_GET['form_meta_fields'] ) && '' != $_GET['form_meta_fields'] ) {
-        $form_meta_fields = explode( ',', sanitize_text_field($_GET['form_meta_fields']) );
+    if( isset( $_GET['form_meta_fields'] ) && '' != $_GET['form_meta_fields'] ) { //phpcs:ignore
+        $form_meta_fields = explode( ',', sanitize_text_field($_GET['form_meta_fields']) ); //phpcs:ignore
     }
     if( empty($form_meta_fields) ){
         foreach( $form_detail['fields'] as $fkey => $fvalue ){
@@ -144,8 +146,8 @@ $arm_form_fields_for_cl = array();
 $arm_form_fields_cl_omited_fields = array("password", "html", "file", "section", "avatar", "arm_captcha");
 
 $arm_max_field_id = 0;
-if(!empty($_REQUEST['is_clone']) && $_REQUEST['is_clone'] == 1) {
-    $max_field_id = $wpdb->get_row( $wpdb->prepare("SELECT `AUTO_INCREMENT` FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=%s AND TABLE_NAME = %s",DB_NAME,$ARMember->tbl_arm_form_field) );
+if(!empty($_REQUEST['is_clone']) && $_REQUEST['is_clone'] == 1) { //phpcs:ignore
+    $max_field_id = $wpdb->get_row( $wpdb->prepare("SELECT `AUTO_INCREMENT` FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=%s AND TABLE_NAME = %s",DB_NAME,$ARMember->tbl_arm_form_field) ); //phpcs:ignore
     if(!empty($max_field_id))
     {
     	$arm_max_field_id = $max_field_id->AUTO_INCREMENT;
@@ -165,7 +167,7 @@ if ($isRegister || $isEditProfile) {
 }
 $otherFormsValues = array_values($otherForms);
 $firstForm = array_shift($otherFormsValues);
-$form_settings = (!empty($firstForm['arm_form_settings'])) ? maybe_unserialize($firstForm['arm_form_settings']) : array();
+$form_settings = (!empty($firstForm['arm_form_settings'])) ? arm_maybe_unserialize($firstForm['arm_form_settings']) : array();
 $form_settings['style'] = (isset($form_settings['style'])) ? $form_settings['style'] : array();
 $form_settings['style'] = shortcode_atts($default_form_style, $form_settings['style']);
 $form_settings['style']['form_width'] = (!empty($form_settings['style']['form_width'])) ? $form_settings['style']['form_width'] : '600';
@@ -183,7 +185,7 @@ if ($enable_social_login == '1') {
     $social_networks = (isset($form_settings['social_networks']) && $form_settings['social_networks'] != '') ? explode(',', $form_settings['social_networks']) : array();
     $social_networks_order = (isset($form_settings['social_networks_order']) && $form_settings['social_networks_order'] != '') ? explode(',', $form_settings['social_networks_order']) : array();
     $form_settings['social_networks_settings'] = (isset($form_settings['social_networks_settings'])) ? stripslashes_deep($form_settings['social_networks_settings']) : '';
-    $formSocialNetworksSettings = maybe_unserialize($form_settings['social_networks_settings']);
+    $formSocialNetworksSettings = arm_maybe_unserialize($form_settings['social_networks_settings']);
 } else {
     $enable_social_btn_separator = 0;
 }
@@ -236,8 +238,8 @@ if ($firstForm['arm_form_type'] == 'login' && $arm_social_feature->isSocialLogin
 $show_reg_link = (isset($form_settings['show_registration_link'])) ? $form_settings['show_registration_link'] : 0;
 $show_fp_link = (isset($form_settings['show_forgot_password_link'])) ? $form_settings['show_forgot_password_link'] : 0;
 $arm_show_captcha_field=(isset($form_settings['show_other_form_captcha_field'])) ? $form_settings['show_other_form_captcha_field'] : 0;
-$registration_link_label = (isset($form_settings['registration_link_label'])) ? stripslashes($form_settings['registration_link_label']) : esc_html__('Register', 'ARMember');
-$forgot_password_link_label = (isset($form_settings['forgot_password_link_label'])) ? stripslashes($form_settings['forgot_password_link_label']) : esc_html__('Forgot Password', 'ARMember');
+$registration_link_label = (isset($form_settings['registration_link_label'])) ? wp_unslash($form_settings['registration_link_label']) : esc_html__('Register', 'ARMember');
+$forgot_password_link_label = (isset($form_settings['forgot_password_link_label'])) ? wp_unslash($form_settings['forgot_password_link_label']) : esc_html__('Forgot Password', 'ARMember');
 $registration_link_label = $arm_member_forms->arm_parse_login_links($registration_link_label, '#');
 $forgot_password_link_label = $arm_member_forms->arm_parse_login_links($forgot_password_link_label, '#');
 reset($otherForms);
@@ -276,7 +278,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Form Width', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type="text" id="arm_form_width" name="arm_form_settings[style][form_width]" class="arm_form_width arm_form_setting_input armMappedTextbox arm_width_130" data-id="arm_form_width1" value="<?php echo !empty($form_settings['style']['form_width']) ? esc_attr($form_settings['style']['form_width']) : '600'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type="text" id="arm_form_width" name="arm_form_settings[style][form_width]" class="arm_form_width arm_form_setting_input armMappedTextbox arm_width_130" data-id="arm_form_width1" value="<?php echo !empty($form_settings['style']['form_width']) ? esc_attr($form_settings['style']['form_width']) : '600'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
                                             <input type='hidden' id="arm_form_width_type" name="arm_form_settings[style][form_width_type]" class="arm_form_width_type" value="px" />
                                         </div>
                                     </td>
@@ -292,7 +294,7 @@ reset($otherForms);
                                     </td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='text' id="arm_form_border_radius" name="arm_form_settings[style][form_border_radius]" class="arm_form_width arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['form_border_radius']) ? esc_attr($form_settings['style']['form_border_radius']) : '8'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)" />
+                                            <input type='text' id="arm_form_border_radius" name="arm_form_settings[style][form_border_radius]" class="arm_form_width arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['form_border_radius']) ? esc_attr($form_settings['style']['form_border_radius']) : '8'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)" />
 
                                             <br />Radius (px)
                                         </div>
@@ -328,7 +330,7 @@ reset($otherForms);
                                             $form_settings['style']['form_padding_bottom'] = (is_numeric($form_settings['style']['form_padding_bottom'])) ? $form_settings['style']['form_padding_bottom'] : 20;
                                             ?>
                                             <div class="arm_button_margin_inputs">
-                                                <input type="text" name="arm_form_settings[style][form_padding_left]" id="arm_form_padding_left" class="arm_form_padding_left" value="<?php echo esc_attr($form_settings['style']['form_padding_left']); //phpcs:ignore?>"/>
+                                                <input type="text" name="arm_form_settings[style][form_padding_left]" id="arm_form_padding_left" class="arm_form_padding_left" value="<?php echo esc_attr($form_settings['style']['form_padding_left']); //phpcs:ignore ?>"/>
                                                 <br /><?php esc_html_e('Left', 'ARMember'); ?>
                                             </div>
                                             <div class="arm_button_margin_inputs">
@@ -380,7 +382,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Opacity', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_form_opacity" name="arm_form_settings[style][form_opacity]" class="arm_form_opacity" value="<?php echo !empty($form_settings['style']['form_opacity']) ? esc_attr($form_settings['style']['form_opacity']) : '1'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_form_opacity" name="arm_form_settings[style][form_opacity]" class="arm_form_opacity" value="<?php echo !empty($form_settings['style']['form_opacity']) ? esc_attr($form_settings['style']['form_opacity']) : '1'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_80 arm_min_width_50">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
@@ -421,12 +423,12 @@ reset($otherForms);
                                     <td><?php esc_html_e('Font Family', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_form_title_font_family" name="arm_form_settings[style][form_title_font_family]" class="arm_form_title_font_family" value="<?php echo !empty($form_settings['style']['form_title_font_family']) ? esc_attr($form_settings['style']['form_title_font_family']) : 'Helvetica'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_form_title_font_family" name="arm_form_settings[style][form_title_font_family]" class="arm_form_title_font_family" value="<?php echo !empty($form_settings['style']['form_title_font_family']) ? esc_attr($form_settings['style']['form_title_font_family']) : 'Helvetica'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_150">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
                                                     <ul data-id="arm_form_title_font_family">
-                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore?>
+                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore ?>
                                                     </ul>
                                                 </dd>
                                             </dl>
@@ -814,7 +816,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Field Width', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type="text" id="arm_field_width" name="arm_form_settings[style][field_width]" class="arm_field_width arm_form_setting_input arm_width_140" value="<?php echo!empty($form_settings['style']['field_width']) ? esc_attr($form_settings['style']['field_width']) : '100'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(%)&nbsp;</span>
+                                            <input type="text" id="arm_field_width" name="arm_form_settings[style][field_width]" class="arm_field_width arm_form_setting_input arm_width_140" value="<?php echo!empty($form_settings['style']['field_width']) ? esc_attr($form_settings['style']['field_width']) : '100'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(%)&nbsp;</span>
                                             <input type='hidden' id="arm_field_width_type" name="arm_form_settings[style][field_width_type]" class="arm_field_width_type" value="%" />
                                         </div>
                                     </td>
@@ -823,7 +825,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Field Height', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type="text" id="arm_field_height" name="arm_form_settings[style][field_height]" class="arm_field_height arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['field_height']) ? esc_attr($form_settings['style']['field_height']) : '33'; //phpcs:ignore?>"  onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type="text" id="arm_field_height" name="arm_form_settings[style][field_height]" class="arm_field_height arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['field_height']) ? esc_attr($form_settings['style']['field_height']) : '33'; //phpcs:ignore ?>"  onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
                                         </div>
                                     </td>
                                 </tr>
@@ -831,7 +833,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Field Spacing', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type="text" id="arm_field_spacing" name="arm_form_settings[style][field_spacing]" class="arm_field_spacing arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['field_spacing']) ? esc_attr($form_settings['style']['field_spacing']) : '10'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type="text" id="arm_field_spacing" name="arm_form_settings[style][field_spacing]" class="arm_field_spacing arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['field_spacing']) ? esc_attr($form_settings['style']['field_spacing']) : '10'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
                                         </div>
                                     </td>
                                 </tr>
@@ -839,13 +841,13 @@ reset($otherForms);
                                     <td class="arm_vertical_align_top"><?php esc_html_e('Border', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='text' id="arm_field_border_width" name="arm_form_settings[style][field_border_width]" class="arm_field_border_width arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['field_border_width']) ? esc_attr($form_settings['style']['field_border_width']) : '1'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)" />
+                                            <input type='text' id="arm_field_border_width" name="arm_form_settings[style][field_border_width]" class="arm_field_border_width arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['field_border_width']) ? esc_attr($form_settings['style']['field_border_width']) : '1'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)" />
                                             <br />Width (px)
                                         </div>
                                     </td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='text' id="arm_field_border_radius" name="arm_form_settings[style][field_border_radius]" class="arm_field_border_radius arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['field_border_radius']) ? esc_attr($form_settings['style']['field_border_radius']) : '3'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)" <?php echo ($formLayout=='writer_border' || $formLayout=='writer') ? 'readonly="readonly"' : ''; ?> />
+                                            <input type='text' id="arm_field_border_radius" name="arm_form_settings[style][field_border_radius]" class="arm_field_border_radius arm_form_setting_input arm_width_80" value="<?php echo isset($form_settings['style']['field_border_radius']) ? esc_attr($form_settings['style']['field_border_radius']) : '3'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)" <?php echo ($formLayout=='writer_border' || $formLayout=='writer') ? 'readonly="readonly"' : ''; ?> />
 
                                             <br />Radius (px)
                                         </div>
@@ -897,7 +899,7 @@ reset($otherForms);
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
                                                     <ul data-id="arm_field_font_family">
-                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore?>
+                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore ?>
                                                     </ul>
                                                 </dd>
                                             </dl>
@@ -908,7 +910,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Font Size', 'ARMember'); ?></td>
                                     <td colspan="2">
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_field_font_size" name="arm_form_settings[style][field_font_size]" class="arm_field_font_size" value="<?php echo isset($form_settings['style']['field_font_size']) ? esc_attr($form_settings['style']['field_font_size']) : '14'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_field_font_size" name="arm_form_settings[style][field_font_size]" class="arm_field_font_size" value="<?php echo isset($form_settings['style']['field_font_size']) ? esc_attr($form_settings['style']['field_font_size']) : '14'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_120">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
@@ -1114,12 +1116,12 @@ reset($otherForms);
                                     <td><?php esc_html_e('Font Family', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_label_font_family" name="arm_form_settings[style][label_font_family]" class="arm_label_font_family" value="<?php echo !empty($form_settings['style']['label_font_family']) ? esc_attr($form_settings['style']['label_font_family']) : 'Helvetica'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_label_font_family" name="arm_form_settings[style][label_font_family]" class="arm_label_font_family" value="<?php echo !empty($form_settings['style']['label_font_family']) ? esc_attr($form_settings['style']['label_font_family']) : 'Helvetica'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_150">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
                                                     <ul data-id="arm_label_font_family">
-                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore?>
+                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore ?>
                                                     </ul>
                                                 </dd>
                                             </dl>
@@ -1130,7 +1132,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Font Size', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_label_font_size" name="arm_form_settings[style][label_font_size]" class="arm_label_font_size" value="<?php echo !empty($form_settings['style']['label_font_size']) ? esc_attr($form_settings['style']['label_font_size']) : '16'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_label_font_size" name="arm_form_settings[style][label_font_size]" class="arm_label_font_size" value="<?php echo !empty($form_settings['style']['label_font_size']) ? esc_attr($form_settings['style']['label_font_size']) : '16'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_120">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
@@ -1151,7 +1153,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Desc. Font Size', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_description_font_size" name="arm_form_settings[style][description_font_size]" class="arm_description_font_size" value="<?php echo !empty($form_settings['style']['description_font_size']) ? esc_attr($form_settings['style']['description_font_size']) : '16'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_description_font_size" name="arm_form_settings[style][description_font_size]" class="arm_description_font_size" value="<?php echo !empty($form_settings['style']['description_font_size']) ? esc_attr($form_settings['style']['description_font_size']) : '16'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_120">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
@@ -1198,8 +1200,8 @@ reset($otherForms);
                                     <td><?php esc_html_e('Width', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type="text" id="arm_button_width" name="arm_form_settings[style][button_width]" class="arm_button_width arm_form_setting_input arm_width_140" value="<?php echo !empty($form_settings['style']['button_width']) ? esc_attr($form_settings['style']['button_width']) : '150'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
-                                            <input type='hidden' id="arm_button_width_type" name="arm_form_settings[style][button_width_type]" class="arm_button_width_type" value="<?php echo !empty($form_settings['style']['button_width_type']) ? esc_attr($form_settings['style']['button_width_type']) : 'px'; //phpcs:ignore?>" />
+                                            <input type="text" id="arm_button_width" name="arm_form_settings[style][button_width]" class="arm_button_width arm_form_setting_input arm_width_140" value="<?php echo !empty($form_settings['style']['button_width']) ? esc_attr($form_settings['style']['button_width']) : '150'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type='hidden' id="arm_button_width_type" name="arm_form_settings[style][button_width_type]" class="arm_button_width_type" value="<?php echo !empty($form_settings['style']['button_width_type']) ? esc_attr($form_settings['style']['button_width_type']) : 'px'; //phpcs:ignore ?>" />
                                         </div>
                                     </td>
                                 </tr>
@@ -1207,8 +1209,8 @@ reset($otherForms);
                                     <td><?php esc_html_e('Height', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type="text" id="arm_button_height" name="arm_form_settings[style][button_height]" class="arm_button_height arm_form_setting_input arm_width_140" value="<?php echo !empty($form_settings['style']['button_height']) ? esc_attr($form_settings['style']['button_height']) : '35'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
-                                            <input type='hidden' id="arm_button_height_type" name="arm_form_settings[style][button_height_type]" class="arm_button_height_type" value="<?php echo !empty($form_settings['style']['button_height_type']) ? esc_attr($form_settings['style']['button_height_type']) : 'px'; //phpcs:ignore?>" />
+                                            <input type="text" id="arm_button_height" name="arm_form_settings[style][button_height]" class="arm_button_height arm_form_setting_input arm_width_140" value="<?php echo !empty($form_settings['style']['button_height']) ? esc_attr($form_settings['style']['button_height']) : '35'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type='hidden' id="arm_button_height_type" name="arm_form_settings[style][button_height_type]" class="arm_button_height_type" value="<?php echo !empty($form_settings['style']['button_height_type']) ? esc_attr($form_settings['style']['button_height_type']) : 'px'; //phpcs:ignore ?>" />
                                         </div>
                                     </td>
                                 </tr>
@@ -1216,7 +1218,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Border Radius', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type="text" id="arm_button_border_radius" name="arm_form_settings[style][button_border_radius]" class="arm_button_border_radius arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['button_border_radius']) ? esc_attr($form_settings['style']['button_border_radius']) : '4'; //phpcs:ignore?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
+                                            <input type="text" id="arm_button_border_radius" name="arm_form_settings[style][button_border_radius]" class="arm_button_border_radius arm_form_setting_input arm_width_140" value="<?php echo isset($form_settings['style']['button_border_radius']) ? esc_attr($form_settings['style']['button_border_radius']) : '4'; //phpcs:ignore ?>" onkeydown="javascript:return checkNumber(event)"/><span>&nbsp;(px)</span>
                                         </div>
                                     </td>
                                 </tr>
@@ -1224,7 +1226,7 @@ reset($otherForms);
                                     <td><?php esc_html_e('Button Style', 'ARMember'); ?></td>
                                     <td>
                                         <div class="arm_right">
-                                            <input type='hidden' id="arm_button_style" name="arm_form_settings[style][button_style]" class="arm_button_style" value="<?php echo !empty($form_settings['style']['button_style']) ? esc_attr($form_settings['style']['button_style']) : 'flat'; //phpcs:ignore?>" />
+                                            <input type='hidden' id="arm_button_style" name="arm_form_settings[style][button_style]" class="arm_button_style" value="<?php echo !empty($form_settings['style']['button_style']) ? esc_attr($form_settings['style']['button_style']) : 'flat'; //phpcs:ignore ?>" />
                                             <dl class="arm_selectbox column_level_dd arm_width_150">
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
@@ -1252,7 +1254,7 @@ reset($otherForms);
                                                 <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"  /><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                 <dd>
                                                     <ul data-id="arm_button_font_family">
-                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore?>
+                                                        <?php echo $arm_member_forms->arm_fonts_list(); //phpcs:ignore ?>
                                                     </ul>
                                                 </dd>
                                             </dl>
@@ -1347,10 +1349,10 @@ reset($otherForms);
                         </div>
                     </li>
                     <li>
-                        <a href="javascript:void(0)" class="arm_accordion_header"><?php esc_html_e('Custom Css', 'ARMember'); ?>:<i></i></a>
+                        <a href="javascript:void(0)" class="arm_accordion_header"><?php esc_html_e('Custom CSS', 'ARMember'); ?>:<i></i></a>
                         <div id="six" class="arm_accordion">
                             <div class="arm_form_settings_style_block arm_form_custom_css_wrapper">
-                                <textarea name="arm_form_settings[custom_css]" col="40" row="10"><?php echo isset($form_settings['custom_css']) ? stripslashes_deep( esc_attr($form_settings['custom_css']) ) : ''; //phpcs:ignore?></textarea>
+                                <textarea name="arm_form_settings[custom_css]" col="40" row="10"><?php echo isset($form_settings['custom_css']) ? stripslashes_deep( esc_attr($form_settings['custom_css']) ) : ''; //phpcs:ignore ?></textarea>
                             </div>
                             <div class="arm_form_settings_custom_style_block">
                                 <span class="arm_section_custom_css_eg">(e.g.)&nbsp;&nbsp; .arm-df__form-control-submit-btn{color:#000000;}</span>
@@ -1377,7 +1379,7 @@ if (!empty($socialFieldsOptions)) {
 $activeSPF = (!empty($activeSPF)) ? $activeSPF : array();
 ?>
 
-<?php echo $form_styles; //phpcs:ignore?>
+<?php echo $form_styles; //phpcs:ignore ?>
 <?php
 /* Angular JS */
 $ARMember->enqueue_angular_script();
@@ -1388,10 +1390,10 @@ $arm_form_css = $arm_member_forms->arm_ajax_generate_form_styles($form_id, $form
 if (isset($arm_form_css['arm_link']) && !empty($arm_form_css['arm_link'])) {
     echo $arm_form_css['arm_link']; //phpcs:ignore
 } else {
-    echo '<link id="google-font-' . esc_attr($form_id) . '" rel="stylesheet" type="text/css" href="#" />';
+    echo '<link id="google-font-' . esc_attr($form_id) . '" rel="stylesheet" type="text/css" href="#" />'; //phpcs:ignore
 }
 ?>
 <script type="text/javascript">
-    var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-    var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+    var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+    var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>

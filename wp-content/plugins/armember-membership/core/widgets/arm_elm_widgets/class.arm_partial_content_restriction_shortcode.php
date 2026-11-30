@@ -70,8 +70,8 @@ class arm_partial_content_restriction_shortcode extends Widget_Base
 		);
 
 		$plans = array();
-		$plans['registered'] = esc_html__('LoggedIn Users','armember-membership');
-		$plans['unregistered'] = esc_html__('Non LoggedIn Users','armember-membership');
+		$plans['registered'] = esc_html__('Logged-In Users','armember-membership');
+		$plans['unregistered'] = esc_html__('Non Logged-In Users','armember-membership');
 		if( !empty( $all_plans ) && is_array( $all_plans ) )
 		{
 			foreach($all_plans as $plan) {
@@ -134,8 +134,8 @@ class arm_partial_content_restriction_shortcode extends Widget_Base
 					$str .= $sk.',';
 				}
 			}
-			echo  do_shortcode('[arm_restrict_content plan="'.$str.'" type="'.$settings['arm_shortcode_select'].'"]'.$settings['arm_display_textarea'].' [armelse]
-			'.$settings['arm_display_textarea_else'].'
+			echo  do_shortcode('[arm_restrict_content plan="'.$str.'" type="'.esc_attr($settings['arm_shortcode_select']).'"]'. esc_attr($settings['arm_display_textarea']).' [armelse]
+			'. esc_attr($settings['arm_display_textarea_else']) .'
 			[/arm_restrict_content]');
 		echo '</div>';
 	}

@@ -35,7 +35,7 @@ class elementor_arm_membership_elements
     public function arm_widget_scripts() {
         global $arm_version, $ARMember;
         
-        if( ( !empty($_REQUEST['action']) && $_REQUEST['action']=='elementor_ajax' ) || ( !empty($_REQUEST['action']) && $_REQUEST['action']=='elementor' ) || !empty($_REQUEST['elementor-preview']) || (!empty($_REQUEST['data']) && !empty($_REQUEST['data']['elementor_post_lock']) ) )
+        if( ( !empty($_REQUEST['action']) && $_REQUEST['action']=='elementor_ajax' ) || ( !empty($_REQUEST['action']) && $_REQUEST['action']=='elementor' ) || !empty($_REQUEST['elementor-preview']) || (!empty($_REQUEST['data']) && !empty($_REQUEST['data']['elementor_post_lock']) ) ) //phpcs:ignore
         {
             wp_register_script('elementor-arm-element', MEMBERSHIPLITE_URL . '/js/arm_element.js', array('jquery'), $arm_version, true);
             

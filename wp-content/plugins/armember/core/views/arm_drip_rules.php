@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_access_rules, $arm_subscription_plans, $arm_drip_rules;
 $all_plans = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');
 
@@ -15,7 +17,7 @@ $drip_types = $arm_drip_rules->arm_drip_rule_types();
                         ?>
                     
 			<div class="arm_add_new_item_box">
-				<a class="greensavebtn arm_add_drip_rule_link" href="javascrip:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add Rule', 'ARMember') ?></span></a>
+				<a class="greensavebtn arm_add_drip_rule_link" href="javascrip:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add Rule', 'ARMember') ?></span></a>
 			</div>
                         <?php } ?>
                         
@@ -95,9 +97,9 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 									</th>
 									<td class="arm_height_auto arm_required_wrapper arm_margin_0 arm_padding_bottom_0">
 										<div class="arm_text_align_center arm_width_100_pct" >
-											<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_drip_rule_items" class="arm_loader_img_drip_rule_items" style="display: none;" width="20" height="20" />
+											<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_drip_rule_items" class="arm_loader_img_drip_rule_items" style="display: none;" width="20" height="20" />
 										</div>
-										<input id="arm_drip_rule_items_input" type="text" value="" placeholder="<?php esc_attr_e('Search by title...', 'ARMember');?>" required data-msg-required="<?php esc_attr_e('Please select atleast one page/post.', 'ARMember');?>" class="arm_max_width_100_pct arm_width_100_pct">
+										<input id="arm_drip_rule_items_input" type="text" value="" placeholder="<?php esc_attr_e('Search by title...', 'ARMember');?>" required data-msg-required="<?php esc_attr_e('Please select at least one page/post.', 'ARMember');?>" class="arm_max_width_100_pct arm_width_100_pct">
 										<div class="arm_drip_rule_items_list_container" id="arm_drip_rule_items_list_container"></div>
 										<div class="arm_drip_rule_items " id="arm_drip_rule_items" style="display: none;"></div>
 									</td>
@@ -129,10 +131,10 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 									<label><?php esc_html_e('Select Membership plans', 'ARMember');?></label>
 								</th>
 								<td class="arm_height_auto arm_required_wrapper arm_margin_0 arm_padding_bottom_0">
-									<select id="arm_drip_rule_plans" class="arm_chosen_selectbox arm_width_500" data-msg-required="<?php esc_attr_e('Please select atleast one plan.', 'ARMember');?>" name="rule_plans[]" data-placeholder="<?php esc_attr_e('Select Plan(s)..', 'ARMember');?>" multiple="multiple" >
+									<select id="arm_drip_rule_plans" class="arm_chosen_selectbox arm_width_500" data-msg-required="<?php esc_attr_e('Please select at least one plan.', 'ARMember');?>" name="rule_plans[]" data-placeholder="<?php esc_attr_e('Select Plan(s)..', 'ARMember');?>" multiple="multiple" >
 										<?php if (!empty($all_plans)):?>
 											<?php foreach ($all_plans as $plan): ?>
-												<option class="arm_message_selectbox_op" value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore?></option>
+												<option class="arm_message_selectbox_op" value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore ?></option>
 											<?php endforeach;?>
 										<?php else: ?>
 											<option value=""><?php esc_html_e('No Subscription Plans Available', 'ARMember');?></option>
@@ -166,7 +168,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 												<label for="arm_drip_expiration_immediate" class="arm_margin_right_25"><?php esc_html_e('Expiration','ARMember')?></label>
 												<input type="checkbox" class="armswitch_input arm_private_content_status_action arm_drip_expiration_drip_type_immediate" id="arm_drip_expiration_immediate" name="rule_options[rule_expire_immediate]" value="1" data-item_id="2">
 												<label class="armswitch_label arm_margin_left_0" for="arm_drip_expiration_immediate"></label>
-												<i class="arm_helptip_icon armfa armfa-question-circle arm_margin_left_10" title="<?php echo esc_html("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember');?>"></i>
+												&nbsp;&nbsp;<i class="arm_helptip_icon armfa armfa-question-circle arm_margin_left_10" title="<?php echo esc_html("When enable the expiration for dripped content then allowed access will be restricted as per the expiration settings. Expiration of the dripped content will be calculated time period after the content is dripped to the member.", 'ARMember');?>"></i>
 											</div>
 											
 											<div class="arm_drip_expire_after_immediate hidden_section">
@@ -191,7 +193,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 														<ul data-id="arm_drip_type_exp_time">
 															<?php for($i=0; $i<24 ; $i++)
 															{?>
-																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 															<?php }?>
 														</ul>
 													</dd>
@@ -221,7 +223,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 														<ul data-id="arm_drip_type_time">
 															<?php for($i=0; $i<24 ; $i++)
 															{?>
-																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 															<?php }?>
 														</ul>
 													</dd>
@@ -259,7 +261,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 															<ul data-id="arm_drip_type_exp_time">
 																<?php for($i=0; $i<24 ; $i++)
 																{?>
-																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 																<?php }?>
 															</ul>
 														</dd>
@@ -290,7 +292,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 														<ul data-id="arm_drip_type_time">
 															<?php for($i=0; $i<24 ; $i++)
 															{?>
-																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 															<?php }?>
 														</ul>
 													</dd>
@@ -328,7 +330,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 															<ul data-id="arm_drip_exp_time">
 																<?php for($i=0; $i<24 ; $i++)
 																{?>
-																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 																<?php }?>
 															</ul>
 														</dd>
@@ -359,7 +361,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 														<ul data-id="arm_drip_type_time">
 															<?php for($i=0; $i<24 ; $i++)
 															{?>
-																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 															<?php }?>
 														</ul>
 													</dd>
@@ -396,7 +398,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 															<ul data-id="arm_drip_exp_time">
 																<?php for($i=0; $i<24 ; $i++)
 																{?>
-																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+																	<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 																<?php }?>
 															</ul>
 														</dd>
@@ -408,7 +410,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 										<div class="arm_drip_type_options_wrapper arm_drip_type_options_dates hidden_section arm_required_wrapper" id="arm_drip_type_options_dates">
 											<div class="arm_drip_type_options_container">
 												<label class="arm_font_size_16"><?php esc_html_e('From Date', 'ARMember');?></label>
-												<input type="text" id="arm_drip_type_date_from" class="arm_datepicker arm_margin_left_0 arm_margin_top_12" name="rule_options[from_date]" value="<?php echo date('m/d/Y'); //phpcs:ignore?>" data-default_value="<?php echo date('m/d/Y'); //phpcs:ignore?>" data-msg-required="<?php esc_attr_e('Please select from date.', 'ARMember');?>"/>
+												<input type="text" id="arm_drip_type_date_from" class="arm_datepicker arm_margin_left_0 arm_margin_top_12" name="rule_options[from_date]" value="<?php echo date('m/d/Y'); //phpcs:ignore ?>" data-default_value="<?php echo date('m/d/Y'); //phpcs:ignore ?>" data-msg-required="<?php esc_attr_e('Please select from date.', 'ARMember');?>"/>
 											</div>
 											<div class="arm_drip_type_options_container">
 												<label class="arm_font_size_16 arm_d_flex"><?php esc_html_e('To Date', 'ARMember');?>&nbsp;<span class="arm_font_size_14">(<?php esc_html_e('optional', 'ARMember');?>)</span></label>
@@ -423,7 +425,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 				</div>
 			</div>
 			<div class="arm_submit_btn_container">
-				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_add_drip_rule" class="arm_loader_img arm_submit_btn_loader"  style="top: 5px; float: <?php echo (is_rtl()) ? 'right' : '';?>; display: none;" width="20" height="20" />
+				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_add_drip_rule" class="arm_loader_img arm_submit_btn_loader"  style="top: 5px; float: <?php echo (is_rtl()) ? 'right' : '';?>; display: none;" width="20" height="20" />
 				<button class="arm_cancel_btn add_new_drip_rule_close_btn" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 				<button class="arm_save_btn arm_new_drip_rule_button" type="submit" data-type="add"><?php esc_html_e('Save', 'ARMember') ?></button>
 			</div>
@@ -463,10 +465,10 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 								<label><?php esc_html_e('Select Membership plans', 'ARMember');?></label>
 							</th>
 							<td class="arm_padding_left_0 arm_height_auto arm_padding_top_12 arm_padding_bottom_22">
-							<select id="arm_edit_drip_rule_plans" class="arm_chosen_selectbox arm_width_500" data-msg-required="<?php esc_attr_e('Please select atleast one plan.', 'ARMember');?>" name="rule_plans[]" data-placeholder="<?php esc_attr_e('Select Plan(s)..', 'ARMember');?>" multiple="multiple" >
+							<select id="arm_edit_drip_rule_plans" class="arm_chosen_selectbox arm_width_500" data-msg-required="<?php esc_attr_e('Please select at least one plan.', 'ARMember');?>" name="rule_plans[]" data-placeholder="<?php esc_attr_e('Select Plan(s)..', 'ARMember');?>" multiple="multiple" >
 									<?php if (!empty($all_plans)):?>
 										<?php foreach ($all_plans as $plan): ?>
-											<option class="arm_message_selectbox_op" value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore?></option>
+											<option class="arm_message_selectbox_op" value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name'])); //phpcs:ignore ?></option>
 										<?php endforeach;?>
 									<?php else: ?>
 										<option value="">No Subscription Plans Available</option>
@@ -526,7 +528,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 												<ul data-id="arm_drip_type_exp_time_imm">
 													<?php for($i=0; $i<24 ; $i++)
 													{?>
-														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 													<?php }?>
 												</ul>
 											</dd>
@@ -556,7 +558,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 												<ul data-id="arm_edit_drip_type_duration_time">
 													<?php for($i=0; $i<24 ; $i++)
 													{?>
-														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 													<?php }?>
 												</ul>
 											</dd>
@@ -592,7 +594,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 													<ul data-id="arm_edit_drip_exp_duration_time">
 														<?php for($i=0; $i<24 ; $i++)
 														{?>
-															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 														<?php }?>
 													</ul>
 												</dd>
@@ -622,7 +624,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 												<ul data-id="arm_edit_drip_type_post_publish_duration_time">
 													<?php for($i=0; $i<24 ; $i++)
 													{?>
-														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 													<?php }?>
 												</ul>
 											</dd>
@@ -661,7 +663,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 													<ul data-id="arm_edit_drip_exp_post_publish_time">
 														<?php for($i=0; $i<24 ; $i++)
 														{?>
-															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 														<?php }?>
 													</ul>
 												</dd>
@@ -694,7 +696,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 												<ul data-id="arm_edit_drip_type_post_modify_duration_time">
 													<?php for($i=0; $i<24 ; $i++)
 													{?>
-														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+														<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 													<?php }?>
 												</ul>
 											</dd>
@@ -731,7 +733,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 													<ul data-id="arm_edit_drip_exp_post_modify_time">
 														<?php for($i=0; $i<24 ; $i++)
 														{?>
-															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore?></li>
+															<li data-label="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>" data-value="<?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?>"><?php echo sprintf("%02d", $i).":00" //phpcs:ignore ?></li>
 														<?php }?>
 													</ul>
 												</dd>
@@ -746,7 +748,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 								<div class="arm_drip_type_options_wrapper arm_edit_drip_type_options_dates hidden_section arm_required_wrapper" id="arm_edit_drip_type_options_dates">
 									<div class="arm_drip_type_options_container">
 										<label class="arm_font_size_16"><?php esc_html_e('From Date', 'ARMember');?></label>
-										<input type="text" id="arm_edit_drip_type_date_from" class="arm_datepicker arm_margin_left_0 arm_margin_top_12" name="rule_options[from_date]" value="<?php echo date('Y-m-d'); //phpcs:ignore?>" data-msg-required="<?php esc_html_e('Please select from date.', 'ARMember');?>"/>
+										<input type="text" id="arm_edit_drip_type_date_from" class="arm_datepicker arm_margin_left_0 arm_margin_top_12" name="rule_options[from_date]" value="<?php echo date('Y-m-d'); //phpcs:ignore ?>" data-msg-required="<?php esc_html_e('Please select from date.', 'ARMember');?>"/>
 									</div>
 									<div class="arm_drip_type_options_container">
 										<label class="arm_font_size_16 arm_d_flex"><?php esc_html_e('To Date', 'ARMember');?><span class="arm_font_size_14">(<?php esc_html_e('optional', 'ARMember');?>)</span></label>
@@ -762,7 +764,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 				</div>
 			</div>
 			<div class=" arm_submit_btn_container popup_content_btn_wrapper">
-				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_edit_drip_rule" class="arm_loader_img arm_submit_btn_loader" style="top: 5px;float: <?php echo (is_rtl()) ? 'right' : '';?>; display: none;" width="20" height="20" />
+				<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_edit_drip_rule" class="arm_loader_img arm_submit_btn_loader" style="top: 5px;float: <?php echo (is_rtl()) ? 'right' : '';?>; display: none;" width="20" height="20" />
 				<button class="arm_cancel_btn edit_drip_rule_close_btn" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 				<button class="arm_save_btn arm_update_drip_rule_button arm_margin_right_8_pct" type="submit" data-type="add"><?php esc_html_e('Save', 'ARMember') ?></button>
 			</div>
@@ -775,7 +777,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
 <?php require_once(MEMBERSHIPLITE_VIEWS_DIR.'/arm_view_member_details.php')?>
 <!--./******************** Drip Rule Members List ********************/.-->
 <div class="arm_members_list_detail_popup popup_wrapper arm_members_list_detail_popup_wrapper" >
-	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
     <div class="popup_wrapper_inner" style="overflow: hidden;">
         <div class="popup_header page_title">
             <span class="popup_close_btn arm_popup_close_btn arm_members_list_detail_close_btn"></span>
@@ -799,7 +801,7 @@ echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_drip_rules_popup_arg
             <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
             <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
             <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching members found','ARMember');?>"/>
-            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('There is no any member found.','ARMember');?>"/>
+            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No member found.','ARMember');?>"/>
             <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
             <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>

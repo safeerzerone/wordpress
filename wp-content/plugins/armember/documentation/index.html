@@ -6,55 +6,67 @@
         <title>ReputeInfosystems | ARMember Documentation</title>
         <link rel="stylesheet" href="css/style.css" type="text/css" media="screen, projection" />
         <link rel="stylesheet" href="css/lightbox.css" type="text/css" />
-        <script type="text/javascript" src="js/jquery-1.7.1.js"></script>
         <script type="text/javascript">
-            var amountScrolled = 460;
-            jQuery(window).scroll(function() {
-                if ( jQuery(window).scrollTop() > amountScrolled ) {
-                    jQuery('a.back-to-top').fadeIn('slow');
-                } else {
-                    jQuery('a.back-to-top').fadeOut('slow');
-                }
-            });
-            jQuery(function ($) {
-                jQuery('a.back-to-top').click(function() {
-                    jQuery('html, body').animate({
-                        scrollTop: 0
-                    }, 700);
-                    return false;
-                });
-                jQuery(document).on('click', '.panel', function(event) {
-                    event.preventDefault();
-                    jQuery('.panel').removeClass('active');
-                    jQuery('html,body').animate({scrollTop:0}, 'fast','swing');
-                    var id = this.hash;
-                    jQuery('#content').fadeOut('fast',function(){
-                       jQuery(this).html(jQuery(id).html()).fadeIn();
-                    });
-                    jQuery('.sidebar_links_wrapper').find('a[href="'+id+'"]').addClass('active');
-                });
-                jQuery("#menu_toggle").click(function(){
-                    jQuery("body").toggleClass("nav_open");
-                }); 
-                jQuery("#overlay").click(function(){
-                    jQuery("body").toggleClass("nav_open");
-                });
-                if (window.location.hash) {
-                    jQuery('.sidebar_links_wrapper').find('a[href="'+window.location.hash+'"]').trigger('click');
-                } else {
-                    jQuery('.sidebar_links_wrapper').find('a[href="#intro"]').trigger('click');
-                }
-            });
-            function set_min_height(){
-                var minheight = jQuery(window).height();
-                jQuery(".main_wrap").css('min-height', minheight);
-            }
-            jQuery(window).load(function () {
-                set_min_height();
-            });
-            jQuery(window).resize(function () {
-                set_min_height();
-            });
+          document.addEventListener("DOMContentLoaded", () => {
+              const body = document.body;
+              const mainWrap = document.querySelector(".main_wrap");
+              const backToTop = document.querySelector("a.back-to-top");
+              const content = document.querySelector("#content");
+
+              // 1. Min-height handling
+              const setMinHeight = () => {
+                  if (mainWrap) mainWrap.style.minHeight = window.innerHeight + "px";
+              };
+              window.addEventListener("load", setMinHeight);
+              window.addEventListener("resize", setMinHeight);
+
+              window.addEventListener("scroll", () => {
+                  if (!backToTop) return;
+                  if (window.scrollY > 460) {
+                      backToTop.style.opacity = "1";
+                      backToTop.style.visibility = "visible";
+                  } else {
+                      backToTop.style.opacity = "0";
+                      backToTop.style.visibility = "hidden";
+                  }
+              });
+
+              backToTop?.addEventListener("click", (e) => {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+              });
+
+              document.querySelectorAll("#menu_toggle, #overlay").forEach(el => {
+                  el.addEventListener("click", () => body.classList.toggle("nav_open"));
+              });
+
+              document.addEventListener("click", (e) => {
+                  const panel = e.target.closest(".panel");
+                  if (!panel) return;
+                  
+                  e.preventDefault();
+                  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+
+                  const id = panel.hash;
+                  const targetHtml = document.querySelector(id)?.innerHTML;
+
+                  if (content && targetHtml) {
+                      content.style.opacity = "0";
+                      setTimeout(() => {
+                          content.innerHTML = targetHtml;
+                          content.style.opacity = "1";
+                      }, 150);
+                  }
+
+                  document.querySelectorAll(".sidebar_links_wrapper a").forEach(a => {
+                      a.classList.toggle("active", a.getAttribute("href") === id);
+                  });
+              });
+
+              const initialHash = window.location.hash || "#intro";
+              document.querySelector(`.sidebar_links_wrapper a[href="${initialHash}"]`)?.click();
+          });
         </script>
         </head>
         <body>
@@ -212,9 +224,9 @@
             </div>
     <div id="content">
               <div>
-        <h1>ARMember - Exclusive Wordpress Membership Plugin ( Version: 7.1)</h1>
+        <h1>ARMember - Exclusive Wordpress Membership Plugin ( Version: 8.2) </h1>
         <div class="card">
-                  <p><span class="icon_clock"></span><strong>Created:</strong> 31/01/2026</p>
+                  <p><span class="icon_clock"></span><strong>Created:</strong> 25/11/2026</p>
                   <p><span class="icon_by"></span><strong>By:</strong>&nbsp;<a href="http://www.reputeinfosystems.com" target="_blank">Repute Infosystems</a> </p>
                   <p><span class="icon_email"></span><strong> Email: </strong><a href="mailto:info@reputeinfosystems.com">info@reputeinfosystems.com</a></p>
                   <hr>
@@ -276,9 +288,9 @@
             </div>
     <div class="nonecontent" style="display: none;">
               <div id="intro">
-        <h1>ARMember - Exclusive Wordpress Membership Plugin ( Version: 7.1 )</h1>
+        <h1>ARMember - Exclusive Wordpress Membership Plugin ( Version: 8.2 )</h1>
         <div class="card">
-                  <p><span class="icon_clock"></span><strong>Created:</strong> 31/01/2026</p>
+                  <p><span class="icon_clock"></span><strong>Created:</strong> 25/11/2026</p>
                   <p><span class="icon_by"></span><strong>By:</strong>&nbsp;<a href="http://www.reputeinfosystems.com" target="_blank">Repute Infosystems</a> </p>
                   <p><span class="icon_email"></span><strong> Email: </strong><a href="mailto:info@reputeinfosystems.com">info@reputeinfosystems.com</a></p>
                   <hr>
@@ -1103,7 +1115,7 @@
                     </li>
             <li>
                       <h4>Set Password available in Import File:</h4>
-                      <p>You can set same user password from the import file. But your file must have column name as: <strong>“user_pass”</strong>. Otherwise this option will not work.</p>
+                      <p>You can set same user password from the import file. But your file must have column name as: <strong>"user_pass"</strong>. Otherwise this option will not work.</p>
                     </li>
           </ul>
                   <p class="doc_image"> <img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/import-user-details.webp" alt="ARMember Import Time Password Setting"/> </p>
@@ -2897,7 +2909,7 @@
           <li>
                     <h4>Target Users</h4>
                     <p>You can apply restriction to Loggedin user, non-loggedin user, all created plan in your system.</p>
-                    <p>If no option is selected then restriction type will be apply for “Everyone”.</p>
+                    <p>If no option is selected then restriction type will be apply for "Everyone".</p>
                   </li>
         </ul>
                 <p class="alert alert_info"><i class="ts_icon ts_icon_info_circle"></i><strong>WARNING:</strong> Partial Content Locker will not work when current logged in user is Administrator. As Administrators do have full access to all content.</p>
@@ -3462,7 +3474,7 @@
         <h1>Profiles & Directories</h1>
         <div class="card">
                   <p class="alert alert_error"><i class="ts_icon ts_icon_info_circle"></i>Profiles & Directories section will only available if you activate <strong>Social Feature</strong> from <strong>Add-ons</strong>.</p>
-                  <p class="doc_image"><a href="https://www.armemberplugin.com/doc_images/ARMember_addons_social_feature.webp" rel="lightbox"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/ARMember_addons_social_feature.webp" alt="ARMember - Social Feature" title="ARMember - Social Feature"/></a></p>
+                  <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/armember_social_feature_addon.webp" alt="ARMember - Social Feature" title="ARMember - Social Feature"/></p>
                   <p>ARMember gives you facility to create & manage <code>Profile Templates</code> & <code>Member Directory Templates</code> for front-end with customizable options.</p>
                   <p><a class="panel" href="#profile_templates">More about profile templates</a></p>
                   <p><a class="panel" href="#directory_templates">More about directory templates</a></p>
@@ -3477,51 +3489,72 @@
             <h5>Directory Shortcode:</h5>
             <pre><code>[arm_template type='directory' id='2']</code></pre>
           </div>
-                  <hr>
-                  <h3>Members Directory Templates</h3>
-                  <p>You can add directory templates as many as you want, by clicking on <strong>Add Template</strong> box.</p>
-                  <p>You can <code>Preview</code>, <code>Edit Template Options</code> & <code>Delete Template</code> from here. You will find those options by hovering on specific template.</p>
-                  <ul>
-            <li>
-                <h4>Add Template</h4>
-                <p>You can add directory template by clicking on <strong>Add Template</strong> box in <strong>Members Directory Templates</strong> section.</p>
-                <p class="doc_image"><a href="https://www.armemberplugin.com/doc_images/ARMember_add_directory_template.webp" rel="lightbox"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/ARMember_add_directory_template.webp" alt="ARMember - Profile Directory" title="ARMember - Profile Directory"/></a></p>
-                <p>All options to set template are dynamic. You can set by your own that whether you want to display Administrator Users, display Member badges, Redirect To Author Archive Page, Hide empty fields, sorting option, search box etc.</p>
-
-                <p>If you enabled <code>hide empty fields</code> option then empty fields will not display in directory listing</p>
-
-                <p>Here you can select template layout from different template layouts. Also you can set color scheme, font setting & other options like whether to display member badges or not, display specific plan(s) members, which filters to display, pagination style & custom CSS.</p>
-                <p>Also, ARMember does provide a two types of searching facility. <code>Single Search Field</code> and <code>Multi Search Field</code>.</p>
-                <p>If you select <code>Single Search Field</code> then it will display only single textbox to searching result. and it will search the members based on single value matched as entered in textbox.</p>
-                <p class="doc_image"><a href="https://www.armemberplugin.com/doc_images/ARMember_single_field_search_directory.webp" rel="lightbox"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/ARMember_single_field_search_directory.webp" alt="ARMember - Profile Directory" title="ARMember - Profile Directory"/></a></p>
-                <p>If you select <code>Multi Search Field</code> then it will displays the list of selected fields to search the members with multiple value matched.</p>
-                <p class="doc_image"><a href="https://www.armemberplugin.com/doc_images/ARMember_multiple_field_search_directory.webp" rel="lightbox"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/ARMember_multiple_field_search_directory.webp" alt="ARMember - Profile Directory" title="ARMember - Profile Directory"/></a></p>
-                <p>You will get following search parameter options:</p>
-                <code>First Name (Selected by default)</code>,
-                <code>Last Name (Selected by default)</code>,
-                <code>Profile Display Name</code>,
-                <code>Username</code>,
-                <code>Email Address</code>,
-                <code>Gender</code>,
-                <code>Website (URL)</code>,
-                <code>Country/Region</code>,
-                <code>Biography</code>
-                <code>Textarea</code>,
-                <code>Radio Button</code>,
-                <code>Date</code>,
-                <code>Roles</code>.
-            </li>
-            <li>
-                <h4>Edit Template</h4>
-                <p>You can edit template options anytime from profile template listing. Hover on specific template & click on edit icon to edit template options to change settings.</p>
-            </li>
-            <li>
-                      <h4>Preview Template</h4>
-                      <p>You can have preview of template to see how template will look in front-end. Also you can check responsive view of template. As you can see in below screenshot, responsive options are available in top belt.</p>
-                      <p class="doc_image"><a href="https://www.armemberplugin.com/doc_images/ARMember_Directory_preview.webp" rel="lightbox"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/ARMember_Directory_preview.webp" alt="ARMember - Profile Directory" title="ARMember - Profile Directory"/></a></p>
-                    </li>
+          <hr>
+          <h3>Members Directory Templates</h3>
+          
+          <p>You can create as many Member Directory templates as you need by clicking the <strong>Add Template</strong> box.</p>
+          
+          <p>From the Member Directory Templates listing, you can <code>Preview</code>, <code>Edit Template Options</code>, and <code>Delete Template</code>. Simply hover over a template to access these actions.</p>
+          
+          <ul>
+              <li>
+                  <h4>Add Template</h4>
+          
+                  <p>Click the <strong>Add Template</strong> box in the <strong>Members Directory Templates</strong> section to create a new Member Directory template.</p>
+          
+                  <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/armember_add_directory_template.webp" alt="ARMember - Member Directory Templates" title="ARMember - Member Directory Templates" /></p>
+          
+                  <p>ARMember provides <strong>8 professionally designed Member Directory templates</strong>. Choose the layout that best matches your website and customize it according to your requirements.</p>
+          
+                  <p>All template options are fully customizable. You can configure settings such as displaying Administrator users, displaying member badges, redirecting member names to the Author Archive page, hiding empty fields, enabling sorting options, displaying a search box, selecting membership plans, choosing filters, pagination style, color scheme, typography, and custom CSS.</p>
+          
+                  <p>If the <code>Hide Empty Fields</code> option is enabled, profile fields without any value will not be displayed in the Member Directory.</p>
+          
+                  <p>ARMember provides two search modes: <code>Single Search Field</code> and <code>Multi Search Field</code>.</p>
+          
+                  <p>When <code>Single Search Field</code> is selected, a single search box is displayed. Members are searched using the entered keyword across the configured searchable fields.</p>
+          
+                  <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/armember_single_field_directory_search.webp" alt="ARMember - Single Search Field" title="ARMember - Single Search Field" /></p>
+          
+                  <p>When <code>Multi Search Field</code> is selected, multiple search fields are displayed, allowing visitors to search members using multiple search criteria.</p>
+          
+                  <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/armember_multiple_field_directory_search.webp" alt="ARMember - Multi Search Field" title="ARMember - Multi Search Field" /></p>
+          
+                  <p>The available search parameters include:</p>
+          
+                  <p>
+                      <code>First Name (Selected by default)</code>,
+                      <code>Last Name (Selected by default)</code>,
+                      <code>Profile Display Name</code>,
+                      <code>Username</code>,
+                      <code>Email Address</code>,
+                      <code>Gender</code>,
+                      <code>Website (URL)</code>,
+                      <code>Country/Region</code>,
+                      <code>Biography</code>,
+                      <code>Textarea</code>,
+                      <code>Radio Button</code>,
+                      <code>Date</code>,
+                      <code>Roles</code>.
+                  </p>
+              </li>
+          
+              <li>
+                  <h4>Edit Template</h4>
+          
+                  <p>You can edit a Member Directory template at any time. Hover over the desired template and click the <strong>Edit</strong> icon to modify its settings.</p>
+              </li>
+          
+              <li>
+                  <h4>Preview Template</h4>
+          
+                  <p>Use the <strong>Preview</strong> option to see how the Member Directory will appear on the front end before publishing it. You can also preview the responsive layout for desktop, tablet, and mobile devices.</p>
+          
+                  <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/armember_directory_preview.webp" alt="ARMember - Directory Preview" title="ARMember - Directory Preview" /></p>
+              </li>
           </ul>
-                </div>
+          
+          </div>
       </div>
 
 
@@ -3642,7 +3675,7 @@
       <div id="socail_profile_fields">
         <h1>Social Profile Fields</h1>
         <div class="card">
-                  <p>This option will be enabled if “Social Feature inbuilt module of ARMember is activated.”</p>
+                  <p>This option will be enabled if "Social Feature inbuilt module of ARMember is activated."</p>
                   <p class="alert alert_info"><i class="ts_icon ts_icon_info_circle"></i>This Feature is not related to Social Signin/Connect. This will provide fields for signup forms and Edit Profile forms.</p>
                   <p>When you enable Social Feature add-on, you will find one option in Registration/Signup from Editor shown in following image.</p>
                   <p class="doc_image"><img loading="lazy" src="https://www.armemberplugin.com/doc_images/v7/ARMember_Social_fields.webp" alt="ARMember - ARMember Social fields" title="ARMember - ARMember Social fields"/></p>
@@ -5861,7 +5894,122 @@
   <div id="changelog">
   <h1>Changelog</h1>
   <div class="card">
-    <h2>Version 7.1 (31 January, 2026)</h2>
+  	<h2>Version 8.2 (25 November, 2026)</h2>
+    <ul>
+		<li>Added: AI integration support through the WordPress Abilities API.</li>
+		<li>Added: Sorting of Member Directory by Custom Fields (First Name, Last Name, Email, etc.).</li>
+		<li>Added: Manage Members filter to list members without a membership plan.</li>
+		<li>Fixed: The correct form shown when a password reset link is invalid or expired.</li>
+		<li>Minor bug fixes and improvements.</li>
+	</ul>
+  	<h2>Version 8.1.1 (06 November, 2026)</h2>
+    <ul>
+		<li>Minor bug fixes.</li>
+	</ul>
+  	<h2>Version 8.1 (05 November, 2026)</h2>
+    <ul>
+		<li>Added: One-click option to reset test data, including members, transactions, and logs, without affecting existing settings.</li>
+		<li>Added: Option to restart invoice numbering from 1 during data reset.</li>
+		<li>Minor bug fixes and improvements.</li>
+	</ul>
+  	<h2>Version 8.0 (30 October, 2026)</h2>
+    <ul>
+		<li>Added: Cancellation Feedback facility for canceling memberships by members.</li>
+		<li>Improved Database structure for better performance.</li>
+		<li>Minor bug fixes.</li>
+	</ul>
+  	<h2>Version 7.9.1 (08 October, 2026)</h2>
+    <ul>
+		<li>Security & stability improvements.</li>
+	</ul>
+    <h2>Version 7.9 (06 October, 2026)</h2>
+    <ul>
+      <li>Added: Facility to customize the WordPress login page Logo and Base Color.</li>
+      <li>Added: Ability to enter Transaction ID and Subscription ID when adding a manual payment from the Admin Panel.</li>
+	  <li>Improved: Spam protection mechanism for better security and reliability.</li>
+	  <li>Improved: Purchase Membership with WooCommerce integration.</li>
+	  <li>Bug Fixes & Improvements.</li>
+    </ul>
+    <h2>Version 7.8.2 (22 September, 2026)</h2>
+    <ul>
+      <li>Fixed security issue related to the Avatar and Profile Cover fields.</li>
+      <li>Fixed minor bugs.</li>
+    </ul>
+    <h2>Version 7.8.1 (15 September, 2026)</h2>
+    <ul>
+      <li>Improved: Stripe Payment Failed Webhook Handling.</li>
+      <li>Minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.8 (27 August, 2026)</h2>
+    <ul>
+      <li>Added Support for Wordfence passkey through ARMember Login Form.</li>
+      <li>Improved: Performance and Speed Optimization.</li>
+      <li>Fixed: Issue with the Renew Membership plan button.</li>
+      <li>Fixed: Member Directory hides empty fields for radio and checkbox fields.</li>
+      <li>Minor bug fixes and improvements.</li>
+    </ul>
+    <h2>Version 7.7 (07 August, 2026)</h2>
+    <ul>
+      <li>Added 2 new Member Directory templates with modern and flexible layouts.</li>
+      <li>Enhanced existing Member Directory templates with an improved design and user experience.</li>
+      <li>Minor bug fixes and improvements.</li>
+    </ul>
+    <h2>Version 7.6 (06 July, 2026)</h2>
+    <ul>
+      <li>Added Support for ARMember Locker Addon.</li>
+      <li>Added Support for ARMember Membership Retention Addon.</li>
+	  <li>Updated: Oxygen builder integration support.</li>
+      <li>Fixed: Added compatibility with Wordfence reCAPTCHA for login security.</li>
+      <li>Fixed: Minor design issue of WP Editor and Password field hide/show icon.</li>
+      <li>Other minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.5 (02 June, 2026)</h2>
+    <ul>
+      <li>Added Support for the ARMember Stripe Advanced Checkout Addon.</li>
+      <li>Added Support for the ARMember Math Captcha Addon.</li>
+      <li>Improved: Compatibility with WordPress 7.0</li>
+      <li>Other minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.4 (15 May, 2026)</h2>
+    <ul>
+      <li>Added "Back" link in the Member Panel when renewing Membership Plan.</li>
+      <li>Added "Back" link in the Member Panel when renewing Paid Post Plan.</li>
+      <li>Added Support for the Turnstile Captcha Addon</li>
+      <li>Improved: Authorize.Net Payment gateway recurring payment receive action for the new account.</li>
+      <li>Improved: Default Invoice Template.</li>
+      <li>Fixed: Member Panel display data issue.</li>
+	    <li>Other minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.3.2 (18 April, 2026)</h2>
+    <ul>
+	    <li>Minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.3.1 (15 April, 2026)</h2>
+    <ul>
+	    <li>Improved: front-end Member Panel.</li>
+      <li>Fixed: RTL issues for Member Panel.</li>
+      <li>Other minor bug fixes.</li>
+    </ul>
+  	<h2>Version 7.3 (31 March, 2026)</h2>
+    <ul>
+      <li>Added a New 'Member Panel' for the members.</li>
+	    <li>Added New Facility to Color Customization for Member Panel Appearance.</li>
+	    <li>Improved: Setup wizard for new installation.</li>
+	    <li>Improved: ARMember Metaboxes design.</li>
+	    <li>Improved: Content Access Rule page loader.</li>
+      <li>Other minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.2 (23 February, 2026)</h2>
+    <ul>
+      <li>Added a Facility to manage and sort columns on the Admin Panel Manage Members page.</li>
+      <li>Improved: Assign paid post to member from Membership Plan while importing members.</li>
+      <li>Improved: Assign paid post to member while purchasing a Membership Plan using API Service.</li>
+      <li>Admin Panel on the Manage Members page -> Other Details improved grid listing.</li>
+      <li>Fix: Single checkbox field not saving properly for Add/Edit Member page.</li>
+      <li>Fix: Drip rule page loader position issue.</li>
+      <li>Other minor bug fixes.</li>
+    </ul>
+    <h2>Version 7.1 (02 February, 2026)</h2>
     <ul>
 	  <li>Improved ARMember Admin panel UI.</li>
       <li>Other minor bug fixes.</li>

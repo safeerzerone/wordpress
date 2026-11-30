@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_access_rules'))
 {
 	class ARM_access_rules
@@ -15,10 +17,10 @@ if (!class_exists('ARM_access_rules'))
 			
 			/* Post Meta Box Functions */
 			add_action('arm_add_meta_boxes', array($this, 'arm_add_meta_boxes_access_rules'), 10, 3);
-                        add_action('wp_insert_post', array($this, 'arm_insert_new_post_action'), 10, 3);
-                        //add_action('save_post', array($this, 'arm_save_post_rules'), 20, 3);
-                        add_action('created_term', array($this, 'arm_created_term_rules'), 10, 3);
-                        add_action('arm_reactivate_plugin',array($this,'arm_install_plugin_data_reactivation'),1000);
+			add_action('wp_insert_post', array($this, 'arm_insert_new_post_action'), 10, 3);
+			//add_action('save_post', array($this, 'arm_save_post_rules'), 20, 3);
+			add_action('created_term', array($this, 'arm_created_term_rules'), 10, 3);
+			add_action('arm_reactivate_plugin',array($this,'arm_install_plugin_data_reactivation'),1000);
             add_filter( 'get_post_metadata', array( $this, 'get_post_meta' ), 11, 4 );
         }
 
@@ -47,14 +49,14 @@ if (!class_exists('ARM_access_rules'))
 		{
 			global $wpdb, $ARMember, $arm_global_settings;
 			$default_access_rules = get_option('arm_default_rules');
-			$default_access_rules = maybe_unserialize($default_access_rules);
+			$default_access_rules = arm_maybe_unserialize($default_access_rules);
 			return $default_access_rules;
 		}
 		function arm_update_default_access_rules()
 		{
 			global $wpdb, $ARMember, $arm_global_settings, $arm_access_rules;
 			$posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data'), $_POST ); //phpcs:ignore
-			$response = array('type' => 'error', 'msg' => esc_html__('There is an error while updating access rules, please try again.', 'ARMember'));
+			$response = array('type' => 'error', 'msg' => esc_html__('Failed to update the access rules. Please try again', 'ARMember'));
 			$arm_default_rules = array();
 			$arm_default_rules['arm_allow_content_listing'] = 0;
 			if (!empty($posted_data['arm_default_rules'])) {
@@ -99,7 +101,7 @@ if (!class_exists('ARM_access_rules'))
             			else {
             				$arm_default_rules_rtype = $posted_data['arm_default_rules'][$rtype];
             			}
-				$arm_default_rules[ $rtype ] = $arm_default_rules_rtype; //phpcs:ignore
+						$arm_default_rules[ $rtype ] = $arm_default_rules_rtype; //phpcs:ignore
             		}
             		else if(empty($posted_data['arm_default_restriction_option'][$rtype]))
             		{
@@ -109,8 +111,10 @@ if (!class_exists('ARM_access_rules'))
             }
 
             //$arm_default_rules = maybe_serialize($arm_default_rules);
+
+			$arm_default_rules = apply_filters( 'arm_before_update_default_rules', $arm_default_rules, $posted_data ); //phpcs:ignore
             update_option('arm_default_rules', $arm_default_rules);
-            $response = array('type' => 'success', 'msg' => esc_html__('Default Rules Saved Successfully.', 'ARMember'));
+            $response = array('type' => 'success', 'msg' => esc_html__('Default rules saved successfully.', 'ARMember'));
 			if (isset($posted_data['action']) && $posted_data['action'] == 'arm_update_default_access_rules') {
 				echo json_encode($response);
 				die();
@@ -151,7 +155,7 @@ if (!class_exists('ARM_access_rules'))
 				}
 			}
 			/* Navigation Menus */
-			$menus = get_terms('nav_menu', array('hide_empty' => true));
+			$menus = get_terms('nav_menu', array('hide_empty' => true)); //phpcs:ignore --Reason get_terms is used to fetch nav_menu taxonomy terms
 			if (!empty($menus)) {
 				foreach ($menus as $menu) {
 					$rule_types['nav_menu'][$menu->slug] = $menu->name;
@@ -168,7 +172,7 @@ if (!class_exists('ARM_access_rules'))
 		{
 			global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_subscription_plans;
 			$custom_rules = get_option('arm_custom_access_rules');
-			$custom_rules = maybe_unserialize($custom_rules);
+			$custom_rules = arm_maybe_unserialize($custom_rules);
 			if (!empty($option_name)) {
 				$custom_rules = isset($custom_rules[$option_name]) ? $custom_rules[$option_name] : array();
 			}
@@ -263,9 +267,9 @@ if (!class_exists('ARM_access_rules'))
 							$findInSet = array();
 							foreach ($planArr as $pid) {
 								if ($protection == '0') {
-									$findInSet[] = " NOT FIND_IN_SET($pid, PM2.`meta_value`) ";
+									$findInSet[] = $wpdb->prepare(" NOT FIND_IN_SET(%d, PM2.`meta_value`) ", $pid); //phpcs:ignore --Reason $pid is a number
 								} else {
-									$findInSet[] = " FIND_IN_SET($pid, PM2.`meta_value`) ";
+									$findInSet[] = $wpdb->prepare(" FIND_IN_SET(%d, PM2.`meta_value`) ", $pid);
 								}
 							}
 							$findInSet = implode(' OR ', $findInSet);
@@ -502,15 +506,15 @@ if (!class_exists('ARM_access_rules'))
 			
 			$insert_meta_string = "";
             $arm_global_settings->arm_set_ini_for_access_rules();
-			set_time_limit(0);
+			set_time_limit(0); //phpcs:ignore --Reason: Preventing timeout issue
 			$arm_posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data'), $_POST ); //phpcs:ignore
 			$posted_data = (isset($_POST) && !empty($_POST)) ? $arm_posted_data : $posted_data;//phpcs:ignore
 			$response = array('status' => 'error', 'message' => esc_html__('Sorry, Something went wrong. Please try again.', 'ARMember'));
 			$rule_type = sanitize_text_field($posted_data['type']);
 			$type_slug = sanitize_text_field($posted_data['slug']);
-			$arm_rules = json_decode(stripslashes($posted_data['form_data']));
+			$arm_rules = json_decode(wp_unslash($posted_data['form_data']));
 
-			$arm_original_rules = json_decode(stripslashes($posted_data['form_data_original']));
+			$arm_original_rules = json_decode(wp_unslash($posted_data['form_data_original']));
 
 			if (!empty($arm_rules))
 			{
@@ -559,7 +563,7 @@ if (!class_exists('ARM_access_rules'))
 								{
 									$update_main_protection_meta[] = $item_id;
 									$remove_all_plan[]             = $item_id;
-									$insert_plan[]                 = "('" . $item_id . "','arm_access_plan','0')";
+									$insert_plan[]                 = "('" . intval( $item_id ) . "','arm_access_plan','0')";
 								}
 							}
 							else
@@ -583,7 +587,7 @@ if (!class_exists('ARM_access_rules'))
 								{
 									if ($rule_type == 'post_type' || $rule_type == 'nav_menu')
 									{
-										$insert_protection_meta[] = "('".$item_id."','arm_access_plan','0')";
+										$insert_protection_meta[] = "('". intval($item_id) ."','arm_access_plan','0')";
 									}
 									
 								}
@@ -602,11 +606,11 @@ if (!class_exists('ARM_access_rules'))
 								{
 									if($value > 0 || $value == '-2')
 									{
-									if(!in_array($value,$original_plan_arr))
-									{
-									    
-											$insert_plan[] = "('" . $item_id . "','arm_access_plan','" . intval( $value ) . "')";
-									}
+										if(!in_array($value,$original_plan_arr))
+										{
+											
+											$insert_plan[] = "('" . intval( $item_id ) . "','arm_access_plan','" . intval( $value ) . "')";
+										}
 									}
 								}
 								
@@ -614,10 +618,10 @@ if (!class_exists('ARM_access_rules'))
 								{
 									if($value > 0 || $value == '-2')
 									{
-									if(!in_array($value,$myplans))
-									{
-											$remove_plan[] = " $item_id AND meta_key = 'arm_access_plan' AND meta_value = " . intval( $value );
-									}
+										if(!in_array($value,$myplans))
+										{
+											$remove_plan[] = " ".intval($item_id)." AND meta_key = 'arm_access_plan' AND meta_value = " . intval( $value );
+										}
 									}
 								}
 							}
@@ -635,12 +639,16 @@ if (!class_exists('ARM_access_rules'))
 					}
 					foreach($remove_plan as $key=>$value)
 					{
-						$del_query = $wpdb->query("Delete From ".$wpdb->prefix."postmeta where post_id = ".$value); //phpcs:ignore
+						$del_query = $wpdb->query( "DELETE FROM {$wpdb->prefix}postmeta WHERE post_id = ". $value );//phpcs:ignore
 					}
 
 					foreach($insert_protection_meta as $key=>$value)
 					{
-						$ins_query = $wpdb->query("Insert into ".$wpdb->prefix."postmeta (post_id,meta_key,meta_value) VALUES ".$value);//phpcs:ignore
+						$str = $value;
+
+						$row = explode("','", trim($str, "()'"));
+
+						$ins_query = $wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->prefix}postmeta (post_id, meta_key, meta_value) VALUES (%d, %s, %s)", $row[0], $row[1], $row[2] ) );//phpcs:ignore
 						
 					}
 					
@@ -697,7 +705,7 @@ if (!class_exists('ARM_access_rules'))
 					}
 					foreach($remove_plan as $key=>$value)
 					{
-						$del_query = $wpdb->query("Delete From ".$ARMember->tbl_arm_termmeta." where arm_term_id = ".$value); //phpcs:ignore --Reason: $ARMember->tbl_arm_termmeta is a table name
+						$del_query = $wpdb->query( "Delete From ".$ARMember->tbl_arm_termmeta." where arm_term_id = ".$value ); //phpcs:ignore --Reason: $ARMember->tbl_arm_termmeta is a table name
 					}
 					
 					foreach($update_main_protection_meta as $key=>$value)
@@ -807,11 +815,11 @@ if (!class_exists('ARM_access_rules'))
                      
                      $all_global_settings = $arm_global_settings->arm_get_all_global_settings();
                      $page_settings = $all_global_settings['page_settings'];
-                     $edit_profile_page_id = isset($page_settings['edit_profile_page_id']) ? $page_settings['edit_profile_page_id'] : 0;
+                     $member_panel_page_id = isset($page_settings['member_panel_page_id']) ? $page_settings['member_panel_page_id'] : 0;
                      $arm_redirection_settings['signup']['redirect_type'] = 'common';
                      $arm_redirection_settings['signup']['type'] = 'page';
                      
-                     $arm_redirection_settings['signup']['page_id'] = $edit_profile_page_id;
+                     $arm_redirection_settings['signup']['page_id'] = $member_panel_page_id;
                      $arm_redirection_settings['signup']['url'] = ARM_HOME_URL;
                      $arm_redirection_settings['signup']['refferel'] = ARM_HOME_URL; 
                    
@@ -820,7 +828,7 @@ if (!class_exists('ARM_access_rules'))
                        'url' => ARM_HOME_URL);
                     $arm_redirection_settings['login']['main_type'] = 'fixed';
                     $arm_redirection_settings['login']['type'] = 'page';
-                    $arm_redirection_settings['login']['page_id'] = $edit_profile_page_id;
+                    $arm_redirection_settings['login']['page_id'] = $member_panel_page_id;
                     $arm_redirection_settings['login']['url'] = ARM_HOME_URL;
                     $arm_redirection_settings['login']['refferel'] = ARM_HOME_URL;
                     $arm_redirection_settings['login']['conditional_redirect'][] = array('plan_id' => 0,
@@ -838,7 +846,7 @@ if (!class_exists('ARM_access_rules'))
                     $redirection_settings['setup']['default'] = ARM_HOME_URL;
                        
                         $arm_redirection_settings['social']['type'] = 'page';
-                        $arm_redirection_settings['social']['page_id'] = $edit_profile_page_id;
+                        $arm_redirection_settings['social']['page_id'] = $member_panel_page_id;
                         $arm_redirection_settings['social']['url'] = ARM_HOME_URL;
                         $arm_redirection_settings['default_access_rules']['logged_in']['type'] =  'home';
                         $arm_redirection_settings['default_access_rules']['blocked']['type'] =  'home';
@@ -880,7 +888,7 @@ if (!class_exists('ARM_access_rules'))
 							if( !empty($item_plans) ){
 								foreach( $item_plans as $key => $new_plan ){
 									/* Check if post meta already exists with plan */
-									$check_exists_post_meta = $wpdb->get_results($wpdb->prepare("SELECT COUNT(*) as total FROM `".$wpdb->prefix."postmeta` WHERE post_id = %d AND meta_key = %s AND meta_value = %d",$item_id,'arm_access_plan',$new_plan));
+									$check_exists_post_meta = $wpdb->get_results($wpdb->prepare("SELECT COUNT(*) as total FROM `".$wpdb->prefix."postmeta` WHERE post_id = %d AND meta_key = %s AND meta_value = %d",$item_id,'arm_access_plan',$new_plan)); //phpcs:ignore --Reason $wpdb->prefix.postmeta is a table name
 									if( $check_exists_post_meta[0]->total > 0 ){
 										/* Do Nothing */
 									} else {
@@ -1000,7 +1008,7 @@ if (!class_exists('ARM_access_rules'))
             $taxonomies = get_taxonomies($taxo_args, 'object');
             if (!empty($taxonomies)) {
                 foreach ($taxonomies as $tax) {
-                        $terms = get_terms($tax->name, array('hide_empty' => false));
+                        $terms = get_terms($tax->name, array('hide_empty' => false)); //phpcs:ignore --Reason: get_terms is used to fetch all terms of taxonomy
                         if (!empty($terms)) {
                             foreach ($terms as $term) {
                                 if (!get_arm_term_meta($term->term_id, 'arm_protection', true)) {
@@ -1228,7 +1236,7 @@ if (!class_exists('ARM_access_rules'))
 						$wpdb->query( $wpdb->prepare("DELETE FROM `".$wpdb->prefix."postmeta` WHERE post_id = %d AND meta_key IN (%s,%s)",$post_id,'arm_protection','arm_access_plan') ); //phpcs:ignore
 					}
 				}
-				if (!isset($posted_data['arm_rule']) && ( empty($_REQUEST['page']) || (!empty($_REQUEST['page']) && ($_REQUEST['page'] != "pmxi-admin-import")) ) && (empty($posted_data['fetch_attachments']))) {
+				if (!isset($posted_data['arm_rule']) && ( empty($_REQUEST['page']) || (!empty($_REQUEST['page']) && ($_REQUEST['page'] != "pmxi-admin-import")) ) && (empty($posted_data['fetch_attachments']))) { //phpcs:ignore
 					//Special condition for WP All Import plugin.
 					return;
 				}
@@ -1251,7 +1259,7 @@ if (!class_exists('ARM_access_rules'))
 				$plans = apply_filters( 'arm_modify_restriction_plans_outside', $plans, $post_id );
 
 
-				if((!empty($_REQUEST['page']) && ($_REQUEST['page'] == "pmxi-admin-import")) || !empty($posted_data['fetch_attachments']))
+				if((!empty($_REQUEST['page']) && ($_REQUEST['page'] == "pmxi-admin-import")) || !empty($posted_data['fetch_attachments'])) //phpcs:ignore
 				{
 					$default_rules_post_post_type = !empty($default_rules[$post->post_type]) ? $default_rules[$post->post_type] : array();
 					if(!empty($default_rules_post_post_type))

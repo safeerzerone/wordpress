@@ -1,13 +1,15 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_manage_coupons, $arm_payment_gateways, $arm_subscription_plans;
 $globals_settings = $arm_global_settings->arm_get_all_global_settings();
 $global_currency = $arm_payment_gateways->arm_get_global_currency();
-$period_type = 'daterange';
+$period_type = 'unlimited';
 
 $action = 'add_coupon';
 
 
-if (isset($_REQUEST['arm_action']) && isset($_REQUEST['coupon_eid']) && $_REQUEST['coupon_eid'] != '') {
+if (isset($_REQUEST['arm_action']) && isset($_REQUEST['coupon_eid']) && $_REQUEST['coupon_eid'] != '') { //phpcs:ignore
     $form_mode = esc_html__('Edit Coupon', 'ARMember');
 } else {
     $form_mode = esc_html__('Add Coupon', 'ARMember');
@@ -37,8 +39,8 @@ $setact = $arm_members_activity->$check_sorting();
         $c_label='';
         $c_data='';
         $arm_coupon_type = 1;
-        if (isset($_REQUEST['arm_action']) && isset($_REQUEST['coupon_eid']) && $_REQUEST['coupon_eid'] != '') {
-            $cid = intval($_REQUEST['coupon_eid']);
+        if (isset($_REQUEST['arm_action']) && isset($_REQUEST['coupon_eid']) && $_REQUEST['coupon_eid'] != '') { //phpcs:ignore
+            $cid = intval($_REQUEST['coupon_eid']); //phpcs:ignore
             $result = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_coupons . "` WHERE `arm_coupon_id`=%d",$cid) ); //phpcs:ignore --Reason $ARMember->tbl_arm_coupons is a table name
             $c_data=$result;
             $c_id = $result->arm_coupon_id;
@@ -61,7 +63,7 @@ $setact = $arm_members_activity->$check_sorting();
             $period_type = (!empty($result->arm_coupon_period_type)) ? $result->arm_coupon_period_type : 'daterange';
             $arm_coupon_type = isset($result->arm_coupon_type) ? $result->arm_coupon_type : 1;
             $edit_mode = true;
-            $today = date('Y-m-d H:i:s');
+            $today = current_time('mysql'); //phpcs:ignore
             $action = 'edit_coupon';
             if ($today > $c_sdate) {
                 $sdate_status = $readonly;
@@ -74,7 +76,7 @@ $setact = $arm_members_activity->$check_sorting();
             $coupon_status = 1;
             $c_allow_trial = 0;
             $c_coupon_on_each_subscriptions = 0;
-            $c_type = 'fixed';
+            $c_type = 'percentage';
             $edit_mode = false;
             $sdate_status = '';
             $c_subs = array();
@@ -96,12 +98,12 @@ $setact = $arm_members_activity->$check_sorting();
                     <tr class="form-field form-required arm_width_100_pct arm_coupon_code_row">
                         <th class="arm_padding_top_24"><label class="arm-black-350 arm_font_size_16"><?php esc_html_e('Coupon Code', 'ARMember'); ?></label></th>
                         <td class="arm_padding_bottom_0">
-                            <input type="text" <?php echo $sdate_status; ?> id="arm_coupon_code" name="arm_coupon_code" class="arm_coupon_input_fields <?php echo (($edit_mode != true || $sdate_status=='') ? 'arm_coupon_code_input_field' : '') ?>" value="<?php echo (!empty($c_code) ? esc_html(stripslashes( esc_attr($c_code))) : ''); //phpcs:ignore?>" data-msg-required="<?php esc_attr_e('Generate Coupon Code.', 'ARMember'); ?>" required />
+                            <input type="text" <?php echo $sdate_status; ?> id="arm_coupon_code" name="arm_coupon_code" class="arm_coupon_input_fields <?php echo (($edit_mode != true || $sdate_status=='') ? 'arm_coupon_code_input_field' : '') ?>" value="<?php echo (!empty($c_code) ? esc_html(wp_unslash( esc_attr($c_code))) : ''); //phpcs:ignore ?>" data-msg-required="<?php esc_attr_e('Generate Coupon Code.', 'ARMember'); ?>" required />
                             <?php if ($sdate_status == '') : ?>
-                                <button id="arm_generate_coupon_code" class="arm_button armemailaddbtn arm_font_size_16" onclick="generate_code()" type="button"><?php esc_html_e('Generate Coupon Code', 'ARMember'); ?></button>&nbsp;<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore?>" id="arm_generate_coupon_img" class="arm_submit_btn_loader" style="top:5px;display:none;<?php echo (is_rtl()) ? 'right:5px;' : 'left:5px;'; ?>" width="20" height="20" />
+                                <button id="arm_generate_coupon_code" class="arm_button armemailaddbtn arm_font_size_16" onclick="generate_code()" type="button"><?php esc_html_e('Generate Coupon Code', 'ARMember'); ?></button>&nbsp;<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore ?>" id="arm_generate_coupon_img" class="arm_submit_btn_loader" style="top:5px;display:none;<?php echo (is_rtl()) ? 'right:5px;' : 'left:5px;'; ?>" width="20" height="20" />
                             <?php endif; ?>
                             <?php if ($edit_mode == TRUE && $sdate_status != '') { ?>
-                                <i class="arm_helptip_icon armfa armfa-question-circle" title="<?php esc_attr_e("Coupon code can't be changed, Because its usage has been started.", 'ARMember'); ?>"></i>
+                                <i class="arm_helptip_icon armfa armfa-question-circle" title="<?php esc_attr_e("Coupon code cannot be changed because it is already in use.", 'ARMember'); ?>"></i>
                             <?php } ?>
                         </td>
                     </tr>
@@ -113,7 +115,7 @@ $setact = $arm_members_activity->$check_sorting();
                 <div class="armclear"></div>
                 <!--<div class="arm_divider"></div>-->
                 <div class="arm_submit_btn_container">
-                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore?>" id="arm_loader_img_bulk_coupon_field" class="arm_loader_img arm_submit_btn_loader" style=" <?php echo (is_rtl()) ? '' : 'top: 12px; float:left'; ?>;display: none; left:77%" width="20" height="20" />
+                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore ?>" id="arm_loader_img_bulk_coupon_field" class="arm_loader_img arm_submit_btn_loader" style=" <?php echo (is_rtl()) ? '' : 'top: 12px; float:left'; ?>;display: none; left:77%" width="20" height="20" />
 
                     <?php if (!$edit_mode) { ?>
                         <input type="hidden" name="op_type" id="form_type" value="add" />

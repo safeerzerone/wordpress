@@ -45,7 +45,7 @@ class ARM_VCExtend {
         if (!empty($arm_forms)) {
             foreach ($arm_forms as $_form) {
                 if ($_form['arm_form_type'] == 'edit_profile') {
-                    $armFormList[ strip_tags(stripslashes($_form['arm_form_label'])) . ' (ID: ' . $_form['arm_form_id'] . ')' ] =  $_form['arm_form_id'];
+                    $armFormList[ strip_tags(wp_unslash($_form['arm_form_label'])) . ' (ID: ' . $_form['arm_form_id'] . ')' ] =  intval($_form['arm_form_id']); //phpcs:ignore
                 }
             }
         }
@@ -131,7 +131,7 @@ class ARM_VCExtend {
         $all_plans = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');
         if(!empty($all_plans)){
             foreach($all_plans as $plan){
-                $arm_planlist[ stripslashes($plan['arm_subscription_plan_name']) ] = $plan['arm_subscription_plan_id'];
+                $arm_planlist[ wp_unslash($plan['arm_subscription_plan_name']) ] = $plan['arm_subscription_plan_id'];
             }
         }
             
@@ -208,7 +208,7 @@ class ARM_VCExtend {
         $all_roles = $arm_global_settings->arm_get_all_roles();
         if (!empty($all_roles)){
             foreach ($all_roles as $role_key => $role_name){
-                $armRolesList[ esc_html(stripslashes($role_name)) ] = esc_attr($role_key);
+                $armRolesList[ esc_html(wp_unslash($role_name)) ] = esc_attr($role_key);
             }
         }
 

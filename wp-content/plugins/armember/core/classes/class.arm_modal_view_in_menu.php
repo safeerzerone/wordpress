@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_modal_view_in_menu'))
 {
     class ARM_modal_view_in_menu
@@ -11,7 +13,7 @@ if (!class_exists('ARM_modal_view_in_menu'))
 			$all_parent_array = array();
 
             add_action( 'admin_head-nav-menus.php', array($this, 'arm_add_nav_menu_metabox'), 10 );
-            if( !isset($_GET['uxb_iframe'] ) ){
+            if( !isset($_GET['uxb_iframe'] ) ){ //phpcs:ignore
                 add_filter('wp_nav_menu',array($this,'arm_wp_loaded_walker_menu'),10,2);
             }
 			
@@ -169,7 +171,7 @@ if (!class_exists('ARM_modal_view_in_menu'))
             /**
              * Allow logout without confirmation
              */
-            if ($action == "log-out" && !isset($_GET['_wpnonce'])) {
+            if ($action == "log-out" && !isset($_GET['_wpnonce'])) { //phpcs:ignore
                 $redirect_to = ARM_HOME_URL;
                 $location = str_replace('&amp;', '&', wp_logout_url($redirect_to));
                 wp_safe_redirect($location);
@@ -178,9 +180,9 @@ if (!class_exists('ARM_modal_view_in_menu'))
         }
         function logout_from_menu_link()
         {
-            $arm_action = isset($_REQUEST['arm_action']) ? sanitize_text_field( $_REQUEST['arm_action'] ) : '';
-            $redirect_to = isset($_REQUEST['redirect_to']) ? esc_url_raw( $_REQUEST['redirect_to'] ) : ARM_HOME_URL;
-            $arm_wpnonce  = isset( $_REQUEST['arm_wpnonce'] ) ? sanitize_text_field($_REQUEST['arm_wpnonce']) : '';
+            $arm_action = isset($_REQUEST['arm_action']) ? sanitize_text_field( $_REQUEST['arm_action'] ) : ''; //phpcs:ignore
+            $redirect_to = isset($_REQUEST['redirect_to']) ? esc_url_raw( $_REQUEST['redirect_to'] ) : ARM_HOME_URL; //phpcs:ignore
+            $arm_wpnonce  = isset( $_REQUEST['arm_wpnonce'] ) ? sanitize_text_field($_REQUEST['arm_wpnonce']) : ''; //phpcs:ignore
             if ($arm_action == "logout" && wp_verify_nonce( $arm_wpnonce, 'arm_wpnonce' ) ) {
                 //$location = wp_logout_url($redirect_to);
                 $redirect_to = str_replace('&amp;', '&', $redirect_to);
@@ -501,7 +503,7 @@ if (!class_exists('ARM_modal_view_in_menu'))
                 if (extension_loaded('mbstring')) {
                     @$dom->loadHTML(mb_convert_encoding($nav_menu, 'HTML-ENTITIES', 'UTF-8'));
                 } else {
-                    @$dom->loadHTML(htmlspecialchars_decode(utf8_decode(htmlentities($nav_menu, ENT_COMPAT, 'utf-8', false))));
+                    @$dom->loadHTML(htmlspecialchars_decode(utf8_decode(htmlentities($nav_menu, ENT_COMPAT, 'utf-8', false)))); //phpcs:ignore
                 }
                 $n = new DOMXPath($dom);
                 $new_menu = '';
@@ -598,11 +600,11 @@ if (!class_exists('ARM_modal_view_in_menu'))
         function arm_add_nav_menu_meta_box($menu_id, $menu_item_db_id, $args) {
             global $ARMember;
 
-            if (isset($_REQUEST['arm_is_hide_show_after_login'])) {
-                if (is_array($_REQUEST['arm_is_hide_show_after_login'])) {
-                    $custom_value = isset($_REQUEST['arm_is_hide_show_after_login'][$menu_item_db_id]) ? sanitize_text_field( $_REQUEST['arm_is_hide_show_after_login'][$menu_item_db_id] ) : 'always_show';
+            if (isset($_REQUEST['arm_is_hide_show_after_login'])) { //phpcs:ignore
+                if (is_array($_REQUEST['arm_is_hide_show_after_login'])) { //phpcs:ignore
+                    $custom_value = isset($_REQUEST['arm_is_hide_show_after_login'][$menu_item_db_id]) ? sanitize_text_field( $_REQUEST['arm_is_hide_show_after_login'][$menu_item_db_id] ) : 'always_show'; //phpcs:ignore
                     update_post_meta($menu_item_db_id, 'arm_is_hide_show_after_login', $custom_value);
-                    if (!empty($_REQUEST['arm_access_rule_menu']) && $custom_value == 'show_after_login') {                        
+                    if (!empty($_REQUEST['arm_access_rule_menu']) && $custom_value == 'show_after_login') { //phpcs:ignore
                         $menu_rules = isset($_REQUEST['arm_access_rule_menu'][$menu_item_db_id]) ? $_REQUEST['arm_access_rule_menu'][$menu_item_db_id] : array(); //phpcs:ignore
                         if (!empty($menu_rules) && count($menu_rules) > 0) {
                             delete_post_meta($menu_item_db_id, 'arm_protection');
@@ -621,7 +623,7 @@ if (!class_exists('ARM_modal_view_in_menu'))
                         delete_post_meta($menu_item_db_id, 'arm_protection');
                         delete_post_meta($menu_item_db_id, 'arm_access_plan');
                     }
-                    if (!isset($_REQUEST['arm_access_rule_menu'])) {
+                    if (!isset($_REQUEST['arm_access_rule_menu'])) { //phpcs:ignore
                         delete_post_meta($menu_item_db_id, 'arm_protection');
                         delete_post_meta($menu_item_db_id, 'arm_access_plan');
                     }
@@ -701,16 +703,16 @@ if (!class_exists('ARM_modal_view_in_menu'))
                         meta_box_html += '<label for="edit-menu-item-custom-[ARM_MENU_ITEM_ID]">';
                         meta_box_html += '<b><?php echo addslashes(esc_html__('Hide / Show Menu Item', 'ARMember')); //phpcs:ignore ?></b><br/>';
                         meta_box_html += '<input type="radio" id="arm_is_hide_show_to_all-[ARM_MENU_ITEM_ID]" class="widefat code arm_is_hide_show_after_login" name="arm_is_hide_show_after_login[[ARM_MENU_ITEM_ID]]" value="show_to_all" onchange="display_access_rules_for_this_menu(false,[ARM_MENU_ITEM_ID])">';
-                        meta_box_html += '<label for="arm_is_hide_show_to_all-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Display to All', 'ARMember')); //phpcs:ignore?></label>&nbsp;';
+                        meta_box_html += '<label for="arm_is_hide_show_to_all-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Display to All', 'ARMember')); //phpcs:ignore ?></label>&nbsp;';
                         meta_box_html += '<input type="radio" id="arm_is_hide_show_loggedin_user-[ARM_MENU_ITEM_ID]" class="widefat code arm_is_hide_show_after_login" name="arm_is_hide_show_after_login[[ARM_MENU_ITEM_ID]]" value="show_after_login" onchange="display_access_rules_for_this_menu(true,[ARM_MENU_ITEM_ID])" >';
-                        meta_box_html += '<label for="arm_is_hide_show_loggedin_user-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Only Logged in User', 'ARMember')); //phpcs:ignore?></label>&nbsp;';
+                        meta_box_html += '<label for="arm_is_hide_show_loggedin_user-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Only Logged in User', 'ARMember')); //phpcs:ignore ?></label>&nbsp;';
                         meta_box_html += '<input type="radio" id="arm_is_hide_show_non_loggedin_user-[ARM_MENU_ITEM_ID]" class="widefat code arm_is_hide_show_after_login" name="arm_is_hide_show_after_login[[ARM_MENU_ITEM_ID]]" value="show_before_login" onchange="display_access_rules_for_this_menu(false,[ARM_MENU_ITEM_ID])">';
-                        meta_box_html += '<label for="arm_is_hide_show_non_loggedin_user-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Only non logged in User', 'ARMember')); //phpcs:ignore?></label>&nbsp;';
+                        meta_box_html += '<label for="arm_is_hide_show_non_loggedin_user-[ARM_MENU_ITEM_ID]"><?php echo addslashes(esc_html__('Only non logged in User', 'ARMember')); //phpcs:ignore ?></label>&nbsp;';
                         meta_box_html += '</label>';
                         meta_box_html += '<br/>';
 
                         meta_box_html += '<span id="arm_access_rule_for_menu-[ARM_MENU_ITEM_ID]" style="display:none;padding-top:10px;">';
-                        meta_box_html += '<b class="arm_font_size_16"><?php echo addslashes(esc_html__('Select Plan(s) whose users can access this menu item.','ARMember')); //phpcs:ignore?></b><br/>';
+                        meta_box_html += '<b class="arm_font_size_16"><?php echo addslashes(esc_html__('Select Plan(s) whose users can access this menu item.','ARMember')); //phpcs:ignore ?></b><br/>';
                         var all_plans = jQuery.parseJSON(jQuery('#armember_all_plan_lists').val());
                         jQuery(all_plans).each(function (i) {
                             meta_box_html += '<input type="checkbox" id="arm_access_rule_for_menu-[ARM_MENU_ITEM_ID]-' + all_plans[i]['id'] + '" name="arm_access_rule_menu[[ARM_MENU_ITEM_ID]][]" value="' + all_plans[i]['id'] + '" />';
@@ -805,13 +807,13 @@ if (!class_exists('ARM_modal_view_in_menu'))
         function arm_get_post_meta_for_menu(){
             global $ARMember;
             $response = array();
-            if( isset($_REQUEST['ids']) && !empty($_REQUEST['ids']) ){
+            if( isset($_REQUEST['ids']) && !empty($_REQUEST['ids']) && ( current_user_can( 'edit_theme_options' ) || current_user_can( 'administrator' ) ) ) { //phpcs:ignore
                 $ARMember->arm_check_user_cap('',0,1);
                 $response['error'] = false;
                 $response['res'] = array();
                 $ids = json_decode(stripslashes_deep($_REQUEST['ids']));//phpcs:ignore
                 $global_option = get_option('arm_default_rules');
-                $global_option = !empty($global_option) ? maybe_unserialize($global_option) : array();
+                $global_option = !empty($global_option) ? arm_maybe_unserialize($global_option) : array();
                 
                 foreach ($ids as $key => $menu_id) {
                     

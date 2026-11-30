@@ -1,65 +1,67 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_global_settings, $arm_subscription_plans,$arm_payment_gateways, $arm_report_analytics, $arm_pay_per_post_feature, $arm_default_user_details_text;
 
 $new_day = $new_month = $new_month_year = $new_year = $new_day_month = $new_day_year = '';
 
-$plan_type = isset($_REQUEST['plan_type']) && !empty($_REQUEST['plan_type']) ? sanitize_text_field($_REQUEST['plan_type']) : '';
+$plan_type = isset($_REQUEST['plan_type']) && !empty($_REQUEST['plan_type']) ? sanitize_text_field($_REQUEST['plan_type']) : ''; //phpcs:ignore
 
 $current_time = current_time('timestamp');
-$current_month = date('m', $current_time);
-$current_year = date('Y', $current_time);
-$current_date = date('Y-m-d', $current_time);
+$current_month = date('m', $current_time); //phpcs:ignore
+$current_year = date('Y', $current_time); //phpcs:ignore
+$current_date = date('Y-m-d', $current_time); //phpcs:ignore
 
 $global_currency = $arm_payment_gateways->arm_get_global_currency();
 $all_currency = $arm_payment_gateways->arm_get_all_currencies();
 $currency_symbol = $all_currency[strtoupper($global_currency)];
+$currency_symbol = apply_filters('arm_report_currency_symbol', $currency_symbol, $plan_type);
 $date_format = $arm_global_settings->arm_get_wp_date_format();
 $is_export_to_csv = isset($is_export_to_csv) ? $is_export_to_csv : '';
 
 if (empty($plan_type)) return;
-$graph_type = (isset($_REQUEST['graph_type']) && $_REQUEST['graph_type'] != 'undefined') ? sanitize_text_field($_REQUEST['graph_type']) : 'line';
-$type       = isset($_REQUEST['type']) ? sanitize_text_field($_REQUEST['type']) : '';
-$filter_plan_id    = isset($_REQUEST['plan_id']) ? intval($_REQUEST['plan_id']) : '';
-$filter_year    = isset($_REQUEST['year_filter']) ? intval($_REQUEST['year_filter']) : $current_year;
-$filter_month    = isset($_REQUEST['month_filter']) ? intval($_REQUEST['month_filter']) : $current_month;
-$filter_date    = isset($_REQUEST['date_filter']) ? sanitize_text_field($_REQUEST['date_filter']) : '';
-$gateway_filter    = isset($_REQUEST['gateway_filter']) ? sanitize_text_field($_REQUEST['gateway_filter']) : "";
-$current_page = isset($_REQUEST['current_page']) ? intval($_REQUEST['current_page']) : 1;
-$arm_search_coupon = isset($_REQUEST['arm_search_coupon']) ? sanitize_text_field($_REQUEST['arm_search_coupon']) : '';
+$graph_type = (isset($_REQUEST['graph_type']) && $_REQUEST['graph_type'] != 'undefined') ? sanitize_text_field($_REQUEST['graph_type']) : 'line'; //phpcs:ignore
+$type       = isset($_REQUEST['type']) ? sanitize_text_field($_REQUEST['type']) : ''; //phpcs:ignore
+$filter_plan_id    = isset($_REQUEST['plan_id']) ? intval($_REQUEST['plan_id']) : ''; //phpcs:ignore
+$filter_year    = isset($_REQUEST['year_filter']) ? intval($_REQUEST['year_filter']) : $current_year; //phpcs:ignore
+$filter_month    = isset($_REQUEST['month_filter']) ? intval($_REQUEST['month_filter']) : $current_month; //phpcs:ignore
+$filter_date    = isset($_REQUEST['date_filter']) ? sanitize_text_field($_REQUEST['date_filter']) : ''; //phpcs:ignore
+$gateway_filter    = isset($_REQUEST['gateway_filter']) ? sanitize_text_field($_REQUEST['gateway_filter']) : ""; //phpcs:ignore
+$current_page = isset($_REQUEST['current_page']) ? intval($_REQUEST['current_page']) : 1; //phpcs:ignore
+$arm_search_coupon = isset($_REQUEST['arm_search_coupon']) ? sanitize_text_field($_REQUEST['arm_search_coupon']) : ''; //phpcs:ignore
 
-if (isset($_REQUEST['calculate']) && $_REQUEST['calculate'] != '' && ($_REQUEST['calculate'] == 'next' || $_REQUEST['calculate'] == 'pre')) {
-    if (isset($_REQUEST['new_year']) && $_REQUEST['new_year'] != '') {
-        $filter_year = $new_year = intval($_REQUEST['new_year']);
-    } elseif (isset($_REQUEST['new_month']) && $_REQUEST['new_month'] != '') {
-        $filter_month = $new_month      = intval($_REQUEST['new_month']);
-        $new_month_year = intval($_REQUEST['new_month_year']);//phpcs:ignore
-    } elseif (isset($_REQUEST['new_day']) && $_REQUEST['new_day'] != '') {
+if (isset($_REQUEST['calculate']) && $_REQUEST['calculate'] != '' && ($_REQUEST['calculate'] == 'next' || $_REQUEST['calculate'] == 'pre')) { //phpcs:ignore
+    if (isset($_REQUEST['new_year']) && $_REQUEST['new_year'] != '') { //phpcs:ignore
+        $filter_year = $new_year = intval($_REQUEST['new_year']); //phpcs:ignore
+    } elseif (isset($_REQUEST['new_month']) && $_REQUEST['new_month'] != '') { //phpcs:ignore
+        $filter_month = $new_month       = intval($_REQUEST['new_month']); //phpcs:ignore
+        $filter_year  = $new_month_year  = intval($_REQUEST['new_month_year']);//phpcs:ignore
+    } elseif (isset($_REQUEST['new_day']) && $_REQUEST['new_day'] != '') { //phpcs:ignore
         $new_day       = intval($_REQUEST['new_day']);//phpcs:ignore
         $new_day_month = intval($_REQUEST['new_day_month']);//phpcs:ignore
         $new_day_year  = intval($_REQUEST['new_day_year']);//phpcs:ignore
     }
 } else {
-    $new_year       = date('Y', $current_time);
-    $new_month      = date('m', $current_time);
-    $new_month_year = date('Y', $current_time);
-    $new_day        = date('d');
-    $new_day_month  = date('m');
-    $new_day_year   = date('Y');
+    $new_year       = date('Y', $current_time); //phpcs:ignore
+    $new_month      = date('m', $current_time); //phpcs:ignore
+    $new_month_year = date('Y', $current_time); //phpcs:ignore
+    $new_day        = date('d'); //phpcs:ignore
+    $new_day_month  = date('m'); //phpcs:ignore
+    $new_day_year   = date('Y'); //phpcs:ignore
 }
 
 
-if(!empty($filter_date) && (!isset($_REQUEST['new_day']))) {
+if(!empty($filter_date) && (!isset($_REQUEST['new_day']))) { //phpcs:ignore
     $filter_date_exp = explode("-", $filter_date);
     $new_day        = $filter_date_exp[2];
     $new_day_month  = $filter_date_exp[1];
     $new_day_year   = $filter_date_exp[0];
 } else {
-    if(!empty($filter_month) && !isset($_REQUEST['new_month'])) {
+    if(!empty($filter_month) && !isset($_REQUEST['new_month'])) { //phpcs:ignore
         $monthName = $filter_month;
         $new_month = $filter_month;
     }
 
-    if(!empty($filter_year) && !isset($_REQUEST['new_year']) && $type != 'monthly') {
+    if(!empty($filter_year) && !isset($_REQUEST['new_year']) && $type != 'monthly') { //phpcs:ignore
         $new_month_year = $filter_year;
         $new_year = $filter_year;
     } 
@@ -71,9 +73,9 @@ if(!empty($filter_date) && (!isset($_REQUEST['new_day']))) {
 }
 
 
-$min_year  = date('Y', $current_time);
-$min_month = date('m', $current_time);
-$min_date  = date('d', $current_time);
+$min_year  = date('Y', $current_time); //phpcs:ignore
+$min_month = date('m', $current_time); //phpcs:ignore
+$min_date  = date('d', $current_time); //phpcs:ignore
 
 $user_table     = $wpdb->users;
 $usermeta_table = $wpdb->usermeta;
@@ -89,8 +91,8 @@ if ($plan_type == "members") {
 
     $min_full_date = $wpdb->get_var("SELECT min(user_registered) FROM `{$user_table}`"); //phpcs:ignore --Reason $user_table is a table name and query witout where clause
     if (!empty($min_full_date)) {
-        $min_month = date('m', strtotime($min_full_date));
-        $min_date  = date('d', strtotime($min_full_date));
+        $min_month = date('m', strtotime($min_full_date)); //phpcs:ignore
+        $min_date  = date('d', strtotime($min_full_date)); //phpcs:ignore
     }
     
     $capability_column = $wpdb->get_blog_prefix($GLOBALS['blog_id']) . 'capabilities';
@@ -166,7 +168,7 @@ if ($plan_type == "members") {
 
         $arm_disable_class_next = '';
         $arm_enable_next = 1;
-        if ($new_year >= date('Y', $current_time)) {
+        if ($new_year >= date('Y', $current_time)) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
@@ -213,7 +215,9 @@ if ($plan_type == "members") {
             }
             
             $table_data_cnt = count($table_data_cnt);
-            $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt, $perPage, '');
+            if( $table_data_cnt > 0 && $table_data_cnt > $perPage ){
+                $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt, $perPage, '');
+            }
         } 
         
 
@@ -229,10 +233,10 @@ if ($plan_type == "members") {
                 // $arm_registered_date = date_i18n($wp_date_time_format, strtotime($table_data_cnt_val['user_registered']));
                 $arm_registered_date = get_date_from_gmt( $table_data_cnt_val['user_registered'], $wp_date_time_format );
                 $plan_name = "";
-                $plan_arr = get_user_meta($table_data_cnt_val['ID'], "arm_user_plan_ids", true);
-                $paid_post_ids = get_user_meta($table_data_cnt_val['ID'], 'arm_user_post_ids', true);
+                $plan_arr = arm_get_user_meta($table_data_cnt_val['ID'], "arm_user_plan_ids", true);
+                $paid_post_ids = arm_get_user_meta($table_data_cnt_val['ID'], 'arm_user_post_ids', true);
                 
-                if(!empty($paid_post_ids))
+                if(!empty($paid_post_ids) && is_array($paid_post_ids) && !empty($plan_arr))
                 {
                     foreach($plan_arr as $key => $val)
                     {
@@ -243,7 +247,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data_cnt_val['ID'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data_cnt_val['ID'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -259,7 +263,7 @@ if ($plan_type == "members") {
 
                     foreach ($plan_arr as $key => $plan) {
                         $arm_plan_name = $arm_subscription_plans->arm_get_plan_name_by_id($plan); 
-                        if(!empty($arm_plan_name) && isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){
+                        if(!empty($arm_plan_name) && isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore
                             $arm_charts_plan_data[$plan]['plan_name']=$arm_plan_name;
                             $arm_charts_plan_data[$plan]['plan_users'][]=$table_data_cnt_val['ID'];
                         }
@@ -283,8 +287,8 @@ if ($plan_type == "members") {
                 $plan_name = "";
                 $arm_next_recurring_date="";
                 $arm_expire_date="";
-                $plan_arr = get_user_meta($table_data['ID'], "arm_user_plan_ids", true);
-	            $paid_post_ids = get_user_meta($table_data['ID'], 'arm_user_post_ids', true);
+                $plan_arr = arm_get_user_meta($table_data['ID'], "arm_user_plan_ids", true);
+	            $paid_post_ids = arm_get_user_meta($table_data['ID'], 'arm_user_post_ids', true);
                 
 		        if(!empty($paid_post_ids))
                 {
@@ -297,7 +301,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data['ID'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data['ID'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -315,7 +319,7 @@ if ($plan_type == "members") {
                         $arm_plan_name = $arm_subscription_plans->arm_get_plan_name_by_id($plan); 
                         $plan_name .=$arm_plan_name;
                         $plan_name .= ", ";
-                        $plan_data = get_user_meta($table_data['ID'], "arm_user_plan_".$plan, true);    
+                        $plan_data = arm_get_user_meta($table_data['ID'], "arm_user_plan_".$plan, true);    
                         $arm_expire = !empty($plan_data['arm_expire_plan']) ? $plan_data['arm_expire_plan'] : '';
                         $arm_next_recurring = !empty($plan_data['arm_next_due_payment']) ? $plan_data['arm_next_due_payment'] : '';
 
@@ -367,20 +371,20 @@ if ($plan_type == "members") {
             ?>
             <script type="text/javascript" data-cfasync="false">
 
-                jQuery(".arm_members_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore?>");
-                jQuery("#arm_members_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore?>');
+                jQuery(".arm_members_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore ?>");
+                jQuery("#arm_members_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore ?>');
 
                 jQuery.noConflict();
                 jQuery(document).ready(function($){
                     var chart_type = '';
-                    var graph_type = "<?php echo $graph_type; //phpcs:ignore?>";
+                    var graph_type = "<?php echo $graph_type; //phpcs:ignore ?>";
                     if(graph_type == 'bar'){
                         chart_type ='column';
                     } else if(graph_type == 'line'){
                         chart_type ='areaspline';
                     }
                     var ticks_year = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                    var year1 = [<?php echo $monthToDisplay; //phpcs:ignore?>];
+                    var year1 = [<?php echo $monthToDisplay; //phpcs:ignore ?>];
                     if(graph_type == 'bar' || graph_type == 'line') {
                         if(graph_type =='bar') {
                             var armChart = Highcharts.chart('chart3_members', {
@@ -504,8 +508,8 @@ if ($plan_type == "members") {
                         hoverState = normalState;
                         var pressedState = new Object();
                         pressedState = normalState;
-                        armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;?>'}).add().toFront();
-                        armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_next; //phpcs:ignore?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore?>'}).add().toFront();
+                        armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;?>'}).add().toFront();
+                        armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_next; //phpcs:ignore ?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore ?>'}).add().toFront();
                         jQuery('.highcharts-container').find('#arm_prev_button').find('text').remove();
                         jQuery('.highcharts-container').find('#arm_prev_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M1.221,8.318l8.002,8.002l2.001-2L5.221,8.316l6.003-6.003  l-2.001-2L1.221,8.315l0.001,0.001L1.221,8.318z"/></svg>');
                         jQuery('.highcharts-container').find('#arm_next_button').find('text').remove();
@@ -520,17 +524,17 @@ if ($plan_type == "members") {
     {
         if ($type == "monthly") 
         {
-            $date = $new_month_year.'-'.$new_month.'-'.date('m', $current_time);
+            $date = $new_month_year.'-'.$new_month.'-'.date('m', $current_time); //phpcs:ignore
         } else {
-            $date = $new_day_year.'-'.$new_day_month.'-'.date('m', $current_time);
-            if(isset($_REQUEST['new_day']) && $_REQUEST['new_day'] != '') {
+            $date = $new_day_year.'-'.$new_day_month.'-'.date('m', $current_time); //phpcs:ignore
+            if(isset($_REQUEST['new_day']) && $_REQUEST['new_day'] != '') { //phpcs:ignore
                 $date = $new_day_year.'-'.$new_day_month."-".$new_day;
             }
         }
 
         if ($type == "monthly") {
-            $day_first = date('01', strtotime($date));
-            $day_last  = date('t', strtotime($date));
+            $day_first = date('01', strtotime($date)); //phpcs:ignore
+            $day_last  = date('t', strtotime($date)); //phpcs:ignore
             if(!empty($filter_year) && !empty($filter_month)) {
                 $first = "{$filter_year}-{$filter_month}-{$day_first}";
                 $last  = "{$filter_year}-{$filter_month}-{$day_last}";    
@@ -564,10 +568,14 @@ if ($plan_type == "members") {
 
             $time_arr = array();
             $n = 0;
-
-            foreach( $day_arr[$day] as $k => $darr ){
-                $timeFormat = date('H:i',strtotime($darr['user_registered']));
-                if( array_key_exists( $timeFormat, $time_arr ) ){
+            $timezone = wp_timezone();
+        
+            foreach ( $day_arr[$day] as $k => $darr ) {
+                $dt = new DateTime($darr['user_registered'], new DateTimeZone('UTC'));
+                $dt->setTimezone($timezone);
+                $timeFormat = $dt->format('H:i');
+        
+                if ( array_key_exists( $timeFormat, $time_arr ) ) {
                     $time_arr[$timeFormat] = $time_arr[$timeFormat] + 1;
                 } else {
                     $time_arr[$timeFormat] = 1;
@@ -580,8 +588,8 @@ if ($plan_type == "members") {
             
             for( $i = 0; $i <= 24; $i++ ){
                 $hour = mktime($i,0);
-                $current_hour = date('H:i', $hour);
-                $next_hour    = date('H:i', strtotime("+1 hour", $hour));
+                $current_hour = date('H:i', $hour); //phpcs:ignore
+                $next_hour    = date('H:i', strtotime("+1 hour", $hour)); //phpcs:ignore
                 $begin = DateTime::createFromFormat( 'H:i', $current_hour );
                 $end = DateTime::createFromFormat( 'H:i', $next_hour );
                 foreach( $time_arr as $time_key => $time ){
@@ -633,7 +641,9 @@ if ($plan_type == "members") {
             }
 
             $table_data_cnt = count($table_data_cnt);
-            $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt, $perPage, '');
+            if( $table_data_cnt > 0 && $table_data_cnt > $perPage ){
+                $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt, $perPage, '');
+            }
         } 
                 
         $arm_charts_plan_data=array();
@@ -645,9 +655,9 @@ if ($plan_type == "members") {
                 $arm_registered_date = get_date_from_gmt( $table_data_cnt_val['user_registered'], $wp_date_time_format );
                 // $arm_registered_date = date_i18n($wp_date_time_format, strtotime($table_data_cnt_val['user_registered']));
                 $plan_name = "";
-                $plan_arr = get_user_meta($table_data_cnt_val['ID'], "arm_user_plan_ids", true);
+                $plan_arr = arm_get_user_meta($table_data_cnt_val['ID'], "arm_user_plan_ids", true);
                 
-                $paid_post_ids = get_user_meta($table_data_cnt_val['ID'], 'arm_user_post_ids', true);
+                $paid_post_ids = arm_get_user_meta($table_data_cnt_val['ID'], 'arm_user_post_ids', true);
                 if(!empty($paid_post_ids))
                 {
                     foreach($plan_arr as $key => $val)
@@ -659,7 +669,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data_cnt_val['ID'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data_cnt_val['ID'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids) && !empty($plan_arr))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -675,7 +685,7 @@ if ($plan_type == "members") {
 
                     foreach ($plan_arr as $key => $plan) {
                         $arm_plan_name=$arm_subscription_plans->arm_get_plan_name_by_id($plan);
-                        if(!empty($arm_plan_name) && isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){
+                        if(!empty($arm_plan_name) && isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore
                             $arm_charts_plan_data[$plan]['plan_name']=$arm_plan_name;
                             $arm_charts_plan_data[$plan]['plan_users'][]=$table_data_cnt_val['ID'];
                         }
@@ -701,9 +711,9 @@ if ($plan_type == "members") {
                 $arm_registered_date = get_date_from_gmt( $table_data['user_registered'], $wp_date_time_format );
                 // $arm_registered_date = date_i18n($wp_date_time_format, strtotime($table_data['user_registered']));
                 $plan_name = "";
-                $plan_arr = get_user_meta($table_data['ID'], "arm_user_plan_ids", true);
+                $plan_arr = arm_get_user_meta($table_data['ID'], "arm_user_plan_ids", true);
                 
-                $paid_post_ids = get_user_meta($table_data['ID'], 'arm_user_post_ids', true);
+                $paid_post_ids = arm_get_user_meta($table_data['ID'], 'arm_user_post_ids', true);
                 if(!empty($paid_post_ids))
                 {
                     foreach($plan_arr as $key => $val)
@@ -715,7 +725,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data['ID'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data['ID'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids) && !empty($plan_arr))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -736,7 +746,7 @@ if ($plan_type == "members") {
                         $plan_name .= addslashes($arm_plan_name);
                         $plan_name .= ", ";
 
-                        $plan_data=get_user_meta($table_data['ID'], "arm_user_plan_".$plan, true);                      
+                        $plan_data=arm_get_user_meta($table_data['ID'], "arm_user_plan_".$plan, true);                      
                         $arm_expire = !empty($plan_data['arm_expire_plan']) ? $plan_data['arm_expire_plan'] : '';
                         $arm_next_recurring = !empty($plan_data['arm_next_due_payment']) ? $plan_data['arm_next_due_payment'] : '';
                         if(!empty($arm_expire)) {
@@ -790,7 +800,7 @@ if ($plan_type == "members") {
 
             foreach ($day_arr as $key => $value) {
                 $total_users = intval(count($value));
-                $day = date("d-M", strtotime($key));
+                $day = date("d-M", strtotime($key)); //phpcs:ignore
 
                 $day_var .= "'{$day}', ";
                 $val_var .= $total_users. ', ';
@@ -804,17 +814,17 @@ if ($plan_type == "members") {
         if ($type == "monthly") {
             $chart = "chart2_members";
             
-            $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year));
+            $max_month_limit = date('Y-m',mktime(0, 0, 0, $filter_month,1 , $filter_year)); //phpcs:ignore
             $arm_disable_class_next = '';
             $arm_enable_next = 1;
-            if ($max_month_limit >= date('Y-m')) {
+            if ($max_month_limit >= date('Y-m')) { //phpcs:ignore
                 $arm_disable_class_next = 'arm_disabled_class_next';
                 $arm_enable_next = 0;
             }
             $arm_disable_class_prev = '';
             $arm_enable_prev = 1;
-            $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year));
-            $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year));
+            $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year)); //phpcs:ignore
+            $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year)); //phpcs:ignore
 
         } else {
 
@@ -823,17 +833,17 @@ if ($plan_type == "members") {
             $day_var = json_encode( $hour_array );
             $val_var = json_encode( $formatted_time_arr );
 
-            $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));    
+            $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
             $arm_disable_class_next = '';
             $arm_enable_next = 1;
-            if ($max_date_limit >= date('Y-m-d')) {
+            if ($max_date_limit >= date('Y-m-d')) { //phpcs:ignore
                 $arm_disable_class_next = 'arm_disabled_class_next';
                 $arm_enable_next = 0;
             }
             $arm_disable_class_prev = '';
             $arm_enable_prev = 1;
-            $date_limit     = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-            $min_date_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, $min_date, $min_year));
+            $date_limit     = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+            $min_date_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, $min_date, $min_year)); //phpcs:ignore
         }
         if( $is_pagination ){
             echo $table_content_html.'[ARM_REPORT_SEPARATOR]'.str_replace("\n", "", $dataPaging); //phpcs:ignore
@@ -842,20 +852,20 @@ if ($plan_type == "members") {
             ?>
             <script type="text/javascript">
 
-                jQuery(".arm_members_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore?>");
-                jQuery("#arm_members_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore?>');
+                jQuery(".arm_members_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore ?>");
+                jQuery("#arm_members_table_paging").html('<?php echo !empty($dataPaging) ? str_replace("\n","", $dataPaging) : ""; //phpcs:ignore ?>');
 
                 jQuery.noConflict();
                 jQuery(document).ready(function($){
                     var buttonOptions = {};
                     var chart_type = '';
-                    var graph_type = "<?php echo $graph_type; //phpcs:ignore?>";
+                    var graph_type = "<?php echo $graph_type; //phpcs:ignore ?>";
                     if (graph_type == 'bar') {
                         chart_type ='column';
                     } else if (graph_type == 'line') {
                         chart_type ='areaspline';
                     }
-                    var s1 = <?php echo $val_var; //phpcs:ignore?>;
+                    var s1 = <?php echo $val_var; //phpcs:ignore ?>;
                     if(graph_type == 'bar' || graph_type == 'line'){
                         var tooltipHeader;
                         tooltipHeader = '<?php echo ('monthly' == $type) ? 'Date' : 'Hour'; ?>';
@@ -877,7 +887,7 @@ if ($plan_type == "members") {
                                     enabled: false
                                 },
                                 xAxis: {
-                                    categories: <?php echo $day_var; //phpcs:ignore?>,
+                                    categories: <?php echo $day_var; //phpcs:ignore ?>,
                                     crosshair: true
                                 },
                                 yAxis: {
@@ -915,7 +925,7 @@ if ($plan_type == "members") {
                                     data: s1
                                 }],
                             };
-                            var armChart = Highcharts.chart("<?php echo $chart; //phpcs:ignore?>", gbarOpt);    
+                            var armChart = Highcharts.chart("<?php echo $chart; //phpcs:ignore ?>", gbarOpt);    
                         } else {
                             
 
@@ -936,7 +946,7 @@ if ($plan_type == "members") {
                                     enabled: false
                                 },
                                 xAxis: {
-                                    categories: <?php echo $day_var; //phpcs:ignore?>,
+                                    categories: <?php echo $day_var; //phpcs:ignore ?>,
                                     crosshair: true
                                 },
                                 yAxis: {
@@ -975,7 +985,7 @@ if ($plan_type == "members") {
                                     data: s1
                                 }],
                             };
-                            var armChart = Highcharts.chart("<?php echo $chart; //phpcs:ignore?>", opt2);
+                            var armChart = Highcharts.chart("<?php echo $chart; //phpcs:ignore ?>", opt2);
                         }
                         var normalState = new Object();
                         normalState.stroke_width = 1;
@@ -994,8 +1004,8 @@ if ($plan_type == "members") {
                         if(empty($arm_disable_next_prev_btn))
                         {
                     ?>
-                        armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;?>'}).add().toFront();
-                        armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_next; //phpcs:ignore?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore?>'}).add().toFront();
+                        armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;?>'}).add().toFront();
+                        armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_next; //phpcs:ignore ?>', 'members')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore ?>'}).add().toFront();
                     <?php } ?>
                         jQuery('.highcharts-container').find('#arm_prev_button').find('text').remove();
                         jQuery('.highcharts-container').find('#arm_prev_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M1.221,8.318l8.002,8.002l2.001-2L5.221,8.316l6.003-6.003  l-2.001-2L1.221,8.315l0.001,0.001L1.221,8.318z"/></svg>');
@@ -1010,16 +1020,16 @@ if ($plan_type == "members") {
         }
     } ?>
  
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore ?>
         <?php if($type == 'daily'){?>
             <div class="armchart_display_title arm_ml_5">
                 <label class="armcharttitle">
-                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
                 </label>
             </div>
         <?php }?>
         <?php if($type == 'monthly'){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title arm_ml_5">
                 <?php $month_year_lbl = !empty($filter_year) ? $filter_year : $new_month_year; ?>
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($month_year_lbl); ?></label>
@@ -1061,10 +1071,10 @@ if ($plan_type == "members") {
             </div>
     <?php }?>    
         <div id="daily_members" class="arm_padding_20" style="<?php echo ($type == 'daily') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle">
-                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
                 </label>
             </div>
             <?php }?>
@@ -1076,20 +1086,20 @@ if ($plan_type == "members") {
         </div>
 
         <div id="monthly_members" class="arm_padding_20" style="<?php echo ($type == 'monthly') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($new_month_year); ?></label>
             </div>
             <?php }?>
             <div id="chart2_members" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
-            <input type="hidden" value="<?php echo esc_attr($new_month); ?>" name="current_month" id="current_month" />
-            <input type="hidden" value="<?php echo esc_attr($new_month_year); ?>" name="current_month_year" id="current_month_year" />
+            <input type="hidden" value="<?php echo esc_attr($filter_month); ?>" name="current_month" id="current_month" />
+            <input type="hidden" value="<?php echo esc_attr($filter_year); ?>" name="current_month_year" id="current_month_year" />
         </div>
 
         <div id="yearly_members" class="arm_padding_20" style="<?php echo ($type == 'yearly') ? 'display:block;' : 'display:none'; ?>">
             <div class="arlinks link_align"></div>
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($new_year); ?></label>
             </div>
@@ -1098,7 +1108,7 @@ if ($plan_type == "members") {
             <input type="hidden" value="<?php echo esc_attr($new_year); ?>" name="current_year" id="current_year" />
         </div>
 
-    <?php if(isset($_REQUEST['action']) && isset($_REQUEST['member_report'])){?>
+    <?php if(isset($_REQUEST['action']) && isset($_REQUEST['member_report'])){  //phpcs:ignore ?>
     </div>    
     <?php }?>
     <?php
@@ -1113,9 +1123,9 @@ if ($plan_type == "members") {
 
         $min_full_date = $wpdb->get_var("SELECT min(arm_date_recorded) FROM `{$activity}`");//phpcs:ignore --Reason activity is a table name and query is without where clause
         if (!empty($min_full_date)) {
-            $min_year  = date('Y', strtotime($min_full_date));
-            $min_month = date('m', strtotime($min_full_date));
-            $min_date  = date('d', strtotime($min_full_date));
+            $min_year  = date('Y', strtotime($min_full_date)); //phpcs:ignore
+            $min_month = date('m', strtotime($min_full_date)); //phpcs:ignore
+            $min_date  = date('d', strtotime($min_full_date)); //phpcs:ignore
         }
 
         $arm_disable_class_next = '';
@@ -1123,7 +1133,7 @@ if ($plan_type == "members") {
         $arm_enable_next = 1;
         $arm_enable_prev = 1;
         if ($type == 'yearly') {
-            if ($new_year >= date('Y', $current_time)) {
+            if ($new_year >= date('Y', $current_time)) { //phpcs:ignore
                 $arm_disable_class_next = 'arm_disabled_class_next';
                 $arm_enable_next = 0;
             }
@@ -1140,20 +1150,20 @@ if ($plan_type == "members") {
             $members_activity = $wpdb->get_results( $wpdb->prepare("SELECT * FROM `{$activity}` WHERE arm_date_recorded BETWEEN %s AND %s AND arm_action = %s ORDER BY arm_date_recorded DESC",$from_year,$end_year,'new_subscription'), 'ARRAY_A'); //phpcs:ignore --Reason activity is a table name
         } else if ($type == 'monthly') {
             $chart = "chart2_members_plan";
-            $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time);
-            $day_first = date('01', strtotime($date));
-            $day_last  = date('t', strtotime($date));
+            $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time); //phpcs:ignore
+            $day_first = date('01', strtotime($date)); //phpcs:ignore
+            $day_last  = date('t', strtotime($date)); //phpcs:ignore
 
             $first = "{$new_month_year}-{$new_month}-{$day_first}";
             $last  = "{$new_month_year}-{$new_month}-{$day_last}";
 
-            $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year));
-            if ($max_month_limit >= date('Y-m')) {
+            $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year)); //phpcs:ignore
+            if ($max_month_limit >= date('Y-m')) { //phpcs:ignore
                 $arm_disable_class_next = 'arm_disabled_class_next';
                 $arm_enable_next = 0;
             }
-            $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year));
-            $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year));
+            $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year)); //phpcs:ignore
+            $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year)); //phpcs:ignore
             if ($min_month_limit >= $month_limit) {
                 $arm_disable_class_prev = 'arm_disabled_class_prev';
                 $arm_enable_prev = 0;
@@ -1167,14 +1177,14 @@ if ($plan_type == "members") {
             $chart = "chart1_members_plan";
             $date = "{$new_day_year}-{$new_day_month}-{$new_day}";
 
-            $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-            $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-            if ($max_date_limit >= date('Y-m-d')) {
+            $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+            $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+            if ($max_date_limit >= date('Y-m-d')) { //phpcs:ignore
                 $arm_disable_class_next = 'arm_disabled_class_next';
                 $arm_enable_next = 0;
             }
-            $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-            $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year));
+            $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+            $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year)); //phpcs:ignore
             if ($min_date_limit >= $date_limit) {
                 $arm_disable_class_prev = 'arm_disabled_class_prev';
                 $arm_enable_prev = 0;
@@ -1187,13 +1197,13 @@ if ($plan_type == "members") {
         if (!empty($members_activity)) {
             foreach ($members_activity as $member_users_id) {
                 $user_id = $member_users_id['arm_user_id'];
-                $arm_content = maybe_unserialize($member_users_id['arm_content']);
+                $arm_content = arm_maybe_unserialize($member_users_id['arm_content']);
                 $arm_date_recorded = $member_users_id['arm_date_recorded'];
                 if (in_array($user_id, $users)) {
                     continue;
                 }
                 $users[] = $user_id;
-                $arm_user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                $arm_user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                 if (empty($arm_user_plans)) {
                     continue;
                 }
@@ -1202,7 +1212,7 @@ if ($plan_type == "members") {
             }
         }
         foreach ($plans_info as $plan) {
-            $plan_name  .= "'".stripslashes($plan->name) . "', ";
+            $plan_name  .= "'".wp_unslash($plan->name) . "', ";
             $plan_users .= isset($count[$plan->id]) && !empty($count[$plan->id]) ? intval($count[$plan->id]).", " : intval(0).", ";
         }
         $plan_name  .= "]";
@@ -1211,12 +1221,12 @@ if ($plan_type == "members") {
             <script type="text/javascript" data-cfasync="false">
                 jQuery.noConflict();
                 jQuery(document).ready(function($){
-                    var graph_type = "<?php echo $graph_type; //phpcs:ignore?>";
-                    var plan_users = <?php echo $plan_users; //phpcs:ignore?>;
-                    var plan_names = <?php echo $plan_name; //phpcs:ignore?>;
+                    var graph_type = "<?php echo $graph_type; //phpcs:ignore ?>";
+                    var plan_users = <?php echo $plan_users; //phpcs:ignore ?>;
+                    var plan_names = <?php echo $plan_name; //phpcs:ignore ?>;
 
                     if(graph_type == 'bar'){
-                        var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                        var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                             chart: {
                                 type: 'column',
                             },
@@ -1275,7 +1285,7 @@ if ($plan_type == "members") {
                             }],
                         });
                     } else if(graph_type == 'line'){
-                        var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                        var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                             chart: {
                                 type: 'areaspline',
                             },
@@ -1349,8 +1359,8 @@ if ($plan_type == "members") {
                     hoverState = normalState;
                     var pressedState = new Object();
                     pressedState = normalState;
-                    armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'members_plan')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore?>'}).add().toFront();
-                    armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_next; //phpcs:ignore?>', 'members_plan')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore?>'}).add().toFront();
+                    armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'members_plan')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore ?>'}).add().toFront();
+                    armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_next; //phpcs:ignore ?>', 'members_plan')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore ?>'}).add().toFront();
                     jQuery('.highcharts-container').find('#arm_prev_button').find('text').remove();
                     jQuery('.highcharts-container').find('#arm_prev_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M1.221,8.318l8.002,8.002l2.001-2L5.221,8.316l6.003-6.003  l-2.001-2L1.221,8.315l0.001,0.001L1.221,8.318z"/></svg>');
                     jQuery('.highcharts-container').find('#arm_next_button').find('text').remove();
@@ -1363,7 +1373,7 @@ if ($plan_type == "members") {
     <div id="daily_members_plan" class="arm_padding_20" style="<?php echo ($type == 'daily') ? 'display:block;' : 'display:none'; ?>">
         <div class="armchart_display_title">
             <label class="armcharttitle">
-                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
             </label>
         </div>
         <div id="chart1_members_plan" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
@@ -1374,7 +1384,7 @@ if ($plan_type == "members") {
     </div>
 
     <div id="monthly_members_plan" class="arm_padding_20" style="<?php echo ($type == 'monthly') ? 'display:block;' : 'display:none'; ?>">
-        <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+        <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
         <div class="armchart_display_title">
             <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($new_month_year); ?></label>
         </div>
@@ -1415,18 +1425,19 @@ if ($plan_type == "members") {
     if(!empty($gateway_filter)) {
         $ctquery_where .= $wpdb->prepare(" AND pt.arm_payment_gateway=%s",$gateway_filter);
     }
+    $ctquery_where = apply_filters('arm_report_payment_query_where', $ctquery_where, $plan_type);
 
     if (!empty($ptquery)) {
-        $min_year  = date('Y', strtotime($ptquery));
-        $min_month = date('m', strtotime($ptquery));
-        $min_date  = date('d', strtotime($ptquery));
+        $min_year  = date('Y', strtotime($ptquery)); //phpcs:ignore
+        $min_month = date('m', strtotime($ptquery)); //phpcs:ignore
+        $min_date  = date('d', strtotime($ptquery)); //phpcs:ignore
     }
 
     $arm_disable_class_next = $arm_disable_class_prev = '';
     $arm_enable_next = $arm_enable_prev = 1;
     $chart     = "chart3_payment_history";
     if ($type == 'yearly') {
-        if ($new_year >= date('Y', $current_time)) {
+        if ($new_year >= date('Y', $current_time)) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
@@ -1447,9 +1458,9 @@ if ($plan_type == "members") {
         
     } else if ($type == 'monthly') {
         $chart     = "chart2_payment_history";
-        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time);
-        $day_first = date('01', strtotime($date));
-        $day_last  = date('t', strtotime($date));
+        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time); //phpcs:ignore
+        $day_first = date('01', strtotime($date)); //phpcs:ignore
+        $day_last  = date('t', strtotime($date)); //phpcs:ignore
 
         if(!empty($filter_year) && !empty($filter_month)) {
             $first = "{$filter_year}-{$filter_month}-{$day_first}";
@@ -1459,13 +1470,13 @@ if ($plan_type == "members") {
             $last  = "{$new_month_year}-{$new_month}-{$day_last}";
         }
 
-        $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year));
-        if ($max_month_limit >= date('Y-m')) {
+        $max_month_limit = date('Y-m',mktime(0, 0, 0, $filter_month,1 , $filter_year)); //phpcs:ignore
+        if ($max_month_limit >= date('Y-m')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year));
-        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year));
+        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year)); //phpcs:ignore
+        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year)); //phpcs:ignore
         if ($min_month_limit >= $month_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
@@ -1483,20 +1494,20 @@ if ($plan_type == "members") {
         $chart = "chart1_payment_history";
         $date = "{$new_day_year}-{$new_day_month}-{$new_day}";
 
-        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        if ($max_date_limit >= date('Y-m-d')) {
+        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        if ($max_date_limit >= date('Y-m-d')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year));
+        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year)); //phpcs:ignore
         if ($min_date_limit >= $date_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
         }
 
-        $ctquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_amount, pt.arm_created_date, pt.arm_payment_gateway, TIME(pt.arm_created_date) as time, SUM(pt.arm_amount) as Total FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d {$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',0,0,$date.'%'); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+        $ctquery=$wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_amount, DATE(pt.arm_created_date) AS payment_date,HOUR(pt.arm_created_date) AS time,pt.arm_payment_gateway,SUM(pt.arm_amount) AS Total FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log=%d AND (pt.arm_transaction_status=%s OR pt.arm_transaction_status=%s) AND pt.arm_is_post_payment=%d AND pt.arm_is_gift_payment=%d {$ctquery_where} AND pt.arm_created_date LIKE %s GROUP BY DATE(pt.arm_created_date),HOUR(pt.arm_created_date),pt.arm_payment_gateway ORDER BY time ASC",1,'success','1',0,0,$date.'%');// phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
         
         $ctgquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_currency, pt.arm_amount AS arm_amount, pt.arm_created_date, pt.arm_payment_gateway FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE 1=1 AND pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d {$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',0,0,$date.'%');//phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
       
@@ -1547,7 +1558,9 @@ if ($plan_type == "members") {
     } else {
         $wp_date_time_format = get_site_option('date_format') . " " . get_site_option('time_format');
     }
-    $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    if( $table_data_cnt2 > 0 && $table_data_cnt2 > $perPage ){
+        $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    }
     
     $table_content_html = "";
     $tab_row_cnt = 0;
@@ -1559,7 +1572,7 @@ if ($plan_type == "members") {
             $arm_created_date = date_i18n($wp_date_time_format, strtotime($table_data_cnt_val['arm_created_date']));
             $payment_gateway = ucfirst( str_replace('_', ' ', $table_data_cnt_val['arm_payment_gateway'] ) );
             
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data_cnt_val['arm_user_id'])){
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data_cnt_val['arm_user_id'])){  //phpcs:ignore
                 $arm_plan_id = $table_data_cnt_val['arm_plan_id'];
                 if(!empty($arm_plan_id))
                 {
@@ -1593,9 +1606,9 @@ if ($plan_type == "members") {
             $arm_created_date = date_i18n($wp_date_time_format, strtotime($table_data['arm_created_date']));
             $payment_gateway = ucfirst( str_replace('_', ' ', $table_data['arm_payment_gateway'] ) );
             
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data['arm_user_id'])){
-                $plan_arr = get_user_meta($table_data['arm_user_id'], "arm_user_plan_ids", true);
-                    $paid_post_ids = get_user_meta($table_data['arm_user_id'], 'arm_user_post_ids', true);
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data['arm_user_id'])){ //phpcs:ignore
+                $plan_arr = arm_get_user_meta($table_data['arm_user_id'], "arm_user_plan_ids", true);
+                    $paid_post_ids = arm_get_user_meta($table_data['arm_user_id'], 'arm_user_post_ids', true);
                 if(!empty($paid_post_ids))
                 {
                     foreach($plan_arr as $key => $val)
@@ -1607,7 +1620,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data['arm_user_id'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data['arm_user_id'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -1693,7 +1706,7 @@ if ($plan_type == "members") {
                         $time_arr = explode(':',$payment_gt['time']);
                         $time_hr = $time_arr[0];
                     }
-                    $time = date("H:i", mktime($time_hr, 0));
+                    $time = date("H:i", mktime($time_hr, 0)); //phpcs:ignore
                 }
 
             } else {
@@ -1715,7 +1728,7 @@ if ($plan_type == "members") {
             $amount = 0;
             $new_month_year = empty($new_month_year) ? $new_year : $new_month_year;
 
-            $gateway_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', ";
+            $gateway_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', "; //phpcs:ignore
             if (isset($payment_gt_data[$i]) && !empty($payment_gt_data[$i])) {
                 $name = "";
                 
@@ -1738,10 +1751,10 @@ if ($plan_type == "members") {
             $total_amount .= "{$amount}, ";
         }
     } else if ($type == "monthly") {
-        $month_name = date("M", mktime(0, 0, 0, $new_month, 1));
+        $month_name = date("M", mktime(0, 0, 0, $new_month, 1)); //phpcs:ignore
         for ($i = 1; $i <= $day_last; $i++) {
             $amount = 0;
-            $gateway_name .= "'{$i}-{$month_name}', ";
+            $gateway_name .= "'" . sprintf('%02d', $i) . "-{$month_name}', ";
             if (isset($payment_gt_data[$i]) && !empty($payment_gt_data[$i])) {
                 $name = "";
                 foreach ($payment_gt_data[$i] as $key => $value) {
@@ -1766,8 +1779,8 @@ if ($plan_type == "members") {
         for ($i = 0; $i <= 23; $i++) {
             $amount = 0;
             $hour = mktime("{$i}", 0);
-            $current_hour = date('H:i', $hour);
-            $next_hour    = date('H:i', strtotime("+1 hour", $hour));
+            $current_hour = date('H:i', $hour); //phpcs:ignore
+            $next_hour    = date('H:i', strtotime("+1 hour", $hour)); //phpcs:ignore
             $gateway_name .= "'{$current_hour}', ";
             $name = "";
             $previous_amt = 0;
@@ -1809,18 +1822,18 @@ if ($plan_type == "members") {
 
     <script type="text/javascript" data-cfasync="false">
         
-        jQuery(".arm_payments_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore?>");
-        jQuery("#arm_payments_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore?>');
+        jQuery(".arm_payments_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore ?>");
+        jQuery("#arm_payments_table_paging").html('<?php echo !empty($dataPaging) ? str_replace("\n","", $dataPaging) : ""; //phpcs:ignore ?>');
 
         jQuery.noConflict();
         jQuery(document).ready(function($){
-            var graph_type   = "<?php echo $graph_type;//phpcs:ignore?>";
-            var gateway_name = <?php echo $gateway_name; //phpcs:ignore?>;
-            var total_amount = <?php echo $total_amount; //phpcs:ignore?>;
-            var tool_tip     = <?php echo $tool_tip; //phpcs:ignore?>;
-            var currency_symbol = '<?php echo html_entity_decode($currency_symbol); //phpcs:ignore?>';
+            var graph_type   = "<?php echo $graph_type;//phpcs:ignore ?>";
+            var gateway_name = <?php echo $gateway_name; //phpcs:ignore ?>;
+            var total_amount = <?php echo $total_amount; //phpcs:ignore ?>;
+            var tool_tip     = <?php echo $tool_tip; //phpcs:ignore ?>;
+            var currency_symbol = '<?php echo html_entity_decode($currency_symbol); //phpcs:ignore ?>';
             if(graph_type == 'bar'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'column',
                     },
@@ -1880,7 +1893,7 @@ if ($plan_type == "members") {
                     }],
                 });
             } else if(graph_type == 'line'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'areaspline',
                     },
@@ -1959,8 +1972,8 @@ if ($plan_type == "members") {
             if(empty($arm_disable_next_prev_btn))
             {
         ?>
-            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'payment_history')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore?>'}).add().toFront();
-            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; ?>','<?php echo $arm_enable_next; //phpcs:ignore?>', 'payment_history')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore?>'}).add().toFront();
+            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'payment_history')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore ?>'}).add().toFront();
+            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; ?>','<?php echo $arm_enable_next; //phpcs:ignore ?>', 'payment_history')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore ?>'}).add().toFront();
         <?php
             }
         ?>
@@ -1970,16 +1983,16 @@ if ($plan_type == "members") {
             jQuery('.highcharts-container').find('#arm_next_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M11.431,8.601l-8.002,8.002l-2.001-2l6.003-6.003L1.428,2.596 l2.001-2l8.002,8.002L11.43,8.599L11.431,8.601z"/></svg>');
         });
     </script>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){  //phpcs:ignore ?>
         <?php if($type == 'daily'){?>
             <div class="armchart_display_title arm_ml_5">
             <label class="armcharttitle">
-                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
             </label>
         </div>
         <?php }?>
         <?php if($type == 'monthly'){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title arm_ml_5">
                 <?php $month_year_lbl = !empty($filter_year) ? $filter_year : $new_month_year; ?>
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($month_year_lbl) ?></label>
@@ -1996,7 +2009,7 @@ if ($plan_type == "members") {
                 ?>
                 <div class="armchart_plan_item">
                     <label class="armchart_plan_title"><?php echo esc_html($arm_charts_plan_row['plan_name']); ?></label>
-                    <p class="armchart_plan_item_desc"><?php echo esc_html__("Total Transactions:", "ARMember");?> <?php echo count($arm_charts_plan_row['plan_transaction_user_ids']); //phpcs:ignore?><span class="arm_chart_total_amount"><?php echo esc_html__("Total Amount:", "ARMember");?> <?php echo number_format($arm_charts_plan_row['total_amount'], $arm_currency_decimal); //phpcs:ignore?></p>
+                    <p class="armchart_plan_item_desc"><?php echo esc_html__("Total Transactions:", "ARMember");?> <?php echo count($arm_charts_plan_row['plan_transaction_user_ids']); //phpcs:ignore ?><span class="arm_chart_total_amount"><?php echo esc_html__("Total Amount:", "ARMember");?> <?php echo wp_kses_post( apply_filters('arm_report_plan_total_amount_html', esc_html( number_format($arm_charts_plan_row['total_amount'], $arm_currency_decimal) ), $arm_charts_plan_row['total_amount'], $arm_charts_plan_key, $plan_type) ); ?></p>
                 </div>
             <?php 
                 }
@@ -2021,10 +2034,10 @@ if ($plan_type == "members") {
             </div>
     <?php }?>
         <div id="daily_payment_history" class="arm_padding_20" style="<?php echo ($type == 'daily') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle">
-                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
                 </label>
             </div>
             <?php }?>
@@ -2036,20 +2049,20 @@ if ($plan_type == "members") {
         </div>
 
         <div id="monthly_payment_history" class="arm_padding_20" style="<?php echo ($type == 'monthly') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($new_month_year); ?></label>
             </div>
             <?php }?>
             <div id="chart2_payment_history" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
-            <input type="hidden" value="<?php echo esc_attr($new_month); ?>" name="current_month" id="current_month" />
-            <input type="hidden" value="<?php echo esc_attr($new_month_year); ?>" name="current_month_year" id="current_month_year" />
+            <input type="hidden" value="<?php echo esc_attr($filter_month); ?>" name="current_month" id="current_month" />
+            <input type="hidden" value="<?php echo esc_attr($filter_year); ?>" name="current_month_year" id="current_month_year" />
         </div>
 
         <div id="yearly_payment_history" class="arm_padding_20" style="<?php echo ($type == 'yearly') ? 'display:block;' : 'display:none'; ?>">
             <div class="arlinks link_align"></div>
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_attr($new_year); ?></label>
             </div>
@@ -2057,7 +2070,7 @@ if ($plan_type == "members") {
             <div id="chart3_payment_history" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
             <input type="hidden" value="<?php echo esc_attr($new_year); ?>" name="current_year" id="current_year" />
         </div>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){  //phpcs:ignore ?>
     </div>
     <?php }?>    
     <?php
@@ -2084,18 +2097,19 @@ if ($plan_type == "members") {
     if(!empty($gateway_filter)) {
         $ctquery_where .= $wpdb->prepare(" AND pt.arm_payment_gateway=%s",$gateway_filter);
     }
+    $ctquery_where = apply_filters('arm_report_payment_query_where', $ctquery_where, $plan_type);
 
     if (!empty($ptquery)) {
-        $min_year  = date('Y', strtotime($ptquery));
-        $min_month = date('m', strtotime($ptquery));
-        $min_date  = date('d', strtotime($ptquery));
+        $min_year  = date('Y', strtotime($ptquery)); //phpcs:ignore
+        $min_month = date('m', strtotime($ptquery)); //phpcs:ignore
+        $min_date  = date('d', strtotime($ptquery)); //phpcs:ignore
     }
 
     $arm_disable_class_next = $arm_disable_class_prev = '';
     $arm_enable_next = $arm_enable_prev = 1;
     $chart     = "chart3_pay_per_post_report";
     if ($type == 'yearly') {
-        if ($new_year >= date('Y', $current_time)) {
+        if ($new_year >= date('Y', $current_time)) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
@@ -2118,9 +2132,9 @@ if ($plan_type == "members") {
         
     } else if ($type == 'monthly') {
         $chart     = "chart2_pay_per_post_report";
-        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time);
-        $day_first = date('01', strtotime($date));
-        $day_last  = date('t', strtotime($date));
+        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time); //phpcs:ignore
+        $day_first = date('01', strtotime($date)); //phpcs:ignore
+        $day_last  = date('t', strtotime($date)); //phpcs:ignore
 
         if(!empty($filter_year) && !empty($filter_month)) {
             $first = "{$filter_year}-{$filter_month}-{$day_first}";
@@ -2130,13 +2144,13 @@ if ($plan_type == "members") {
             $last  = "{$new_month_year}-{$new_month}-{$day_last}";
         }
 
-        $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year));
-        if ($max_month_limit >= date('Y-m')) {
+        $max_month_limit = date('Y-m',mktime(0, 0, 0, $filter_month,1 , $filter_year)); //phpcs:ignore
+        if ($max_month_limit >= date('Y-m')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year));
-        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year));
+        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year)); //phpcs:ignore
+        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year)); //phpcs:ignore
         if ($min_month_limit >= $month_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
@@ -2156,20 +2170,20 @@ if ($plan_type == "members") {
         $chart = "chart1_pay_per_post_report";
         $date = "{$new_day_year}-{$new_day_month}-{$new_day}";
 
-        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        if ($max_date_limit >= date('Y-m-d')) {
+        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        if ($max_date_limit >= date('Y-m-d')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year));
+        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year)); //phpcs:ignore
         if ($min_date_limit >= $date_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
         }
 
-        $ctquery = $wpdb->prepare("SELECT pt.arm_log_id,pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_amount, pt.arm_created_date, pt.arm_payment_gateway, TIME(pt.arm_created_date) as time, SUM(pt.arm_amount) as Total FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d {$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',1,0,$date.'%'); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+        $ctquery = $wpdb->prepare("SELECT pt.arm_log_id,pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_amount, pt.arm_created_date, pt.arm_payment_gateway, DATE(pt.arm_created_date) AS payment_date, HOUR(pt.arm_created_date) AS time, SUM(pt.arm_amount) as Total FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d {$ctquery_where} AND pt.arm_created_date LIKE %s GROUP BY DATE(pt.arm_created_date),HOUR(pt.arm_created_date),pt.arm_payment_gateway ORDER BY time ASC" ,1,'success','1',1,0,$date.'%'); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
         
         $ctgquery = $wpdb->prepare("SELECT pt.arm_log_id,pt.arm_user_id,pt.arm_plan_id,pt.arm_invoice_id, pt.arm_payer_email, pt.arm_currency, pt.arm_amount AS arm_amount, pt.arm_created_date, pt.arm_payment_gateway FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE 1=1 AND pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) AND arm_is_post_payment = %d AND arm_is_gift_payment = %d {$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',1,0,$date.'%');//phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
 
@@ -2225,7 +2239,9 @@ if ($plan_type == "members") {
     } else {
         $wp_date_time_format = get_site_option('date_format') . " " . get_site_option('time_format');
     }
-    $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    if( $table_data_cnt2 > 0 && $table_data_cnt2 > $perPage ){
+        $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    }
     
     $table_content_html = "";
     $tab_row_cnt = 0;
@@ -2238,7 +2254,7 @@ if ($plan_type == "members") {
             $arm_created_date = date_i18n($wp_date_time_format, strtotime($table_data_cnt_val['arm_created_date']));
             $payment_gateway = ucfirst( str_replace('_', ' ', $table_data_cnt_val['arm_payment_gateway'] ) );
             
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore
 
                 $arm_plan_id = $table_data_cnt_val['arm_plan_id'];
 
@@ -2271,9 +2287,9 @@ if ($plan_type == "members") {
             $arm_created_date = date_i18n($wp_date_time_format, strtotime($table_data['arm_created_date']));
             $payment_gateway = ucfirst( str_replace('_', ' ', $table_data['arm_payment_gateway'] ) );
             
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data['arm_user_id'])){
-                $plan_arr = get_user_meta($table_data['arm_user_id'], "arm_user_plan_ids", true);
-                $paid_post_ids = get_user_meta($table_data['arm_user_id'], 'arm_user_post_ids', true);
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" && !empty($table_data['arm_user_id'])){ //phpcs:ignore
+                $plan_arr = arm_get_user_meta($table_data['arm_user_id'], "arm_user_plan_ids", true);
+                $paid_post_ids = arm_get_user_meta($table_data['arm_user_id'], 'arm_user_post_ids', true);
 
                 if(!empty($paid_post_ids))
                 {
@@ -2286,7 +2302,7 @@ if ($plan_type == "members") {
                     }
                 }
 
-                $arm_gift_ids = get_user_meta($table_data['arm_user_id'], 'arm_user_gift_ids', true);
+                $arm_gift_ids = arm_get_user_meta($table_data['arm_user_id'], 'arm_user_gift_ids', true);
                 if(!empty($arm_gift_ids))
                 {
                     foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -2325,7 +2341,7 @@ if ($plan_type == "members") {
 
             $table_content_html .= "<tr class='arm_member_last_subscriptions_data'>";
                 $table_content_html .= "<td>".$arm_invoice_id."</td>"; 
-                $table_content_html .= "<td>".$member."</tb>";
+                $table_content_html .= "<td>".$member."</td>";
                 $table_content_html .= "<td>".$paid_by."</td>"; 
                 $table_content_html .= "<td>".$arm_plan_name."</td>"; 
                 $table_content_html .= "<td class='arm_align_right'>".number_format($table_data['arm_amount'],$arm_currency_decimal)." ".$table_data['arm_currency']."</td>"; 
@@ -2347,7 +2363,7 @@ if ($plan_type == "members") {
         foreach ($payment_grid_query as $key => $payment_gt) {
             if ($type == "daily") {
                 $payment_gt['time'] = !empty($payment_gt['time']) ? (int)$payment_gt['time'] : 0;
-                $time = date("H:i", mktime($payment_gt['time'], 0));
+                $time = date("H:i", mktime($payment_gt['time'], 0)); //phpcs:ignore
             } else {
                 $time = $payment_gt['time'];
             }
@@ -2364,13 +2380,13 @@ if ($plan_type == "members") {
             $amount = 0;
             $new_month_year = empty($new_month_year) ? $new_year : $new_month_year;
 
-            $gateway_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', ";
+            $gateway_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', "; //phpcs:ignore
             if (isset($payment_gt_data[$i]) && !empty($payment_gt_data[$i])) {
                 $name = "";
                 
                 foreach ($payment_gt_data[$i] as $key => $value) {
                     $value_total = str_replace(",","",$value['total']);
-		    $value_total = floatval($value_total);
+                    $value_total = floatval($value_total);
                     if ($value['name'] == "manual") {
                         $name .= esc_html__("Paid By Admin", "ARMember")." : ".number_format($value_total,$arm_currency_decimal,'.','')."<br>";
                     } else {
@@ -2387,15 +2403,15 @@ if ($plan_type == "members") {
             $total_amount .= "{$amount}, ";
         }
     } else if ($type == "monthly") {
-        $month_name = date("M", mktime(0, 0, 0, $new_month, 1));
+        $month_name = date("M", mktime(0, 0, 0, $new_month, 1)); //phpcs:ignore
         for ($i = 1; $i <= $day_last; $i++) {
             $amount = 0;
-            $gateway_name .= "'{$i}-{$month_name}', ";
+            $gateway_name .= "'".sprintf('%02d', $i)."-{$month_name}', ";
             if (isset($payment_gt_data[$i]) && !empty($payment_gt_data[$i])) {
                 $name = "";
                 foreach ($payment_gt_data[$i] as $key => $value) {
                     $value_total = str_replace(",","",$value['total']);
-		    $value_total = floatval($value_total);
+                    $value_total = floatval($value_total);
                     if ($value['name'] == "manual") {
                         $name .= esc_html__("Paid By Admin", "ARMember")." : ".number_format($value_total,$arm_currency_decimal,'.','')."<br>";
                     } else {
@@ -2415,8 +2431,8 @@ if ($plan_type == "members") {
         for ($i = 0; $i <= 23; $i++) {
             $amount = 0;
             $hour = mktime("{$i}", 0);
-            $current_hour = date('H:i', $hour);
-            $next_hour    = date('H:i', strtotime("+1 hour", $hour));
+            $current_hour = date('H:i', $hour); //phpcs:ignore
+            $next_hour    = date('H:i', strtotime("+1 hour", $hour)); //phpcs:ignore
             $gateway_name .= "'{$current_hour}', ";
             $name = "";
             $previous_amt=0;
@@ -2458,18 +2474,18 @@ if ($plan_type == "members") {
 
     <script type="text/javascript" data-cfasync="false">
         
-        jQuery(".arm_pay_per_post_report_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore?>");
-        jQuery("#arm_payments_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore?>');
+        jQuery(".arm_pay_per_post_report_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore ?>");
+        jQuery("#arm_payments_table_paging").html('<?php echo !empty($dataPaging) ? str_replace("\n","", $dataPaging) : ""; //phpcs:ignore ?>');
 
         jQuery.noConflict();
         jQuery(document).ready(function($){
-            var graph_type   = "<?php echo $graph_type; //phpcs:ignore?>";
-            var gateway_name = <?php echo $gateway_name; //phpcs:ignore?>;
-            var total_amount = <?php echo $total_amount; //phpcs:ignore?>;
+            var graph_type   = "<?php echo $graph_type; //phpcs:ignore ?>";
+            var gateway_name = <?php echo $gateway_name; //phpcs:ignore ?>;
+            var total_amount = <?php echo $total_amount; //phpcs:ignore ?>;
             var tool_tip     = <?php echo $tool_tip;//phpcs:ignore ?>;
-            var currency_symbol = '<?php echo html_entity_decode($currency_symbol); //phpcs:ignore?>';
+            var currency_symbol = '<?php echo html_entity_decode($currency_symbol); //phpcs:ignore ?>';
             if(graph_type == 'bar'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'column',
                     },
@@ -2529,7 +2545,7 @@ if ($plan_type == "members") {
                     }],
                 });
             } else if(graph_type == 'line'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'areaspline',
                     },
@@ -2608,8 +2624,8 @@ if ($plan_type == "members") {
             if(empty($arm_disable_next_prev_btn))
             {
         ?>
-            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'pay_per_post_report')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore?>'}).add().toFront();
-            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; ?>','<?php echo $arm_enable_next; //phpcs:ignore?>', 'pay_per_post_report')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next;//phpcs:ignore ?>'}).add().toFront();
+            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'pay_per_post_report')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev; //phpcs:ignore ?>'}).add().toFront();
+            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; ?>','<?php echo $arm_enable_next; //phpcs:ignore ?>', 'pay_per_post_report')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next;//phpcs:ignore ?>'}).add().toFront();
         <?php
             }
         ?>
@@ -2619,16 +2635,16 @@ if ($plan_type == "members") {
             jQuery('.highcharts-container').find('#arm_next_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M11.431,8.601l-8.002,8.002l-2.001-2l6.003-6.003L1.428,2.596 l2.001-2l8.002,8.002L11.43,8.599L11.431,8.601z"/></svg>');
         });
     </script>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore ?>
         <?php if($type == 'daily'){?>
             <div class="armchart_display_title arm_ml_5">
             <label class="armcharttitle">
-                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
             </label>
         </div>
         <?php }?>
         <?php if($type == 'monthly'){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title arm_ml_5">
                 <?php $month_year_lbl = !empty($filter_year) ? $filter_year : $new_month_year; ?>
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($month_year_lbl); ?></label>
@@ -2645,7 +2661,7 @@ if ($plan_type == "members") {
                 ?>
                 <div class="armchart_plan_item">
                     <label class="armchart_plan_title"><?php echo esc_html($arm_charts_plan_row['plan_name']); ?></label>
-                    <p class="armchart_plan_item_desc"><?php echo esc_html__("Total Transactions:", "ARMember");?> <?php echo count($arm_charts_plan_row['plan_transaction_user_ids']); ?><span class="arm_chart_total_amount"><?php echo esc_html__("Total Amount:", "ARMember");?> <?php echo esc_html($arm_charts_plan_row['total_amount']); ?></span></p>
+                    <p class="armchart_plan_item_desc"><?php echo esc_html__("Total Transactions:", "ARMember");?> <?php echo count($arm_charts_plan_row['plan_transaction_user_ids']); ?><span class="arm_chart_total_amount"><?php echo esc_html__("Total Amount:", "ARMember");?> <?php echo wp_kses_post( apply_filters('arm_report_plan_total_amount_html', esc_html($arm_charts_plan_row['total_amount']), $arm_charts_plan_row['total_amount'], $arm_charts_plan_key, $plan_type) ); ?></span></p>
                 </div>
             <?php 
                 }
@@ -2670,10 +2686,10 @@ if ($plan_type == "members") {
             </div>
     <?php }?>
         <div id="daily_pay_per_post_report" class="arm_padding_20" style="<?php echo ($type == 'daily') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle">
-                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
                 </label>
             </div>
             <?php }?>
@@ -2685,20 +2701,20 @@ if ($plan_type == "members") {
         </div>
 
         <div id="monthly_pay_per_post_report" class="arm_padding_20" style="<?php echo ($type == 'monthly') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($new_month_year); ?></label>
             </div>
             <?php }?>
             <div id="chart2_pay_per_post_report" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
-            <input type="hidden" value="<?php echo esc_attr($new_month); ?>" name="current_month" id="current_month" />
-            <input type="hidden" value="<?php echo esc_attr($new_month_year); ?>" name="current_month_year" id="current_month_year" />
+            <input type="hidden" value="<?php echo esc_attr($filter_month); ?>" name="current_month" id="current_month" />
+            <input type="hidden" value="<?php echo esc_attr($filter_year); ?>" name="current_month_year" id="current_month_year" />
         </div>
 
         <div id="yearly_pay_per_post_report" class="arm_padding_20" style=" <?php echo ($type == 'yearly') ? 'display:block;' : 'display:none'; ?>">
             <div class="arlinks link_align"></div>
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($new_year); ?></label>
             </div>
@@ -2706,7 +2722,7 @@ if ($plan_type == "members") {
             <div id="chart3_pay_per_post_report" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
             <input type="hidden" value="<?php echo esc_attr($new_year); ?>" name="current_year" id="current_year" />
         </div>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore ?>
     </div>
     <?php }?>    
     <?php
@@ -2734,16 +2750,16 @@ if ($plan_type == "members") {
     }
 
     if (!empty($ptquery)) {
-        $min_year  = date('Y', strtotime($ptquery));
-        $min_month = date('m', strtotime($ptquery));
-        $min_date  = date('d', strtotime($ptquery));
+        $min_year  = date('Y', strtotime($ptquery)); //phpcs:ignore
+        $min_month = date('m', strtotime($ptquery)); //phpcs:ignore
+        $min_date  = date('d', strtotime($ptquery)); //phpcs:ignore
     }
 
     $arm_disable_class_next = $arm_disable_class_prev = '';
     $arm_enable_next = $arm_enable_prev = 1;
     $chart     = "chart3_coupon_report";
     if ($type == 'yearly') {
-        if ($new_year >= date('Y', $current_time)) {
+        if ($new_year >= date('Y', $current_time)) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
@@ -2764,9 +2780,9 @@ if ($plan_type == "members") {
         
     } else if ($type == 'monthly') {
         $chart     = "chart2_coupon_report";
-        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time);
-        $day_first = date('01', strtotime($date));
-        $day_last  = date('t', strtotime($date));
+        $date      = $new_month_year.'-'.$new_month.'-'.date('m', $current_time); //phpcs:ignore
+        $day_first = date('01', strtotime($date)); //phpcs:ignore
+        $day_last  = date('t', strtotime($date)); //phpcs:ignore
 
         if(!empty($filter_year) && !empty($filter_month)) {
             $first = "{$filter_year}-{$filter_month}-{$day_first} 00:00:00";
@@ -2776,13 +2792,13 @@ if ($plan_type == "members") {
             $last  = "{$new_month_year}-{$new_month}-{$day_last} 23:59:59";
         }
         
-        $max_month_limit = date('Y-m',mktime(0, 0, 0, $new_month,1 , $new_month_year));
-        if ($max_month_limit >= date('Y-m')) {
+        $max_month_limit = date('Y-m',mktime(0, 0, 0, $filter_month,1 , $filter_year)); //phpcs:ignore
+        if ($max_month_limit >= date('Y-m')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year));
-        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year));
+        $month_limit     = date('Y-m-d',mktime(0, 0, 0, $new_month, 1, $new_month_year)); //phpcs:ignore
+        $min_month_limit = date('Y-m-d',mktime(0, 0, 0, $min_month, 1, $min_year)); //phpcs:ignore
         if ($min_month_limit >= $month_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
@@ -2795,25 +2811,24 @@ if ($plan_type == "members") {
         
         $ctgquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id, pt.arm_payer_email, pt.arm_currency, pt.arm_amount AS arm_amount, pt.arm_created_date, pt.arm_payment_gateway,pt.arm_coupon_code,pt.arm_coupon_discount,pt.arm_coupon_discount_type, pt.arm_plan_id FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE 1=1 AND pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) {$cou_dis_zero} {$ctquery_where} AND pt.arm_created_date BETWEEN %s AND %s",1,'success','1',$first_day,$last_day); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
         
-        
     } else if ($type == 'daily') {
         $chart = "chart1_coupon_report";
         $date = "{$new_day_year}-{$new_day_month}-{$new_day}";
 
-        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        if ($max_date_limit >= date('Y-m-d')) {
+        $date = date("Y-m-d", mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $max_date_limit = date('Y-m-d',mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        if ($max_date_limit >= date('Y-m-d')) { //phpcs:ignore
             $arm_disable_class_next = 'arm_disabled_class_next';
             $arm_enable_next = 0;
         }
-        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year));
-        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year));
+        $date_limit     = date('Y-m-d', mktime(0, 0, 0, $new_day_month, $new_day, $new_day_year)); //phpcs:ignore
+        $min_date_limit = date('Y-m-d', mktime(0, 0, 0, $min_month, $min_date, $min_year)); //phpcs:ignore
         if ($min_date_limit >= $date_limit) {
             $arm_disable_class_prev = 'arm_disabled_class_prev';
             $arm_enable_prev = 0;
         }
         $filtered_date = $date.'%';
-        $ctquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id, pt.arm_payer_email, pt.arm_amount, pt.arm_created_date, pt.arm_payment_gateway,pt.arm_coupon_code,pt.arm_coupon_discount,pt.arm_coupon_discount_type, TIME(pt.arm_created_date) as time, count(pt.arm_coupon_code) as Number_of_user FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) {$cou_dis_zero}{$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',$filtered_date); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+        $ctquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id, pt.arm_payer_email, pt.arm_amount, pt.arm_created_date, pt.arm_payment_gateway,pt.arm_coupon_code,pt.arm_coupon_discount,pt.arm_coupon_discount_type, HOUR(pt.arm_created_date) as time, DATE(pt.arm_created_date) as payment_date, count(pt.arm_coupon_code) as Number_of_user FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) {$cou_dis_zero}{$ctquery_where} AND pt.arm_created_date LIKE %s GROUP BY DATE(pt.arm_created_date),HOUR(pt.arm_created_date),pt.arm_payment_gateway ORDER BY time ASC",1,'success','1',$filtered_date); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
         
         $ctgquery = $wpdb->prepare("SELECT pt.arm_log_id, pt.arm_user_id, pt.arm_payer_email, pt.arm_currency, pt.arm_amount AS arm_amount, pt.arm_created_date, pt.arm_payment_gateway,pt.arm_coupon_code,pt.arm_coupon_discount,pt.arm_coupon_discount_type, pt.arm_plan_id FROM `{$ARMember->tbl_arm_payment_log}` pt WHERE 1=1 AND pt.arm_display_log = %d AND (pt.arm_transaction_status = %s || pt.arm_transaction_status = %s) {$cou_dis_zero}{$ctquery_where} AND pt.arm_created_date LIKE %s",1,'success','1',$filtered_date); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
       
@@ -2866,7 +2881,9 @@ if ($plan_type == "members") {
     } else {
         $wp_date_time_format = get_site_option('date_format') . " " . get_site_option('time_format');
     }
-    $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    if( $table_data_cnt2 > 0 && $table_data_cnt2 > $perPage ){
+        $dataPaging = $arm_global_settings->arm_get_paging_links($current_page, $table_data_cnt2, $perPage, '');
+    }
     
     $table_content_html = "";
     $tab_row_cnt = 0;
@@ -2880,7 +2897,7 @@ if ($plan_type == "members") {
              $arm_created_date = date_i18n($wp_date_time_format, strtotime($table_data_cnt_val['arm_created_date']));
             $payment_gateway = ucfirst( str_replace('_', ' ', $table_data_cnt_val['arm_payment_gateway'] ) );
                     
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" ){
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts" ){ //phpcs:ignore
                 $coupon_code = isset($table_data_cnt_val['arm_coupon_code']) ? $table_data_cnt_val['arm_coupon_code'] : '';
                 
                 if(!empty($coupon_code)) {
@@ -2948,7 +2965,7 @@ if ($plan_type == "members") {
                     $time_arr = explode(':',$time_hr);
                     $time_hr = $time_arr[0];
                 }
-                $time = date("H:i", mktime($time_hr, 0));
+                $time = date("H:i", mktime($time_hr, 0)); //phpcs:ignore
             } else {
                 $time = $payment_gt['time'];
             }
@@ -2966,7 +2983,7 @@ if ($plan_type == "members") {
             $user = 0;
             $new_month_year = empty($new_month_year) ? $new_year : $new_month_year;
 
-            $coupon_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', ";
+            $coupon_name .= "'".date('M',mktime(0, 0, 0, $i, 1, $new_month_year))."', "; //phpcs:ignore
             if (isset($payment_gt_data[$i]) && !empty($payment_gt_data[$i])) {
                 $name = "";
                 
@@ -2989,7 +3006,7 @@ if ($plan_type == "members") {
             $total_user .= "{$user}, ";
         }
     } else if ($type == "monthly") {
-        $month_name = date("M", mktime(0, 0, 0, $new_month, 1));
+        $month_name = date("M", mktime(0, 0, 0, $new_month, 1)); //phpcs:ignore
         for ($i = 1; $i <= $day_last; $i++) {
             $user= 0;
            $coupon_name .= "'{$i}-{$month_name}', ";
@@ -3016,8 +3033,8 @@ if ($plan_type == "members") {
         for ($i = 0; $i <= 23; $i++) {
             $user = 0;
             $hour = mktime("{$i}", 0);
-            $current_hour = date('H:i', $hour);
-            $next_hour    = date('H:i', strtotime("+1 hour", $hour));
+            $current_hour = date('H:i', $hour); //phpcs:ignore
+            $next_hour    = date('H:i', strtotime("+1 hour", $hour)); //phpcs:ignore
             $coupon_name .= "'{$current_hour}', ";
             $name = "";
             $previous_amt = 0;
@@ -3057,18 +3074,18 @@ if ($plan_type == "members") {
     ?>
     <script type="text/javascript" data-cfasync="false">
         
-        jQuery(".arm_coupon_report_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore?>");
-        jQuery("#arm_coupon_report_table_paging").html('<?php echo str_replace("\n","", $dataPaging); //phpcs:ignore?>');
+        jQuery(".arm_coupon_report_table_body_content").html("<?php echo $table_content_html; //phpcs:ignore ?>");
+        jQuery("#arm_coupon_report_table_paging").html('<?php echo str_replace("\n","", $dataPaging ?? ""); //phpcs:ignore ?>');
 
         jQuery.noConflict();
         jQuery(document).ready(function($){
-            var graph_type   = "<?php echo $graph_type; //phpcs:ignore?>";
-            var gateway_name = <?php echo $coupon_name; //phpcs:ignore?>;
-            var total_amount = <?php echo $total_user; //phpcs:ignore?>;
-            var tool_tip     = <?php echo $tool_tip; //phpcs:ignore?>;
-            var currency_symbol = '<?php echo html_entity_decode(''); //phpcs:ignore?>';
+            var graph_type   = "<?php echo $graph_type; //phpcs:ignore ?>";
+            var gateway_name = <?php echo $coupon_name; //phpcs:ignore ?>;
+            var total_amount = <?php echo $total_user; //phpcs:ignore ?>;
+            var tool_tip     = <?php echo $tool_tip; //phpcs:ignore ?>;
+            var currency_symbol = '<?php echo html_entity_decode(''); //phpcs:ignore ?>';
             if(graph_type == 'bar'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'column',
                     },
@@ -3128,7 +3145,7 @@ if ($plan_type == "members") {
                     }],
                 });
             } else if(graph_type == 'line'){
-                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore?>, {
+                var armChart = Highcharts.chart(<?php echo $chart; //phpcs:ignore ?>, {
                     chart: {
                         type: 'areaspline',
                     },
@@ -3206,8 +3223,8 @@ if ($plan_type == "members") {
             if(empty($arm_disable_next_prev_btn))
             {
         ?>
-            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type;//phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore?>', 'coupon_report')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;//phpcs:ignore?>'}).add().toFront();
-            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore?>','<?php echo $arm_enable_next;?>', 'coupon_report')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore?>'}).add().toFront();
+            armChart.renderer.button('', 56, 70, function(){arm_change_graph_pre('<?php echo $type;//phpcs:ignore ?>','<?php echo $arm_enable_prev; //phpcs:ignore ?>', 'coupon_report')}, normalState, hoverState, pressedState).attr({id:'arm_prev_button',class:'<?php echo $arm_disable_class_prev;//phpcs:ignore ?>'}).add().toFront();
+            armChart.renderer.button('', (armChart.chartWidth - 30), 70, function(){arm_change_graph_next('<?php echo $type; //phpcs:ignore ?>','<?php echo $arm_enable_next;?>', 'coupon_report')}, normalState, hoverState, pressedState).attr({id:'arm_next_button',class:'<?php echo $arm_disable_class_next; //phpcs:ignore ?>'}).add().toFront();
         <?php
             }
         ?>
@@ -3217,16 +3234,16 @@ if ($plan_type == "members") {
             jQuery('.highcharts-container').find('#arm_next_button').append('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="12" y="10"><path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd" fill="#4786ff" d="M11.431,8.601l-8.002,8.002l-2.001-2l6.003-6.003L1.428,2.596 l2.001-2l8.002,8.002L11.43,8.599L11.431,8.601z"/></svg>');
         });
     </script>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore ?>
         <?php if($type == 'daily'){?>
             <div class="armchart_display_title arm_ml_5">
             <label class="armcharttitle">
-                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
             </label>
         </div>
         <?php }?>
         <?php if($type == 'monthly'){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title arm_ml_5">
                 <?php $month_year_lbl = !empty($filter_year) ? $filter_year : $new_month_year; ?>
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($month_year_lbl); ?></label>
@@ -3269,10 +3286,10 @@ if ($plan_type == "members") {
             </div>
     <?php }?>
         <div id="daily_coupon_report" class="arm_padding_20" style="<?php echo ($type == 'daily') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])) { ?>
+            <?php if(!isset($_REQUEST['action'])) {  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle">
-                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore?>
+                    <?php echo date(get_option('date_format'), strtotime($new_day . '-' . $new_day_month . '-' . $new_day_year)); //phpcs:ignore ?>
                 </label>
             </div>
             <?php }?>
@@ -3284,20 +3301,20 @@ if ($plan_type == "members") {
         </div>
 
         <div id="monthly_coupon_report" class="arm_padding_20" style="<?php echo ($type == 'monthly') ? 'display:block;' : 'display:none'; ?>">
-            <?php if(!isset($_REQUEST['action'])){?>
-            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10)); ?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
+            <?php $monthName = date("F", mktime(0, 0, 0, (int)$new_month, 10));  //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($monthName) . "-" . esc_html($new_month_year); ?></label>
             </div>
             <?php }?>
             <div id="chart2_coupon_report" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
-            <input type="hidden" value="<?php echo esc_attr($new_month); ?>" name="current_month" id="current_month" />
-            <input type="hidden" value="<?php echo esc_attr($new_month_year); ?>" name="current_month_year" id="current_month_year" />
+            <input type="hidden" value="<?php echo esc_attr($filter_month); ?>" name="current_month" id="current_month" />
+            <input type="hidden" value="<?php echo esc_attr($filter_year); ?>" name="current_month_year" id="current_month_year" />
         </div>
 
         <div id="yearly_coupon_report" class="arm_padding_20" style="<?php echo ($type == 'yearly') ? 'display:block;' : 'display:none'; ?>">
             <div class="arlinks link_align"></div>
-            <?php if(!isset($_REQUEST['action'])){?>
+            <?php if(!isset($_REQUEST['action'])){ //phpcs:ignore ?>
             <div class="armchart_display_title">
                 <label class="armcharttitle"><?php echo esc_html($new_year); ?></label>
             </div>
@@ -3305,7 +3322,7 @@ if ($plan_type == "members") {
             <div id="chart3_coupon_report" class="arm_width_100_pct" style="<?php echo ($graph_type == 'countries') ? 'height:400px;' : 'height:300px;';?>" ></div>
             <input type="hidden" value="<?php echo esc_attr($new_year); ?>" name="current_year" id="current_year" />
         </div>
-    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){?>
+    <?php if(isset($_REQUEST['action']) && $_REQUEST['action']=="armupdatecharts"){ //phpcs:ignore ?>
     </div>
     <?php }?>    
     <?php

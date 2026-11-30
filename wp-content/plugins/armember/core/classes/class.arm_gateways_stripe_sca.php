@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if( !class_exists('ARM_Stripe_SCA') ){
 
@@ -226,9 +227,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                 $active_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
 
                 $pg_options = isset( $active_gateways['stripe'] ) ? $active_gateways['stripe'] : array();
-
-                if( isset( $pg_options['stripe_payment_method'] ) && 'popup' == $pg_options['stripe_payment_method'] ){
-                    $display = true;
+                if( !empty($pg_options) ){
+                    if( !empty($pg_options['stripe_payment_method']) && 'checkout' == $pg_options['stripe_payment_method'] ){
+                        $display = apply_filters( 'arm_stripe_checkout_display_update_card_button', $display, $pg, $planData );
+                    }else if(!empty($pg_options['stripe_payment_method']) && 'popup' == $pg_options['stripe_payment_method'] ){
+                        $display = true;
+                    }
                 }
             }
 
@@ -244,7 +248,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                 $pg_options = $active_gateways['stripe'];
 
-                if( isset( $pg_options['stripe_payment_method'] ) && 'popup' == $pg_options['stripe_payment_method'] ){
+                if( isset( $pg_options['stripe_payment_method'] ) && ('popup' == $pg_options['stripe_payment_method'] || 'checkout' == $pg_options['stripe_payment_method'] )){
 
                     if( 'test' == $pg_options['stripe_payment_mode'] ){
 
@@ -257,8 +261,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         $stripe_publishable_key = $pg_options['stripe_pub_key'];
 
                     }
-
-                    $content .= '<div class="arm_cm_update_btn_div"><button type="button" class="arm_update_card_button_style arm_update_stripe_card" data-secret-key="' . base64_encode( strrev( $secret_key ) ) . '" data-plan_id="' . esc_attr($user_plan) . '" ' . $arm_disable_button .'>' . $update_card_text . '</button></div>';
+                    if(empty($planData['arm_member_panel'])){
+                        $content .= '<div class="arm_cm_update_btn_div"><button type="button" class="arm_update_card_button_style arm_update_stripe_card" data-secret-key="' . base64_encode( strrev( $secret_key ) ) . '" data-plan_id="' . esc_attr($user_plan) . '" ' . $arm_disable_button .'>' . $update_card_text . '</button></div>';
+                    }
+                    else{
+                        $content .= '<div class="arm_cm_update_btn_div tooltip arm_margin_0" data-tooltip="'.$update_card_text.'"><button type="button" class="arm_update_card_button_style arm_update_stripe_card" data-secret-key="' . base64_encode( strrev( $secret_key ) ) . '" data-plan_id="' . esc_attr($user_plan) . '" ' . $arm_disable_button .'><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M18.3333 7.91663C18.3025 6.03996 18.1583 4.95579 17.4633 4.17746C17.322 4.01936 17.1673 3.87381 17.0008 3.74246C15.955 2.91663 14.3883 2.91663 11.255 2.91663H8.75332C5.61999 2.91663 4.05332 2.91663 3.00666 3.74163C2.84017 3.87324 2.68542 4.01907 2.54416 4.17746C1.66666 5.16079 1.66666 6.63579 1.66666 9.58329C1.66666 12.5308 1.66666 14.005 2.54416 14.9891C2.68527 15.1469 2.83943 15.2919 3.00666 15.4241C4.05332 16.25 5.61999 16.25 8.75332 16.25H9.16666" stroke="#576582" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.66666 7.08325H18.3333" stroke="#576582" stroke-width="1.5" stroke-linejoin="round"/><path d="M16.1108 10.4166L16.7975 11.0483C16.9467 11.195 17.0208 11.2683 16.995 11.3308C16.9692 11.3933 16.8625 11.3933 16.6517 11.3933H14.065C12.74 11.3933 11.6667 12.4483 11.6667 13.75C11.6667 14.0433 11.7217 14.325 11.8208 14.5833M13.8892 17.0833L13.2025 16.4516C13.0533 16.305 12.9792 16.2316 13.005 16.1691C13.0308 16.1066 13.1375 16.1066 13.3483 16.1066H15.935C17.26 16.1066 18.3333 15.0516 18.3333 13.75C18.3333 13.4566 18.2783 13.175 18.1792 12.9166" stroke="#576582" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>';
+                    }
                 }
             }
             return $content;
@@ -270,13 +278,31 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             do_action('arm_payment_log_entry', 'stripe', 'sca update card posted data', 'armember', $_POST, $arm_debug_payment_log_id);//phpcs:ignore
 
-            $ARMember->arm_check_user_cap('',0,1);
+            // $ARMember->arm_check_user_cap('',0,1);
 
             $active_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
 
             $pg_options = $active_gateways['stripe'];
             $customer_id = isset( $_POST['customer_id'] ) ? sanitize_text_field($_POST['customer_id']) : '';//phpcs:ignore
             $token_id = isset( $_POST['token_id'] ) ? sanitize_text_field($_POST['token_id']) : '';//phpcs:ignore
+
+            $arm_owned_customer_ids = array();
+            $arm_current_user_id    = get_current_user_id();
+            if ( ! empty( $arm_current_user_id ) ) {
+                $arm_user_plan_ids = arm_get_user_meta( $arm_current_user_id, 'arm_user_plan_ids', true );
+                $arm_user_plan_ids = ( ! empty( $arm_user_plan_ids ) && is_array( $arm_user_plan_ids ) ) ? $arm_user_plan_ids : array();
+                foreach ( $arm_user_plan_ids as $arm_owned_plan_id ) {
+                    $arm_owned_plan_data = arm_get_user_meta( $arm_current_user_id, 'arm_user_plan_' . $arm_owned_plan_id, true );
+                    if ( ! empty( $arm_owned_plan_data['arm_stripe']['customer_id'] ) ) {
+                        $arm_owned_customer_ids[] = (string) $arm_owned_plan_data['arm_stripe']['customer_id'];
+                    }
+                }
+            }
+            if ( empty( $arm_current_user_id ) || ! in_array( (string) $customer_id, $arm_owned_customer_ids, true ) ) {
+                do_action( 'arm_payment_log_entry', 'stripe', 'sca update card rejected: customer id not owned by caller', 'armember', array( 'customer_id' => $customer_id, 'user_id' => $arm_current_user_id ), $arm_debug_payment_log_id );
+                echo 'error due to customer ID not valid';
+                die;
+            }
 
             $success_msg = esc_html__('Your card has been updated successfully', 'ARMember');
 
@@ -353,6 +379,79 @@ if( !class_exists('ARM_Stripe_SCA') ){
             die;
         }
 
+        function arm_fetch_customer_id_from_subscription_id($planData) {
+            global $arm_payment_gateways;
+        
+            $subscription_id = !empty($planData['arm_stripe']['subscription']) ? $planData['arm_stripe']['subscription'] : '';
+        
+            if (empty($subscription_id)) {
+                return '';
+            }
+        
+            $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
+        
+            if (empty($all_payment_gateways['stripe'])) {
+                return '';
+            }
+        
+            $stripe_options = $all_payment_gateways['stripe'];
+        
+            $arm_stripe_secret_key = '';
+        
+            if (!empty($stripe_options['stripe_payment_mode']) && $stripe_options['stripe_payment_mode'] === 'live') {
+                $arm_stripe_secret_key = !empty($stripe_options['stripe_secret_key']) ? $stripe_options['stripe_secret_key'] : '';
+            } else {
+                $arm_stripe_secret_key = !empty($stripe_options['stripe_test_secret_key']) ? $stripe_options['stripe_test_secret_key'] : '';
+            }
+        
+            if (empty($arm_stripe_secret_key)) {
+                return '';
+            }
+
+            $arm_stripe_api_url = 'https://api.stripe.com/v1/';
+
+            if (strpos($subscription_id, 'sub_sched_') === 0) {
+                $arm_subscription_data_url = $arm_stripe_api_url . 'subscription_schedules/' . rawurlencode($subscription_id);
+            } else {
+                $arm_subscription_data_url = $arm_stripe_api_url . 'subscriptions/' . rawurlencode($subscription_id);
+            }
+                    
+            $arm_subs_data = array(
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $arm_stripe_secret_key,
+                ),
+            );
+        
+            $arm_stripe_subs_response = wp_remote_get($arm_subscription_data_url, $arm_subs_data);
+        
+            if (is_wp_error($arm_stripe_subs_response)) {
+                return '';
+            }
+        
+            $arm_stripe_subs_body = wp_remote_retrieve_body($arm_stripe_subs_response);
+            $arm_stripe_subs_response = json_decode($arm_stripe_subs_body, true);
+        
+            if (empty($arm_stripe_subs_response) || !is_array($arm_stripe_subs_response)) {
+                return '';
+            }
+        
+            $arm_stripe_customer_id = !empty($arm_stripe_subs_response['customer']) ? sanitize_text_field($arm_stripe_subs_response['customer']) : '';
+
+            if (!empty($arm_stripe_customer_id)) {
+                $planData['arm_stripe']['customer_id'] = $arm_stripe_customer_id;
+            
+                $arm_stripe_user_plan_id = !empty($planData['arm_current_plan_detail']['arm_subscription_plan_id']) ? absint($planData['arm_current_plan_detail']['arm_subscription_plan_id']) : 0;
+            
+                $arm_user_id = get_current_user_id();
+            
+                if (!empty($arm_stripe_user_plan_id) && !empty($arm_user_id)) {
+                    arm_update_user_meta( $arm_user_id, 'arm_user_plan_' . $arm_stripe_user_plan_id, $planData );
+                }
+            }
+            
+            return $arm_stripe_customer_id;
+        }
+
         function arm_update_stripe_card_function(){
             
             if( is_user_logged_in() ){
@@ -372,11 +471,10 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                 $form_in_setup = !empty($setup_data['setup_modules']['modules']['forms']) ? $setup_data['setup_modules']['modules']['forms'] : '';
 
-                $user_form_id = !empty($form_in_setup) ? $form_in_setup : get_user_meta($arm_user_id, 'arm_form_id', true);
-
+                $user_form_id = !empty($form_in_setup) ? $form_in_setup : arm_get_user_meta($arm_user_id, 'arm_form_id', true);
                 
                 $active_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
-                $planData = get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
+                $planData = arm_get_user_meta($arm_user_id, 'arm_user_plan_' . $plan_id, true);
                 $arm_user_payment_gateway = $planData['arm_user_gateway'];
                 $arm_user_payment_mode = $planData['arm_payment_mode'];
                 $pg_options = $active_gateways[$arm_user_payment_gateway];
@@ -395,10 +493,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                     $arm_user_plan_stripe_details = $planData['arm_stripe'];
 
-
-
                     if(!empty($arm_user_plan_stripe_details['customer_id'])){
                        $arm_user_stripe_customer_id =  $arm_user_plan_stripe_details['customer_id'];
+                    }
+
+                    if(empty($arm_user_stripe_customer_id)){
+                        $arm_user_stripe_customer_id = $this->arm_fetch_customer_id_from_subscription_id($planData);
                     }
 
                     $setupIntent = wp_remote_post(
@@ -538,8 +638,8 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             if( array_key_exists( 'stripe', $active_payment_gateways) ) {
                 $pg_options = $active_payment_gateways['stripe'];
-                if( isset( $pg_options['stripe_payment_method'] ) && 'popup' == $pg_options['stripe_payment_method'] ) {
-                    wp_enqueue_script( 'arm_stripe_v3', 'https://js.stripe.com/v3/', array(), rand(100,999) );
+                if( isset( $pg_options['stripe_payment_method'] ) && ( 'popup' == $pg_options['stripe_payment_method'] || 'checkout' == $pg_options['stripe_payment_method'] ) ) {
+                    wp_enqueue_script( 'arm_stripe_v3', 'https://js.stripe.com/v3/', array(), null, false );
                 }
             }
         }
@@ -603,14 +703,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
             $plan_action = sanitize_text_field($posted_data['plan_action']);
             $payment_mode = sanitize_text_field($posted_data['plan_mode']);
 
-            $is_free_plan = isset( $posted_data['isPlanFreeTrail'] ) ? intval($posted_data['isPlanFreeTrail']) : 0;
+            $is_free_plan = isset( $posted_data['isPlanFreeTrail'] ) ? $posted_data['isPlanFreeTrail'] : false;
 
             $entry_details = $wpdb->get_row( $wpdb->prepare( "SELECT arm_plan_id,arm_entry_email,arm_entry_value FROM `" . $ARMember->tbl_arm_entries . "` WHERE arm_entry_id = %d", $entry_id ) ); //phpcs:ignore  --Reason $ARMember->tbl_arm_entries is a table name
 
             $plan_id = $entry_details->arm_plan_id;
             $entry_email = $entry_details->arm_entry_email;
 	    
-            $entry_values = maybe_unserialize($entry_details->arm_entry_value);
+            $entry_values = arm_maybe_unserialize($entry_details->arm_entry_value);
 
             $entry_values_first_name = !empty($entry_values['first_name']) ? $entry_values['first_name'] : '';
             $entry_values_last_name = !empty($entry_values['last_name']) ? $entry_values['last_name'] : '';
@@ -619,9 +719,9 @@ if( !class_exists('ARM_Stripe_SCA') ){
             {
                 $arm_customer_card_name .= ' '.$entry_values_last_name;
             }else if( !empty( $entry_values_last_name ) )
-	    {
-	    	$arm_customer_card_name = $entry_values_last_name;
-	    }
+            {
+                $arm_customer_card_name = $entry_values_last_name;
+            }
             
             $return_url = !empty($entry_values['setup_redirect']) ? $entry_values['setup_redirect'] : ARM_HOME_URL;
 	    
@@ -649,6 +749,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
             }
 
             $currency = $arm_payment_gateways->arm_get_global_currency();
+
+            //fixed coupon amount and Stripe coupon id for the charged currency
+            if (!empty($coupon_details)) {
+                $coupon_details = apply_filters('arm_stripe_sca_coupon_details_external', $coupon_details, $currency, $plan_id);
+            }
 
             $headers = array(
                 'Authorization' => 'Bearer '.$sec_key,
@@ -1035,8 +1140,9 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     $user_id = 0;
 
                                     $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                                    do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
 
-                                    $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                                    $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                                     $payment_mode = $entry_values['arm_selected_payment_mode'];
                                     $payment_cycle = $entry_values['arm_selected_payment_cycle'];
                                     $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",", $entry_values['arm_user_old_plan']) : array();
@@ -1075,7 +1181,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                         $allow_trial = true;
                                         if (is_user_logged_in()) {
                                             $user_id = get_current_user_id();
-                                            $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                            $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                             if(!empty($user_plan) && in_array($plan_id, $user_plan)) {
                                                 $allow_trial = false;
                                             }
@@ -1106,7 +1212,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 if ($log_id != '') {
                                                     $payment_history_data = array();
                                                     $payment_history_data['arm_transaction_status'] = 'success';
-                                                    $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id));
+                                                    $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                                     $do_not_update_user = false;
                                                 }
                                             }
@@ -1125,7 +1231,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                     $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $entry_plan, $payment_mode);
                                                     if ($is_recurring_payment) {
                                                         $plan_action = 'recurring_payment';
-                                                        $planData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                        $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                         $oldPlanDetail = $planData['arm_current_plan_detail'];
                                                         if (!empty($oldPlanDetail)) {
                                                             $plan = new ARM_Plan(0);
@@ -1196,7 +1302,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                      //$amount = number_format($amount,0,".","");
                                                 }
 
-                                                $arm_payment_date = date('Y-m-d H:i:s', $subscription->current_period_start);
+                                                $arm_payment_date = date('Y-m-d H:i:s', $subscription->current_period_start); //phpcs:ignore
                                                 $arm_token = $subscription_id;
                                                 $arm_payment_type = 'subscription';
 
@@ -1229,7 +1335,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                     }
                                                 }
 
-                                                if($tax_percentage > 0) {
+                                                if(!empty($extraParam['arm_is_trial']) && $is_free_plan) {
+                                                    $amount = 0;
+                                                    $tax_percentage = 0;
+                                                    $tax_amount = 0;
+                                                    $extraVars['tax_amount'] = 0;
+                                                }
+
+                                                if($tax_percentage > 0 && empty($extraParam['arm_tax_include_exclude_flag'])) {
                                                     $tax_amount = ($amount*$tax_percentage)/100;
                                                     $tax_amount = number_format((float)$tax_amount, $arm_currency_decimal, '.', '');
                                                     $amount = $tax_amount + $amount;
@@ -1244,7 +1357,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 }
 
                                                 if( !empty($stripe_response->created) ) {
-                                                    $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created);
+                                                    $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created); //phpcs:ignore
                                                 }
                                                 else {
                                                     $arm_payment_date = current_time( 'mysql' );
@@ -1279,7 +1392,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             }
 
                                             $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                            $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                            $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                             $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                             $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                             
@@ -1314,7 +1427,6 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 'arm_display_log' => 1
                                             );
 
-
                                             if (!$user_info && in_array($armform->type, array('registration'))) {
 
                                                 $payment_done = array();
@@ -1327,13 +1439,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 $create_new_user = true;
 
                                                 if( $create_new_user ){
-                                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+                                                    $arm_hash_password_flag = 1;
+                                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0,$arm_hash_password_flag);
                                                 }
 
                                                 if (is_numeric($user_id) && !is_array($user_id)) {
                                                     
                                                     if ($arm_payment_type == 'subscription') {
-                                                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                         $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -1342,12 +1455,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             'customer_id' => $customer_id,
                                                             'transaction_id' => $subscription_id
                                                         );
-                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
 
                                                         $pgateway = 'stripe';
                                                         $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $pgateway, $userPlanData);
                                                     }
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                 }
 
                                                 $user_info = get_user_by('id', $user_id);
@@ -1379,13 +1492,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                     
                                                     if (!$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_paid_post ) {
 
-                                                        $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                        $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                                         $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
                                                         $oldPlanDetail = array();
                                                         $old_subscription_id = '';
                                                         
                                                         if (!empty($old_plan_id)) {
-                                                            $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                                            $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                                             $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                                             $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                                             $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
@@ -1404,11 +1517,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                     $arm_user_completed_recurrence++;
                                                                     $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                     $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                     if ($arm_next_payment_date != '') {
                                                                         $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                     }
                                                                 }
                                                                 else{
@@ -1419,23 +1532,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                             $arm_user_completed_recurrence++;
                                                                             $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                             $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                             if ($arm_next_payment_date != '') {
                                                                                 $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                             }
                                                                         
                                                                     }
                                                                 }
                                                             }
 
-                                                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                             $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                             if (in_array($entry_plan, $suspended_plan_id)) {
                                                                 unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                             }
                                                         } else {
 
@@ -1488,12 +1601,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         $is_update_plan = false;
                                                                         $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                         $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                     }
                                                                 }
                                                             }
 
-                                                            update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                             $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                             if (!empty($arm_token)) {
@@ -1511,7 +1624,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 );
                                                             }
 
-                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                             if ($is_update_plan) {
                                                                 $payment_log_id = $this->arm_store_stripe_sca_logs($payment_data);
                                                                 $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -1523,13 +1636,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         
                                                     } else {
                                                         
-                                                        $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                        $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                                         $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array();
                                                         $oldPlanDetail = array();
                                                         $old_subscription_id = '';
                                                         if (in_array($entry_plan, $old_plan_ids)) {
 
-                                                            $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                            $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                             $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                                             $subscr_effective = $oldPlanData['arm_expire_plan'];
                                                             $old_subscription_id = $oldPlanData['arm_subscr_id'];
@@ -1557,13 +1670,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                 }
 
-                                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                 if (!empty($arm_token)) {
                                                                     $userPlanData['arm_subscr_id'] = $arm_token;
                                                                 }
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                 if ($is_update_plan) {
                                                                     $payment_log_id = $this->arm_store_stripe_sca_logs($payment_data);
                                                                     $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
@@ -1621,18 +1734,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                             $is_update_plan = false;
                                                                             $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                             $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                            update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                         }
                                                                     }
                                                                 }
 
-                                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                 if (!empty($arm_token)) {
                                                                     $userPlanData['arm_subscr_id'] = $arm_token;
                                                                 }
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                 if ($is_update_plan) {
                                                                     $payment_log_id = $this->arm_store_stripe_sca_logs($payment_data);
                                                                     $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -1640,12 +1753,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     
                                                                     $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                                                                 }
-                                                                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                                 $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                                 if (in_array($entry_plan, $suspended_plan_id)) {
                                                                     unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                    update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                    arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                                 }
                                                             }
                                                         } else {
@@ -1666,13 +1779,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             if( $arm_coupon_discount > 0){
                                                                     $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                 }
-                                                            update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                             $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                             if (!empty($arm_token)) {
                                                                 $userPlanData['arm_subscr_id'] = $arm_token;
                                                             }
-                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                             if ($is_update_plan) {
                                                                 if($plan_action=="recurring_payment")
                                                                 {
@@ -1838,13 +1951,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                             $user_id = 0;
 
                             $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                            do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
                             
                             if( !empty( $entry_data ) ){
                                 
                                 $is_log = false;
                                 $extraParam = array('plan_amount' => $charge_data->amount, 'paid_amount' => $charge_data->amount );
                                 $extraParam['card_number'] = 'xxxx-xxxx-xxxx-'.$card_number;
-                                $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                                $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                                 $payment_mode = $entry_values['arm_selected_payment_mode'];
                                 $payment_cycle = $entry_values['arm_selected_payment_cycle'];
                                 $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",", $entry_values['arm_user_old_plan']) : array();
@@ -1875,7 +1989,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                         if ($log_id != '') {
                                             $payment_history_data = array();
                                             $payment_history_data['arm_transaction_status'] = 'success';
-                                            $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id));
+                                            $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                             $do_not_update_user = false;
                                         }
                                     }
@@ -1894,7 +2008,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $entry_plan, $payment_mode);
                                             if ($is_recurring_payment) {
                                                 $plan_action = 'recurring_payment';
-                                                $planData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                 $oldPlanDetail = $planData['arm_current_plan_detail'];
                                                 if (!empty($oldPlanDetail)) {
                                                     $plan = new ARM_Plan(0);
@@ -1939,7 +2053,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     }
 
                                     $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                     $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                     $create_new_user = false;
@@ -2000,23 +2114,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                         $entry_values['arm_update_user_from_profile'] = 0;
 
                                         $create_new_user = true;
-
-                                        $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+					$arm_hash_password_flag = 1;
+                                        $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0,$arm_hash_password_flag);
 
                                         if (is_numeric($user_id) && !is_array($user_id)) {
                                             if ($arm_payment_type == 'subscription') {
 
-                                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                 $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
                                                 $userPlanData['arm_subscr_id'] = $arm_token;
-                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
 
                                                 $pgateway = 'stripe';
                                                 $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $pgateway, $userPlanData);
                                             }
-                                            update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                         }
 
                                         $user_info = get_user_by('id', $user_id);
@@ -2043,12 +2157,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             }
                                             if (!$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_paid_post ) {
                                                 
-                                                $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                                 $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
                                                 $oldPlanDetail = array();
                                                 $old_subscription_id = '';
                                                 if (!empty($old_plan_id)) {
-                                                    $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                                    $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                                     $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                                     $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                                     $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
@@ -2068,11 +2182,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                             $arm_user_completed_recurrence++;
                                                             $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                             $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                             if ($arm_next_payment_date != '') {
                                                                 $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                             }
 
                                                            
@@ -2086,23 +2200,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                         $arm_user_completed_recurrence++;
                                                                         $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                         $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                         if ($arm_next_payment_date != '') {
                                                                             $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                         }
                                                                     
                                                                 }
                                                             }
                                                     }
 
-                                                    $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                    $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                     $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                     if (in_array($entry_plan, $suspended_plan_id)) {
                                                         unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                        update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                        arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                     }
                                                 } else {
 
@@ -2157,18 +2271,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 $is_update_plan = false;
                                                                 $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                 $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                             }
                                                         }
                                                     }
 
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                     if (!empty($arm_token)) {
                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                     }
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                     if ($is_update_plan) {
                                                         $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -2179,7 +2293,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 }
                                             } else {
                                                 
-                                                $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                                                 $oldPlanDetail = array();
                                                 $old_subscription_id = '';
@@ -2187,7 +2301,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 if (in_array($entry_plan, $old_plan_ids)) {
 
                                                    
-                                                    $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                    $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                     $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                                     $subscr_effective = $oldPlanData['arm_expire_plan'];
                                                     $old_subscription_id = $oldPlanData['arm_subscr_id'];
@@ -2216,13 +2330,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                         }
 
-                                                        update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                        arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                         $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                         if (!empty($arm_token)) {
                                                             $userPlanData['arm_subscr_id'] = $arm_token;
                                                         }
-                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                         if ($is_update_plan) {
                                                             $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                             $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
@@ -2281,18 +2395,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     $is_update_plan = false;
                                                                     $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                     $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                    update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                 }
                                                             }
                                                         }
 
-                                                        update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                        arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                         $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                         if (!empty($arm_token)) {
                                                             $userPlanData['arm_subscr_id'] = $arm_token;
                                                         }
-                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                         if ($is_update_plan) {
                                                             $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                             $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -2300,12 +2414,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             
                                                             $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                                                         }
-                                                        $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                        $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                         $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                         if (in_array($entry_plan, $suspended_plan_id)) {
                                                             unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                            update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                            arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                         }
                                                     }
                                                 } else {
@@ -2328,13 +2442,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                     if( $arm_coupon_discount > 0){
                                                             $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                         }
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                     if (!empty($arm_token)) {
                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                     }
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                     if ($is_update_plan) {
                                                         if($plan_action == "recurring_payment")
                                                         {
@@ -2395,8 +2509,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             $general_settings = isset($arm_global_settings->global_settings) ? $arm_global_settings->global_settings : array();
             $ARMember->arm_check_user_cap('',0,1);
-            $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
-            //$arm_stripe_amount_multiply = str_pad(1, $arm_currency_decimal, 0, STR_PAD_RIGHT);
+            $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;           
             $arm_stripe_amount_multiply = 100;
 
             do_action('arm_payment_log_entry', 'stripe', 'sca onetime charge posted data', 'armember', $_POST, $arm_debug_payment_log_id); //phpcs:ignore
@@ -2411,9 +2524,9 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             // $entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($entry_id);
             $user_id = !empty($entry_details['arm_user_id']) ? $entry_details['arm_user_id'] : 0;
-            $entry_values = maybe_unserialize($entry_details['arm_entry_value']);
+            $entry_values = arm_maybe_unserialize($entry_details['arm_entry_value']);
             $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",", $entry_values['arm_user_old_plan']) : array();
-            $arm_return_data = !empty($entry_values['arm_return_data']) ? maybe_unserialize($entry_values['arm_return_data']) : array();
+            $arm_return_data = !empty($entry_values['arm_return_data']) ? arm_maybe_unserialize($entry_values['arm_return_data']) : array();
 
             $return_url = !empty($entry_values['setup_redirect']) ? $entry_values['setup_redirect'] : ARM_HOME_URL;
 
@@ -2423,7 +2536,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
             if (!empty($arm_user_old_plan)) {
                 if (in_array($plan_id, $arm_user_old_plan)) {
 
-                    $user_plan_data = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                    $user_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                     $user_plan_data = !empty($user_plan_data) ? $user_plan_data : array();
                     $plan_expiry_date = (isset($user_plan_data['arm_expire_plan']) && !empty($user_plan_data['arm_expire_plan'])) ? $user_plan_data['arm_expire_plan'] : "now";
                     $plan_action = 'renew_subscription';
@@ -2431,7 +2544,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                     $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $plan_id, $payment_mode);
                     if ($is_recurring_payment) {
                         $plan_action = 'recurring_payment';
-                        $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                        $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                         $oldPlanDetail = $planData['arm_current_plan_detail'];
                         $user_subsdata = $planData['arm_stripe'];
                         if (!empty($oldPlanDetail)) {
@@ -2567,6 +2680,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         $user_id = 0;
 
                         $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                        do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
                         
                         if( !empty( $entry_data ) ){
                             
@@ -2574,7 +2688,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                             $extraParam['plan_amount'] = $charge_data->amount;
                             $extraParam['paid_amount'] = $charge_data->amount;
                             $extraParam['card_number'] = 'xxxx-xxxx-xxxx-'.$card_number;
-                            $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                            $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                             $payment_mode = $entry_values['arm_selected_payment_mode'];
                             $payment_cycle = $entry_values['arm_selected_payment_cycle'];
                             $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",", $entry_values['arm_user_old_plan']) : array();
@@ -2604,7 +2718,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     if ($log_id != '') {
                                         $payment_history_data = array();
                                         $payment_history_data['arm_transaction_status'] = 'success';
-                                        $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id));
+                                        $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                         $do_not_update_user = false;
                                     }
                                 }
@@ -2623,7 +2737,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                         $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $entry_plan, $payment_mode);
                                         if ($is_recurring_payment) {
                                             $plan_action = 'recurring_payment';
-                                            $planData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                            $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                             $oldPlanDetail = $planData['arm_current_plan_detail'];
                                             if (!empty($oldPlanDetail)) {
                                                 $plan = new ARM_Plan(0);
@@ -2673,7 +2787,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                 }
 
                                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                 $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -2688,9 +2802,9 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                 if ($user_info) {
                                     $arm_user_id = $user_info->ID;
 
-                                    $arm_shipping_address_line = get_user_meta( $arm_user_id, 'shipping_address_line', true );
+                                    $arm_shipping_address_line = arm_get_user_meta( $arm_user_id, 'shipping_address_line', true );
 
-                                    $arm_shipping_address_country = get_user_meta( $arm_user_id, 'shipping_country', true );
+                                    $arm_shipping_address_country = arm_get_user_meta( $arm_user_id, 'shipping_country', true );
 
                                 }
 
@@ -2721,6 +2835,16 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     $arm_current_date = current_time('mysql');
 
                                     $arm_subscription_start_date = current_time('timestamp');
+
+                                    if (!empty($recurring_data['trial'])) {
+                                        $extraParam['trial'] = array(
+                                            'amount' => $recurring_data['trial']['amount'],
+                                            'period' => $recurring_data['trial']['period'],
+                                            'interval' => $recurring_data['trial']['interval'],  
+                                        );
+                                        $extraParam['arm_is_trial'] = '1';
+                                        $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
+                                    }
 
                                     if(!empty($recurring_data['trial']) && !empty($recurring_data['trial']['period'])){
                                         if( $recurring_data['trial']['period'] == 'D' ){
@@ -3129,14 +3253,17 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     $entry_values['arm_update_user_from_profile'] = 0;
 
                                     $create_new_user = true;
-                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+				    $arm_hash_password_flag = 1;
+                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0,$arm_hash_password_flag);
 
                                     if (is_numeric($user_id) && !is_array($user_id)) {
                                         if ($arm_payment_type == 'subscription') {
 
-                                            $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                            $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                             $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                             $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
+                                            $userPaymentMethodType = isset($stripelog->payment_method_details->type) ? sanitize_text_field($stripelog->payment_method_details->type) : '';
+
                                             if(isset($customer_id) && isset($subscription_id))  
                                             {
                                                 $userPlanData['arm_stripe'] = array(
@@ -3144,14 +3271,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                     'transaction_id' => $subscription_id
                                                 );
 
+                                                if(!empty($userPaymentMethodType)){
+                                                    $userPlanData['arm_stripe']['payment_method_type'] = $userPaymentMethodType;
+                                                }
+
                                                 $userPlanData['arm_subscr_id'] = $arm_token;
-                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                             }
 
                                             $pgateway = 'stripe';
                                             $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $pgateway, $userPlanData);
                                         }
-                                        update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                        arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                     }
 
                                     $user_info = get_user_by('id', $user_id);
@@ -3182,12 +3313,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                         }
                                         if ( !$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_paid_post ) {
                                             
-                                            $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                            $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                             $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
                                             $oldPlanDetail = array();
                                             $old_subscription_id = '';
                                             if (!empty($old_plan_id)) {
-                                                $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                                $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                                 $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                                 $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                                 $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
@@ -3207,11 +3338,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                         $arm_user_completed_recurrence++;
                                                         $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                         $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                         if ($arm_next_payment_date != '') {
                                                             $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                         }
                                                     } else {
 
@@ -3222,23 +3353,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                 $arm_user_completed_recurrence++;
                                                                 $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                 $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                 if ($arm_next_payment_date != '') {
                                                                     $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                 }
                                                             
                                                         }
                                                     }
                                                 }
 
-                                                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                 $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                 if (in_array($entry_plan, $suspended_plan_id)) {
                                                     unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                    update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                    arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                 }
                                             } else {
 
@@ -3292,18 +3423,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $is_update_plan = false;
                                                             $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                             $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                            update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                         }
                                                     }
                                                 }
 
-                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                 if (!empty($arm_token)) {
                                                     $userPlanData['arm_subscr_id'] = $arm_token;
                                                 }
-                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                 if ($is_update_plan) {
                                                     $payment_log_id = $arm_stripe->arm_store_stripe_log( $stripelog, $entry_plan, $user_id, $entry_email, $extraParam, $payment_mode, $coupon_details );
                                                     $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status,'',$entry_id);
@@ -3314,8 +3445,8 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             }
                                         } else {
                                             
-                                            $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
-                                            $old_plan_ids = !empty($old_plan_ids) ? maybe_unserialize($old_plan_ids) : array();
+                                            $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                            $old_plan_ids = !empty($old_plan_ids) ? arm_maybe_unserialize($old_plan_ids) : array();
 
                                             $oldPlanDetail = array();
                                             $old_subscription_id = '';
@@ -3323,7 +3454,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             if (in_array($entry_plan, $old_plan_ids)) {
 
                                                
-                                                $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                 $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                                 $subscr_effective = $oldPlanData['arm_expire_plan'];
                                                 $old_subscription_id = $oldPlanData['arm_subscr_id'];
@@ -3351,13 +3482,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                     }
 
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                     if (!empty($arm_token)) {
                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                     }
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                     if ($is_update_plan) {
                                                         $payment_log_id = $arm_stripe->arm_store_stripe_log( $stripelog, $entry_plan, $user_id, $entry_email, $extraParam, $payment_mode, $coupon_details );
                                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
@@ -3415,18 +3546,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 $is_update_plan = false;
                                                                 $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                 $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                             }
                                                         }
                                                     }
 
-                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                     if (!empty($arm_token)) {
                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                     }
-                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                     if ($is_update_plan) {
                                                         $payment_log_id = $arm_stripe->arm_store_stripe_log( $stripelog, $entry_plan, $user_id, $entry_email, $extraParam, $payment_mode, $coupon_details );
                                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -3434,12 +3565,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         
                                                         $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                                                     }
-                                                    $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                    $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                     $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                     if (in_array($entry_plan, $suspended_plan_id)) {
                                                         unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                        update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                        arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                     }
                                                 }
                                             } else {
@@ -3462,7 +3593,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 if( $arm_coupon_discount > 0){
                                                         $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                     }
-                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                 if (!empty($arm_token)) {
@@ -3471,14 +3602,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 if(isset($userPlanData['arm_current_plan_detail']['arm_subscription_plan_type']) && $userPlanData['arm_current_plan_detail']['arm_subscription_plan_type']=='recurring')
                                                 {
                                                     $arm_user_selected_payment_cycle = $userPlanData['arm_current_plan_detail']['arm_user_selected_payment_cycle'];
-                                                    $arm_subscription_plan_options = maybe_unserialize($userPlanData['arm_current_plan_detail']['arm_subscription_plan_options']);
+                                                    $arm_subscription_plan_options = arm_maybe_unserialize($userPlanData['arm_current_plan_detail']['arm_subscription_plan_options']);
                                                     $arm_subscription_plan_options_recurring_time = $arm_subscription_plan_options['payment_cycles'][$arm_user_selected_payment_cycle]['recurring_time'];
                                                     if($arm_subscription_plan_options_recurring_time=='infinite')
                                                     {
                                                         $userPlanData['arm_expire_plan'] = '';
                                                     }
                                                 }
-                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                 if ($is_update_plan) {
                                                     if($plan_action == "recurring_payment")
                                                     {
@@ -3733,11 +3864,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                 $user_id = 0;
 
                                                 $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                                                do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
 
                                                 if( !empty( $entry_data ) ){
                                                     
                                                     $is_log = false;
-                                                    $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                                                    $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                                                     $tax_percentage = $entry_values['tax_percentage'];
 
                                                     if( !empty( $charge_details ) ){
@@ -3801,7 +3933,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             if ($log_id != '') {
                                                                 $payment_history_data = array();
                                                                 $payment_history_data['arm_transaction_status'] = 'success';
-                                                                $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id));
+                                                                $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                                                 $do_not_update_user = false;
                                                             }
                                                         }
@@ -3820,7 +3952,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $entry_plan, $payment_mode);
                                                                 if ($is_recurring_payment) {
                                                                     $plan_action = 'recurring_payment';
-                                                                    $planData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                    $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                     $oldPlanDetail = $planData['arm_current_plan_detail'];
                                                                     if (!empty($oldPlanDetail)) {
                                                                         $plan = new ARM_Plan(0);
@@ -3891,7 +4023,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                  //$amount = number_format($amount,0,".","");
                                                             }
 
-                                                            $arm_payment_date = date('Y-m-d H:i:s', $subscription_data->current_period_start);
+                                                            $arm_payment_date = date('Y-m-d H:i:s', $subscription_data->current_period_start); //phpcs:ignore
                                                             //$arm_token = $subscription_data->customer;
                                                             $extraVars['arm_stripe_customer_id'] = $subscription_data->customer;
                                                             $arm_token = $subscription_id;
@@ -3941,7 +4073,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             }
 
                                                             if( !empty($stripe_response->created) ) {
-                                                                $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created);
+                                                                $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created); //phpcs:ignore
                                                             }
                                                             else {
                                                                 $arm_payment_date = current_time( 'mysql' );
@@ -3976,7 +4108,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         }
 
                                                         $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                         $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                                         
@@ -4021,13 +4153,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $entry_values['arm_entry_id'] = $entry_id;
                                                             $entry_values['arm_update_user_from_profile'] = 0;
                                                             $create_new_user = true;
-
-                                                            $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+							    
+							    $arm_hash_password_flag = 1;
+                                                            $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0,$arm_hash_password_flag);
 
                                                             if (is_numeric($user_id) && !is_array($user_id)) {
                                                             
                                                                 if ($arm_payment_type == 'subscription') {
-                                                                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                                     $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -4036,12 +4169,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         'customer_id' => $customer_id,
                                                                         'transaction_id' => $subscription_id
                                                                     );
-                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
 
                                                                     $pgateway = 'stripe';
                                                                     $arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $pgateway, $userPlanData);
                                                                 }
-                                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                             }
 
                                                             $user_info = get_user_by('id', $user_id);
@@ -4073,13 +4206,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 
                                                                 if (!$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_paid_post ) {
 
-                                                                    $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                                    $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                                                     $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
                                                                     $oldPlanDetail = array();
                                                                     $old_subscription_id = '';
                                                                     
                                                                     if (!empty($old_plan_id)) {
-                                                                        $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                                                        $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                                                         $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                                                         $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                                                         $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
@@ -4098,11 +4231,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                 $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                                 $arm_user_completed_recurrence++;
                                                                                 $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                 $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                                 if ($arm_next_payment_date != '') {
                                                                                     $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                 }
                                                                             }
                                                                             else{
@@ -4113,23 +4246,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                     $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                                         $arm_user_completed_recurrence++;
                                                                                         $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                         $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                                         if ($arm_next_payment_date != '') {
                                                                                             $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                         }
                                                                                     
                                                                                 }
                                                                             }
                                                                         }
 
-                                                                        $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                                        $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                                         $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                                         if (in_array($entry_plan, $suspended_plan_id)) {
                                                                             unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                            update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                            arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                                         }
                                                                     } else {
 
@@ -4182,18 +4315,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                     $is_update_plan = false;
                                                                                     $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                                     $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                                    update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                                 }
                                                                             }
                                                                         }
 
-                                                                        update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                        arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                         $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                         if (!empty($arm_token)) {
                                                                             $userPlanData['arm_subscr_id'] = $arm_token;
                                                                         }
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                         if ($is_update_plan) {
                                                                             $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                                             $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -4205,13 +4338,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     
                                                                 } else {
                                                                     
-                                                                    $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                                    $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                                                                     $oldPlanDetail = array();
                                                                     $old_subscription_id = '';
                                                                     if (in_array($entry_plan, $old_plan_ids)) {
 
-                                                                        $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                        $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                         $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                                                         $subscr_effective = $oldPlanData['arm_expire_plan'];
                                                                         $old_subscription_id = $oldPlanData['arm_subscr_id'];
@@ -4239,13 +4372,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                 $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                             }
 
-                                                                            update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                             $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                             if (!empty($arm_token)) {
                                                                                 $userPlanData['arm_subscr_id'] = $arm_token;
                                                                             }
-                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                             if ($is_update_plan) {
                                                                                 $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                                                 $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
@@ -4303,30 +4436,30 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                         $is_update_plan = false;
                                                                                         $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                                         $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                                        update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                                     }
                                                                                 }
                                                                             }
 
-                                                                            update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                             $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                             if (!empty($arm_token)) {
                                                                                 $userPlanData['arm_subscr_id'] = $arm_token;
                                                                             }
-                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                             if ($is_update_plan) {
                                                                                 $payment_log_id = $this->arm_store_stripe_sca_logs($arm_store_payment_log_data);
                                                                                 $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
                                                                             } else {
                                                                                 $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                                                                             }
-                                                                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                                             $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                                             if (in_array($entry_plan, $suspended_plan_id)) {
                                                                                 unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                                update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                                arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                                             }
                                                                         }
                                                                     } else {
@@ -4347,13 +4480,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         if( $arm_coupon_discount > 0){
                                                                                 $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                             }
-                                                                        update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                        arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                         $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                         if (!empty($arm_token)) {
                                                                             $userPlanData['arm_subscr_id'] = $arm_token;
                                                                         }
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                         if ($is_update_plan) {
                                                                             if($plan_action=="recurring_payment")
                                                                             {
@@ -4467,7 +4600,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             $entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($entry_id);
 
-            $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+            $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
 
             $tax_percentage = isset($entry_values['tax_percentage']) ? $entry_values['tax_percentage'] : 0 ;
             
@@ -4664,6 +4797,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         $txn_id = $charge_data->id;
 
                         $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                        do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
                         if( !empty( $entry_data ) ){
 
                             if( $isFreePaidTrail ){
@@ -5028,6 +5162,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                         $user_id = 0;
 
                                                         $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d AND `arm_entry_email`=%s",$entry_id,$entry_email), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                                                        do_action('arm_after_get_entry_data_by_id', $entry_data, (!empty($entry_data['arm_entry_id']) ? $entry_data['arm_entry_id'] : 0));
 
                                                         if( !empty( $entry_data ) ){
                                                             $is_log = false;
@@ -5035,17 +5170,32 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                             $extraParam['plan_amount'] = $subObj->plan->amount;
                                                             $extraParam['paid_amount'] = $subObj->plan->amount;
                                                             $extraParam['card_number'] = 'xxxx-xxxx-xxxx-'.$card_number;
-                                                            $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                                                            $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                                                             $payment_mode = $entry_values['arm_selected_payment_mode'];
                                                             $payment_cycle = $entry_values['arm_selected_payment_cycle'];
                                                             $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",", $entry_values['arm_user_old_plan']) : array();
                                                             $setup_id = $entry_values['setup_id'];
                                                             $tax_percentage = $entry_values['tax_percentage'];
 
+                                                            $plan = new ARM_Plan($entry_plan);
+
                                                             $entry_plan = $entry_data['arm_plan_id'];
                                                             $stripelog->arm_coupon_code = $entry_values['arm_coupon_code'];
                                                             $stripelog->arm_payment_type = $arm_payment_type;
-                                                            $extraParam['arm_is_trial'] = '0';
+                                                            $extraParam['arm_is_trial'] = '1';
+                                                            
+                                                            $amount = $subObj->plan->amount / 100;
+                                                            $trial_amount = number_format((float) $amount, $arm_currency_decimal, '.', '');
+
+                                                            $recurring_data = $plan->prepare_recurring_data($payment_cycle);
+
+                                                            $trial_period = $recurring_data['trial']['period'];
+                                                            $trial_interval = $recurring_data['trial']['interval'];
+                                                            $extraParam['trial'] = array(
+                                                                'amount' => $trial_amount,
+                                                                'period' => $trial_period,
+                                                                'interval' => $trial_interval,
+                                                            );
                                                             $extraParam['tax_percentage'] = (isset($tax_percentage) && $tax_percentage > 0) ? $tax_percentage : 0;
 
                                                             $user_info = get_user_by('email', $entry_email);
@@ -5068,7 +5218,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     if ($log_id != '') {
                                                                         $payment_history_data = array();
                                                                         $payment_history_data['arm_transaction_status'] = 'success';
-                                                                        $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id));
+                                                                        $field_update = $wpdb->update($ARMember->tbl_arm_payment_log, $payment_history_data, array('arm_log_id' => $log_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                                                                         $do_not_update_user = false;
                                                                     }
                                                                 }
@@ -5087,7 +5237,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $entry_plan, $payment_mode);
                                                                         if ($is_recurring_payment) {
                                                                             $plan_action = 'recurring_payment';
-                                                                            $planData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                            $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                             $oldPlanDetail = $planData['arm_current_plan_detail'];
                                                                             if (!empty($oldPlanDetail)) {
                                                                                 $plan = new ARM_Plan(0);
@@ -5134,7 +5284,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 }
 
                                                                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                                 $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                                                                 $create_new_user = false;
@@ -5161,12 +5311,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                         }
                                                                         if ( !$is_multiple_membership_feature->isMultipleMembershipFeature && !$arm_is_paid_post ) {
                                                                             
-                                                                            $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                                            $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                                                                             $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
                                                                             $oldPlanDetail = array();
                                                                             $old_subscription_id = '';
                                                                             if (!empty($old_plan_id)) {
-                                                                                $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                                                                                $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
                                                                                 $oldPlanData = !empty($oldPlanData) ? $oldPlanData : array();
                                                                                 $oldPlanData = shortcode_atts($defaultPlanData, $oldPlanData);
                                                                                 $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
@@ -5186,11 +5336,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                         $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                                         $arm_user_completed_recurrence++;
                                                                                         $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                         $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                                         if ($arm_next_payment_date != '') {
                                                                                             $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                                            update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                         }
 
                                                                                        
@@ -5204,23 +5354,23 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                                 $arm_user_completed_recurrence = $userPlanData['arm_completed_recurring'];
                                                                                                     $arm_user_completed_recurrence++;
                                                                                                     $userPlanData['arm_completed_recurring'] = $arm_user_completed_recurrence;
-                                                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                                     $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $entry_plan, false, $payment_cycle);
                                                                                                     if ($arm_next_payment_date != '') {
                                                                                                         $userPlanData['arm_next_due_payment'] = $arm_next_payment_date;
-                                                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                                     }
                                                                                                 
                                                                                             }
                                                                                         }
                                                                                 }
 
-                                                                                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                                                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                                                 $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                                                 if (in_array($entry_plan, $suspended_plan_id)) {
                                                                                     unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                                    update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                                    arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                                                 }
                                                                             } else {
 
@@ -5274,18 +5424,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                             $is_update_plan = false;
                                                                                             $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                                             $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                                            update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                                            arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                                         }
                                                                                     }
                                                                                 }
 
-                                                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                                 if (!empty($arm_token)) {
                                                                                     $userPlanData['arm_subscr_id'] = $arm_token;
                                                                                 }
-                                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                 if ($is_update_plan) {
                                                                                    
                                                                                     $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -5296,7 +5446,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                             }
                                                                         } else {
                                                                             
-                                                                            $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                                                            $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                                                                             $oldPlanDetail = array();
                                                                             $old_subscription_id = '';
@@ -5304,7 +5454,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                             if (in_array($entry_plan, $old_plan_ids)) {
 
                                                                                
-                                                                                $oldPlanData = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                                $oldPlanData = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                                 $oldPlanDetail = $oldPlanData['arm_current_plan_detail'];
                                                                                 $subscr_effective = $oldPlanData['arm_expire_plan'];
                                                                                 $old_subscription_id = $oldPlanData['arm_subscr_id'];
@@ -5332,13 +5482,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                         $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                                     }
 
-                                                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                                     if (!empty($arm_token)) {
                                                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                                                     }
-                                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                     if ($is_update_plan) {
                                                                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
                                                                                     } else {
@@ -5395,18 +5545,18 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                                 $is_update_plan = false;
                                                                                                 $oldPlanData['arm_subscr_effective'] = $subscr_effective;
                                                                                                 $oldPlanData['arm_change_plan_to'] = $entry_plan;
-                                                                                                update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
+                                                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, $oldPlanData);
                                                                                             }
                                                                                         }
                                                                                     }
 
-                                                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                                     $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                                     if (!empty($arm_token)) {
                                                                                         $userPlanData['arm_subscr_id'] = $arm_token;
                                                                                     }
-                                                                                    update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                    arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                     if ($is_update_plan) {
                                                                                        
                                                                                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
@@ -5414,12 +5564,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                         
                                                                                         $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                                                                                     }
-                                                                                    $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                                                                    $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                                                                     $suspended_plan_id = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 
                                                                                     if (in_array($entry_plan, $suspended_plan_id)) {
                                                                                         unset($suspended_plan_id[array_search($entry_plan, $suspended_plan_id)]);
-                                                                                        update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
+                                                                                        arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', array_values($suspended_plan_id));
                                                                                     }
                                                                                 }
                                                                             } else {
@@ -5442,13 +5592,13 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                                 if( $arm_coupon_discount > 0){
                                                                                         $extraParam['tax_amount'] = isset( $charge_details['tax_amount'] ) ? $charge_details['tax_amount'] : 0;
                                                                                     }
-                                                                                update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                                arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                                 $userPlanData['arm_user_gateway'] = 'stripe';
 
                                                                                 if (!empty($arm_token)) {
                                                                                     $userPlanData['arm_subscr_id'] = $arm_token;
                                                                                 }
-                                                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
                                                                                 if ($is_update_plan) {
                                                                                     $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan);
                                                                                 } else {
@@ -5488,7 +5638,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                          //$amount = number_format($amount,0,".","");
                                                                     }
 
-                                                                    $arm_payment_date = date('Y-m-d H:i:s', $subObj->current_period_start);
+                                                                    $arm_payment_date = date('Y-m-d H:i:s', $subObj->current_period_start); //phpcs:ignore
                                                                     $arm_token = $subObj->id;
                                                                     $arm_payment_type = 'subscription';
 
@@ -5534,7 +5684,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                     }
 
                                                                     if( !empty($stripe_response->created) ) {
-                                                                        $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created);
+                                                                        $arm_payment_date = date('Y-m-d H:i:s', $stripe_response->created); //phpcs:ignore
                                                                     }
                                                                     else {
                                                                         $arm_payment_date = current_time( 'mysql' );
@@ -5602,7 +5752,8 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 }
                                                                 
                                                                 if( $create_new_user ){
-                                                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0);
+								    $arm_has_password_flag = 1;
+                                                                    $user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform, '', 0, $arm_has_password_flag);
                                                                 }
 
                                                                 if($plan_action=="recurring_payment")
@@ -5627,7 +5778,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                 if (is_numeric($user_id) && !is_array($user_id)) {
                                                                     
                                                                     if ($arm_payment_type == 'subscription') {
-                                                                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                                                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                                                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                                         $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -5636,12 +5787,12 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                                                             'customer_id' => $customer_id,
                                                                             'transaction_id' => $subscription_id
                                                                         );
-                                                                        update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
+                                                                        arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $userPlanData);
 
                                                                         $pgateway = 'stripe';
                                                                         //$arm_manage_coupons->arm_coupon_apply_to_subscription($user_id, $payment_log_id, $pgateway, $userPlanData);
                                                                     }
-                                                                    update_user_meta($user_id, 'arm_entry_id', $entry_id);
+                                                                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id);
                                                                 }
                                                                 echo json_encode(
                                                                     array(
@@ -5759,7 +5910,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
             if($payment_gateway == "stripe" && !empty($arm_return_data) && !empty($posted_data)){
                 $entry_id = $posted_data['entry_id'];
                 $entry_data = $arm_return_data['arm_entry_data'];
-                $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
+                $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
                 $payment_cycle = $entry_values['arm_selected_payment_cycle'];
                 $setup_id = $posted_data['setup_id'];
 
@@ -5771,7 +5922,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                 $return_url = !empty($entry_values['setup_redirect']) ? $entry_values['setup_redirect'] : ARM_HOME_URL;
 
                 $stripe_response = array();
-                $stripe_error_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry something went wrong while processing payment with Stripe.', 'ARMember');
+                $stripe_error_msg = (isset($arm_global_settings->common_message['arm_payment_fail_stripe'])) ? $arm_global_settings->common_message['arm_payment_fail_stripe'] : esc_html__('Sorry, something went wrong while processing your payment with Stripe.', 'ARMember');
                 $payment_done = array('status' => FALSE, 'error' => $stripe_error_msg, 'gateway' => 'stripe');
 
                 if (!empty($charge_details)) {
@@ -5814,9 +5965,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                 $isPaymentIntent = true;
                 $isFreePaidTrail = false;
                 $isPlanFreeTrail = false;
+                
                 if( isset( $updated_charge_details['plan'] ) ){
                     $isSubscription = true;
                     $stripe_plan_id = $updated_charge_details['plan'];
+                    $stripe_plan_id = apply_filters('arm_modify_stripe_plan_id_external', $stripe_plan_id,$entry_id,$sec_key);
                     $updated_charge_details['currency'] = $currency = $arm_payment_gateways->arm_get_global_currency();
                     $updated_charge_details['amount'] = str_replace(',','',($updated_charge_details['extraVars']['paid_amount']));
                     if(!in_array($currency,$zero_demial_currencies))
@@ -5863,6 +6016,10 @@ if( !class_exists('ARM_Stripe_SCA') ){
                     $isPaymentIntent = true;
                     $isFreePaidTrail = true;
                     $paidTrailAmount = $updated_charge_details['amount'];
+                    if( empty($charge_details1['amount'])) {
+                        $isPaidTrail = false;
+                        $isPaymentIntent = false;
+                    }
                 }
                 if( !empty( $charge_details1 ) && !empty( $charge_details1['extraVars'] ) && $isPaidTrail ){
                     if( !empty( $charge_details1['extraVars'] ) ){
@@ -5873,10 +6030,20 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                 if(!$isPaidTrail && isset($updated_charge_details['trial_period_days'])){
                     $isPlanFreeTrail = true;
+
+                    $opt_trial = $plan->options['trial'];
+
+                    $updated_charge_details['extraVars']['trial'] = array(
+                        'amount'   => $opt_trial['amount'],
+                        'period'   => $opt_trial['type'],
+                        'interval' => $opt_trial['days'],
+                    );
+
+                    $updated_charge_details['extraVars']['arm_is_trial'] = 1;
                 }
 
 
-                if( $isPaidTrail ){
+                if( $isPaidTrail && !empty($paidTrailAmount)){
                     // $request_string = 'amount=' . $paidTrailAmount .'&currency=' . strtolower( $charge_details1['currency'] ) . '&metadata[custom]=' . $charge_details['metadata']['custom'].'&receipt_email='.$charge_details1['receipt_email'];
                     $request_string = 'amount=' . $paidTrailAmount .'&currency=' . strtolower( $charge_details1['currency'] ) . '&metadata[custom]=' . $charge_details['metadata']['custom'];
                     if( isset( $updated_charge_details['metadata']['tax_percentage'] ) ){
@@ -5891,15 +6058,15 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         {
                             $arm_charge_amount = floatval($updated_charge_details['extraVars']['trial']['amount']);
                         }
-                        $arm_discount_amount = $updated_charge_details['coupon_details']['arm_coupon_discount'];
-                        if( ( $updated_charge_details['coupon_details']['arm_coupon_discount_type'] != "%" && $arm_charge_amount == $arm_discount_amount ) || ( $updated_charge_details['coupon_details']['arm_coupon_discount_type'] == "%" && $updated_charge_details['coupon_details']['arm_coupon_discount'] == "100") ){
+                        $arm_discount_amount = !empty($updated_charge_details['coupon_details']['arm_coupon_discount'] ) ? $updated_charge_details['coupon_details']['arm_coupon_discount'] : 0;
+                        if( !empty($updated_charge_details['coupon_details']['arm_coupon_discount_type']) && ( $updated_charge_details['coupon_details']['arm_coupon_discount_type'] != "%" && $arm_charge_amount == $arm_discount_amount ) || ( $updated_charge_details['coupon_details']['arm_coupon_discount_type'] == "%" && $updated_charge_details['coupon_details']['arm_coupon_discount'] == "100") ){
                             $updated_charge_details['amount'] = 0;
                             $isPlanFreeTrail = 1;
                         }else{
                             $arm_tax_amount = !empty($updated_charge_details['tax_amount']) ? $updated_charge_details['tax_amount'] : 0;
 
                             $tax_percentage = str_replace('%', '', $updated_charge_details['metadata']['tax_percentage']);
-                            if($updated_charge_details['coupon_details']['arm_coupon_discount_type'] == '%'){
+                            if(!empty($updated_charge_details['coupon_details']['arm_coupon_discount_type']) && $updated_charge_details['coupon_details']['arm_coupon_discount_type'] == '%'){
                                 if(!empty($tax_percentage))
                                 {
                                     
@@ -5966,7 +6133,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         $tax_percentage = floatval(str_replace('%', '', $updated_charge_details['metadata']['tax_percentage']));
                         if($plan->is_recurring() && !empty($tax_percentage) && $tax_percentage > 0)
                         {
-                            $arm_charge_amount = floatval($updated_charge_details['extraVars']['plan_amount']);
+                            $arm_charge_amount = floatval($updated_charge_details['extraVars']['paid_amount']);
                         }
                         $arm_discount_amount = $updated_charge_details['coupon_details']['arm_coupon_discount'];
                         $updated_charge_details['amount'] = floatval(number_format($arm_charge_amount, $arm_currency_decimal,'.',''));
@@ -5977,6 +6144,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
                         if($arm_charge_amount == $arm_discount_amount){
                             $updated_charge_details['amount'] = 0;
                             $isPlanFreeTrail = 1;
+                        }
+                        if('auto_debit_subscription' != $payment_mode)
+                        {
+                            $arm_charge_amount = floatval($updated_charge_details['extraVars']['paid_amount']);
+                            $updated_charge_details['amount'] = $arm_charge_amount * $arm_stripe_amount_multiply;
                         }
                     }
                     
@@ -6012,11 +6184,11 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                 if(is_user_logged_in()){
                     $arm_user_id = get_current_user_id();
-                    $arm_shipping_address_country = get_user_meta($arm_user_id,'shipping_country',true);
-                    $arm_shipping_address_line =  get_user_meta($arm_user_id, 'shipping_address_line', true);
+                    $arm_shipping_address_country = arm_get_user_meta($arm_user_id,'shipping_country',true);
+                    $arm_shipping_address_line =  arm_get_user_meta($arm_user_id, 'shipping_address_line', true);
                 }else{
-                    $arm_shipping_address_country = !empty($_REQUEST['shipping_country']) ? sanitize_text_field($_REQUEST['shipping_country']) : '';
-                    $arm_shipping_address_line = !empty($_REQUEST['shipping_address_line']) ? sanitize_text_field($_REQUEST['shipping_address_line']) : '';
+                    $arm_shipping_address_country = !empty($_REQUEST['shipping_country']) ? sanitize_text_field($_REQUEST['shipping_country']) : ''; //phpcs:ignore
+                    $arm_shipping_address_line = !empty($_REQUEST['shipping_address_line']) ? sanitize_text_field($_REQUEST['shipping_address_line']) : ''; //phpcs:ignore
                 }
 
                 $arm_subscription_body_params = "email=" . $posted_data['entry_email']."&name=".$arm_customer_card_name;
@@ -6081,7 +6253,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                 } else {
                     if(!empty($arm_shipping_address_line) && !empty($arm_shipping_address_country))
                     {
-                        $request_string .= "&shipping[name]=".$arm_customer_card_name."&shipping[address][country]=".$arm_shipping_address_country."&shipping[address][line1]=".$arm_shipping_address_line."&description=".stripslashes($plan->name);
+                        $request_string .= "&shipping[name]=".$arm_customer_card_name."&shipping[address][country]=".$arm_shipping_address_country."&shipping[address][line1]=".$arm_shipping_address_line."&description=".wp_unslash($plan->name);
                     }
 
                     $stripe_api_url = 'https://api.stripe.com/v1/payment_intents';
@@ -6264,10 +6436,10 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
             $setup_data = $arm_membership_setup->arm_get_membership_setup($setup_id);
             $form_in_setup = !empty($setup_data['setup_modules']['modules']['forms']) ? $setup_data['setup_modules']['modules']['forms'] : '';
-            $user_form_id = !empty($form_in_setup) ? $form_in_setup : get_user_meta($arm_user_id, 'arm_form_id', true);
+            $user_form_id = !empty($form_in_setup) ? $form_in_setup : arm_get_user_meta($arm_user_id, 'arm_form_id', true);
             $sel_query_setup_form_data = $wpdb->prepare("SELECT `arm_form_settings` FROM `" . $ARMember->tbl_arm_forms . "` WHERE `arm_form_id`=%d",$form_in_setup ); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
             $get_arm_setup_form_settings = $wpdb->get_var($sel_query_setup_form_data); //phpcs:ignore
-            $arm_setup_form_settings = maybe_unserialize($get_arm_setup_form_settings);
+            $arm_setup_form_settings = arm_maybe_unserialize($get_arm_setup_form_settings);
 
             $arm_setup_form_style = $arm_setup_form_settings['style'];
             $form_border_color = !empty($arm_setup_form_style['form_border_color']) ? $arm_setup_form_style['form_border_color'] : '#e6e7f5' ;
@@ -6357,7 +6529,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                         $return_message .= '<div class="card-errors" id="card-errors" role="alert"></div>';
                         if( '' != $card_type && 'update_card' == $card_type ){
-                            $return_message .= '<button id="update-card-button" type="button" data-secret="'.$client_secret.'"><span class="arm_stripe_loader"></span>'.(!empty($button_lbl) ? $button_lbl : esc_html__('Pay Now','ARMember')).'</button>';
+                            $return_message .= '<button id="update-card-button" type="button" data-secret="'.$client_secret.'"><span class="arm_stripe_loader"></span>'.(!empty($button_lbl) ? $button_lbl : esc_html__('Update Now','ARMember')).'</button>';
                         } else {
                             $return_message .= '<button id="card-button" type="button" data-secret="'.$client_secret.'"><span class="arm_stripe_loader"></span>'.(!empty($button_lbl) ? $button_lbl : esc_html__('Pay Now','ARMember')).'</button>';
                         }
@@ -6402,9 +6574,9 @@ if( !class_exists('ARM_Stripe_SCA') ){
         function arm_StripeEventListener(){
             global $wpdb, $ARMember, $arm_global_settings, $arm_member_forms, $arm_payment_gateways, $arm_subscription_plans, $arm_manage_communication, $arm_members_class, $arm_manage_coupons, $arm_debug_payment_log_id;
 
-            if ( isset( $_REQUEST['arm-listener'] ) && in_array( $_REQUEST['arm-listener'], array( 'arm_stripe_api', 'arm_stripe_notify', 'stripe' ) ) ) {
+            if ( isset( $_REQUEST['arm-listener'] ) && in_array( $_REQUEST['arm-listener'], array( 'arm_stripe_api', 'arm_stripe_notify', 'stripe' ) ) ) { //phpcs:ignore 
 
-                do_action('arm_payment_log_entry', 'stripe', 'sca webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id);
+                do_action('arm_payment_log_entry', 'stripe', 'sca webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id); //phpcs:ignore
 
                 $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
 
@@ -6437,7 +6609,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
 
                         $customer_email = !empty( $invoice->customer_email ) ? $invoice->customer_email : '';
                         $billing_reason = !empty( $invoice->billing_reason ) ? $invoice->billing_reason : '';
-			if(empty($subscription_id) || null == $subscription_id){
+                        if(empty($subscription_id) || null == $subscription_id){
                             $subscription_id = isset($in_obj->parent->subscription_item_details->subscription) ? $in_obj->parent->subscription_item_details->subscription : '';
                         }
                         if( null == $subscription_id || '' == $subscription_id ){
@@ -6474,11 +6646,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                             $arm_token_id = $getData->arm_log_id;
                             $charge_details = json_decode( $getData->arm_extra_vars, true );
                             if( !empty( $getData ) && ( empty($getData->arm_user_id) || '0' == $getData->arm_user_id ) ){
-                                $wpdb->update(
-                                    $ARMember->tbl_arm_payment_log,
-                                    array( 'arm_token' => '' ),
-                                    array( 'arm_log_id' => $arm_token_id )
-                                );
+                                $wpdb->update( $ARMember->tbl_arm_payment_log, array( 'arm_token' => '' ), array( 'arm_log_id' => $arm_token_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                             }
 
                             $api_url = 'https://api.stripe.com/v1/subscriptions/' . $subscription_id;
@@ -6562,20 +6730,14 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                     'arm_token' => $subscription_id,
                                 );
 
-                                $wpdb->update(
-                                    $ARMember->tbl_arm_payment_log,
-                                    $arm_update_data,
-                                    array(
-                                        'arm_log_id' => $payment_log_id
-                                    )
-                                );
+                                $wpdb->update( $ARMember->tbl_arm_payment_log, $arm_update_data, array( 'arm_log_id' => $payment_log_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
 
                                 $arm_user_id = $retrieve_payment_log->arm_user_id;
 
                                 $arm_plan_id = $retrieve_payment_log->arm_plan_id;
 
                                 if( !empty( $arm_user_id ) && !empty( $arm_plan_id ) ){
-                                    $user_plan_detail = get_user_meta( $arm_user_id, 'arm_user_plan_' . $arm_plan_id, true );
+                                    $user_plan_detail = arm_get_user_meta( $arm_user_id, 'arm_user_plan_' . $arm_plan_id, true );
 
                                     if( !empty( $user_plan_detail ) ){
 
@@ -6587,7 +6749,7 @@ if( !class_exists('ARM_Stripe_SCA') ){
                                             $user_plan_detail['arm_stripe']['transaction_id'] = $subscription_id;
                                             $user_plan_detail['arm_stripe']['customer_id'] = $customer_id;
 
-                                            update_user_meta( $arm_user_id, 'arm_user_plan_' . $arm_plan_id, $user_plan_detail );
+                                            arm_update_user_meta( $arm_user_id, 'arm_user_plan_' . $arm_plan_id, $user_plan_detail );
                                         }
                                     }
                                 }

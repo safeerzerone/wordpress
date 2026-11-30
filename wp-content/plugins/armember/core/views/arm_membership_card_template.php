@@ -1,9 +1,10 @@
-<?php
-$view_type=!empty($_REQUEST['view_type']) ? sanitize_text_field($_REQUEST['view_type']) : '';
-$arm_mcard_id = !empty($_REQUEST['arm_mcard_id']) ? intval($_REQUEST['arm_mcard_id']) : '';
-$plan_id = !empty($_REQUEST['plan_id']) ? intval($_REQUEST['plan_id']) : '';
-$iframe_id = !empty($_REQUEST['iframe_id']) ? sanitize_text_field($_REQUEST['iframe_id']) : '';
-$user_id = !empty($_REQUEST['member_id']) ? intval($_REQUEST['member_id']) : 0;
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+$view_type=!empty($_REQUEST['view_type']) ? sanitize_text_field($_REQUEST['view_type']) : ''; //phpcs:ignore
+$arm_mcard_id = !empty($_REQUEST['arm_mcard_id']) ? intval($_REQUEST['arm_mcard_id']) : ''; //phpcs:ignore
+$plan_id = !empty($_REQUEST['plan_id']) ? intval($_REQUEST['plan_id']) : ''; //phpcs:ignore
+$iframe_id = !empty($_REQUEST['iframe_id']) ? sanitize_text_field($_REQUEST['iframe_id']) : ''; //phpcs:ignore
+$user_id = !empty($_REQUEST['member_id']) ? intval($_REQUEST['member_id']) : 0; //phpcs:ignore
 
 $arm_card_html_view='';
 if(empty($view_type)){
@@ -20,17 +21,17 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
             $user_id = get_current_user_id();        
         }
             
-        $user_info = get_user_meta($user_id);
+        $user_info = arm_get_user_meta($user_id);
         if(!empty($user_info["arm_user_plan_ids"])) {
             $user_plans = $user_info["arm_user_plan_ids"][0];
             if(!empty($user_plans)) {
-                $user_plans = maybe_unserialize($user_plans);
+                $user_plans = arm_maybe_unserialize($user_plans);
                 global $wpdb, $ARMember, $arm_member_forms, $arm_members_directory;
                 $temps = $wpdb->get_results( $wpdb->prepare("SELECT arm_options FROM `" . $ARMember->tbl_arm_member_templates . "` WHERE arm_id = %d AND arm_type = %s ",$arm_mcard_id,'arm_card'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_member_templates is a table name
                     
                 if(!empty($temps)) {
                     $card_opts = array_column($temps, "arm_options");
-                    $card_opts = maybe_unserialize($card_opts[0]);
+                    $card_opts = arm_maybe_unserialize($card_opts[0]);
                     $card_opts["arm_mcard_id"] = !empty($arm_mcard_id) ? $arm_mcard_id : 0;
                     if(!empty($card_opts["plans"])) {
                         $user_plans = array_intersect($card_opts["plans"], $user_plans);
@@ -61,8 +62,9 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
                                 }else{
                                     wp_enqueue_style( 'google-font-ttl-'.$card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
                                 }
-                                /*$arm_card_ttl_font = "<link id='google-font-ttl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                                $card_css .= $arm_card_ttl_font;*/
+                                $arm_card_ttl_font = "<link id='google-font-ttl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                $card_css .= $arm_card_ttl_font;
+                                
                             }
                             $arm_card_lbl_font_family = !empty($card_opts["label_font"]["font_family"]) ? $card_opts["label_font"]["font_family"] : "Roboto";
                             $arm_card_lbl_font_family = ($arm_card_lbl_font_family == 'inherit') ? '' : $arm_card_lbl_font_family;
@@ -81,8 +83,9 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
                                     wp_enqueue_style( 'google-font-lbl-' . $card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
                                 }
             
-                            /*$arm_card_lbl_font = "<link id='google-font-lbl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                            $card_css .= $arm_card_lbl_font;*/
+                                $arm_card_lbl_font = "<link id='google-font-lbl-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                $card_css .= $arm_card_lbl_font;
+                            
                             }
                             $card_opts_title_font = !empty($card_opts["title_font"]["font_family"]) && ($card_opts["title_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["title_font"]["font_family"].";" : "";
                             $card_opts_label_font = !empty($card_opts["label_font"]["font_family"]) && ($card_opts["label_font"]["font_family"] != 'inherit') ? "font-family: ".$card_opts["label_font"]["font_family"].";" : "";
@@ -104,9 +107,10 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
                                     $card_css .=$card_css_file_response; 
                                 }else{
                                     wp_enqueue_style( 'google-font-cnt-' . $card_opts['arm_card'], $gFontUrl, array(), MEMBERSHIP_VERSION );
+                                    $arm_card_content_font = "<link id='google-font-cnt-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />"; //phpcs:ignore --Reason need to load for PDF cards
+                                    $card_css .= $arm_card_content_font;
                                 }
-                            /*$arm_card_content_font = "<link id='google-font-cnt-". $card_opts['arm_card'] ."' rel='stylesheet' type='text/css' href='".$gFontUrl."' />";
-                            $card_css .= $arm_card_content_font;*/
+
                             }
                             $card_css_file = MEMBERSHIP_VIEWS_URL.'/templates/'.$card_opts['arm_card'].'.css';
                             if($view_type=="ARMPDF"){
@@ -198,7 +202,7 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
                                 $card_css .= !empty($card_opts['custom_css']) ? $card_opts['custom_css']: '';
                             }else{
                                 $card_css .= "</style>";
-                                $card_css .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>";
+                                $card_css .= "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>"; //phpcs:ignore
                                 
                                 $card_css .= !empty($card_opts['custom_css']) ?  "<style>".$card_opts['custom_css']."</style>" : '';
                                 
@@ -217,7 +221,7 @@ if(isset($arm_mcard_id) && isset($plan_id) && isset($iframe_id))
                             }                               
                         
                         }
-                        $plan_info = maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
+                        $plan_info = arm_maybe_unserialize($user_info["arm_user_plan_" . $plan_id][0]);
                         //$iframe = $arm_card_ttl_font . "" . $arm_card_lbl_font . "" . $arm_card_content_font . "<link rel='stylesheet' type='text/css' id='arm_membership_card_template_style_".$card_opts['arm_card']."-css' href='".$card_css_file."'/>" . $card_css . $arm_members_directory->arm_get_membership_card_view($card_opts['arm_card'], $card_opts, $user_id, $user_info, $plan_info, '', false, 0);
 
                         $arm_card_html_view .=$arm_members_directory->arm_get_membership_card_view($card_opts['arm_card'], $card_opts, $user_id, $user_info, $plan_info, $company_logo, false, $iframe_id, $display_avatar, $card_background,'1');

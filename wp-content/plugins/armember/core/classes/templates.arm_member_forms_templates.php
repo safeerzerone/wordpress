@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 global $ARMember, $arm_global_settings, $arm_social_feature, $wpdb, $arm_errors;
 
@@ -24,8 +25,8 @@ $forms['arm_is_default'] = 1;
 $forms['arm_is_template'] = 1;
 $forms['arm_ref_template'] = 1;
 $forms['arm_set_id'] = 0;
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_settings = array(
     'redirect_type' => 'page',
@@ -114,7 +115,7 @@ $form_settings = array(
 
 $forms['arm_form_settings'] = maybe_serialize($form_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -125,7 +126,7 @@ $field_options = array(
     'meta_key' => 'user_login',
     'required' => '1',
     'hide_username' => '0',
-    'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
     'invalid_message' => esc_html__('Please enter valid username','ARMember'),
     'default_field' => '1',
 );
@@ -136,10 +137,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -152,7 +153,7 @@ $field_options = array(
     'meta_key' => 'first_name',
     'required' => '1',
     'hide_firstname' => '0',
-    'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -162,10 +163,10 @@ $fields = array(
     'arm_form_field_slug' => 'first_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -178,7 +179,7 @@ $field_options = array(
     'meta_key' => 'last_name',
     'required' => '1',
     'hide_lastname' => '0',
-    'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -188,10 +189,10 @@ $fields = array(
     'arm_form_field_slug' => 'last_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -203,7 +204,7 @@ $field_options = array(
     'type' => 'email',
     'meta_key' => 'user_email',
     'required' => '1',
-    'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
     'default_field' => '1'
 );
@@ -214,10 +215,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_email',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -239,7 +240,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid password.','ARMember')
 );
 
@@ -249,10 +250,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -270,10 +271,10 @@ $fields = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -294,8 +295,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 1;
 $forms['arm_set_id'] = '-1';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings = array();
 $form_settings = array();
@@ -434,7 +435,7 @@ $form_settings['style'] = $form_style;
 $form_template_settings = $form_settings;
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 $field_options = array(
     'id' => 'user_login',
@@ -448,7 +449,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -461,10 +462,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -487,7 +488,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
 );
 
@@ -497,10 +498,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -521,10 +522,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'rememberme',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -543,10 +544,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -566,8 +567,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 1;
 $forms['arm_set_id'] = '-1';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 
 $form_template_settings['redirect_type'] = 'message';
@@ -576,7 +577,7 @@ $form_template_settings['description'] = esc_html__('Please enter your email add
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -591,7 +592,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -604,10 +605,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -626,10 +627,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -649,8 +650,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 1;
 $forms['arm_set_id'] = '-1';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings['redirect_type'] = 'message';
 $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -658,7 +659,7 @@ $form_template_settings['message'] = esc_html__('Your password changed successfu
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -678,7 +679,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'current_user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -690,10 +691,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'current_user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -715,7 +716,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -727,10 +728,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -742,7 +743,7 @@ $field_options = array(
     'label' => esc_html__('Confirm Password', 'ARMember'),
     'required' => '1',
     'meta_key' => 'repeat_pass',
-    'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -755,9 +756,9 @@ $form_field_data = array(
     'arm_form_field_slug' => 'repeat_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -777,10 +778,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -804,8 +805,8 @@ $forms['arm_is_default'] = 1;
 $forms['arm_is_template'] = 1;
 $forms['arm_ref_template'] = 2;
 $forms['arm_set_id'] = 0;
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_settings = array(
     'redirect_type' => 'page',
@@ -897,7 +898,7 @@ $form_settings = array(
 
 $forms['arm_form_settings'] = maybe_serialize($form_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -908,7 +909,7 @@ $field_options = array(
     'meta_key' => 'user_login',
     'required' => '1',
     'hide_username' => '0',
-    'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
     'invalid_message' => esc_html__('Please enter valid username','ARMember'),
     'default_field' => '1',
 );
@@ -919,10 +920,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -935,7 +936,7 @@ $field_options = array(
     'meta_key' => 'first_name',
     'required' => '1',
     'hide_firstname' => '0',
-    'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -945,10 +946,10 @@ $fields = array(
     'arm_form_field_slug' => 'first_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -961,7 +962,7 @@ $field_options = array(
     'meta_key' => 'last_name',
     'required' => '1',
     'hide_lastname' => '0',
-    'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -971,10 +972,10 @@ $fields = array(
     'arm_form_field_slug' => 'last_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -986,7 +987,7 @@ $field_options = array(
     'type' => 'email',
     'meta_key' => 'user_email',
     'required' => '1',
-    'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
     'default_field' => '1'
 );
@@ -997,10 +998,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_email',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1022,7 +1023,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid password.','ARMember')
 );
 
@@ -1032,10 +1033,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1053,10 +1054,10 @@ $fields = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1075,8 +1076,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 2;
 $forms['arm_set_id'] = '-2';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings = array();
 $form_settings = array();
@@ -1191,7 +1192,7 @@ $form_settings['custom_css'] = ".arm-df__heading{padding-bottom:40px !important;
 $form_template_settings = $form_settings;
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 $field_options = array(
     'id' => 'user_login',
@@ -1206,7 +1207,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -1219,10 +1220,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1245,7 +1246,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
 );
 
@@ -1255,10 +1256,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1278,10 +1279,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'rememberme',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1300,10 +1301,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1323,8 +1324,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 2;
 $forms['arm_set_id'] = '-2';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 
 $form_template_settings['redirect_type'] = 'message';
@@ -1333,7 +1334,7 @@ $form_template_settings['description'] = esc_html__('Please enter your email add
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -1349,7 +1350,7 @@ $field_options = array(
     'required' => '1',
     'meta_key' => 'user_login',
     'hide_username' => 0,
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -1362,10 +1363,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1384,10 +1385,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1407,8 +1408,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 2;
 $forms['arm_set_id'] = '-2';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings['redirect_type'] = 'message';
 $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -1416,7 +1417,7 @@ $form_template_settings['message'] = esc_html__('Your password changed successfu
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -1436,7 +1437,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'current_user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -1448,10 +1449,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'current_user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -1473,7 +1474,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -1485,10 +1486,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -1500,7 +1501,7 @@ $field_options = array(
     'label' => esc_html__('Confirm Password', 'ARMember'),
     'required' => '1',
     'meta_key' => 'repeat_pass',
-    'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -1513,9 +1514,9 @@ $form_field_data = array(
     'arm_form_field_slug' => 'repeat_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -1535,10 +1536,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -1563,8 +1564,8 @@ $forms['arm_is_default'] = 1;
 $forms['arm_is_template'] = 1;
 $forms['arm_ref_template'] = 3;
 $forms['arm_set_id'] = 0;
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_settings = array(
     'redirect_type' => 'page',
@@ -1658,7 +1659,7 @@ $form_settings = array(
 
 $forms['arm_form_settings'] = maybe_serialize($form_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -1669,7 +1670,7 @@ $field_options = array(
     'meta_key' => 'user_login',
     'hide_username' => '0',
     'required' => '1',
-    'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
     'invalid_message' => esc_html__('Please enter valid username','ARMember'),
     'default_field' => '1',
 );
@@ -1680,10 +1681,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1696,7 +1697,7 @@ $field_options = array(
     'meta_key' => 'first_name',
     'required' => '1',
     'hide_firstname' => '0',
-    'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -1706,10 +1707,10 @@ $fields = array(
     'arm_form_field_slug' => 'first_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1722,7 +1723,7 @@ $field_options = array(
     'meta_key' => 'last_name',
     'required' => '1',
     'hide_lastname' => '0',
-    'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -1732,10 +1733,10 @@ $fields = array(
     'arm_form_field_slug' => 'last_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1747,7 +1748,7 @@ $field_options = array(
     'type' => 'email',
     'meta_key' => 'user_email',
     'required' => '1',
-    'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
     'default_field' => '1'
 );
@@ -1758,10 +1759,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_email',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1783,7 +1784,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid password.','ARMember')
 );
 
@@ -1793,10 +1794,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1814,10 +1815,10 @@ $fields = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -1836,8 +1837,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 3;
 $forms['arm_set_id'] = '-3';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings = array();
 $form_settings = array();
@@ -1954,7 +1955,7 @@ $form_settings['custom_css'] = ".arm-df__form-field-wrap_rememberme{margin-top:-
 $form_template_settings = $form_settings;
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 $field_options = array(
     'id' => 'user_login',
@@ -1969,7 +1970,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -1982,10 +1983,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2008,7 +2009,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
 );
 
@@ -2018,10 +2019,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2041,10 +2042,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'rememberme',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2063,10 +2064,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2086,8 +2087,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 3;
 $forms['arm_set_id'] = '-3';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 
 $form_template_settings['redirect_type'] = 'message';
@@ -2096,7 +2097,7 @@ $form_template_settings['description'] = esc_html__('Please enter your email add
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -2112,7 +2113,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -2125,10 +2126,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2147,10 +2148,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2170,8 +2171,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 3;
 $forms['arm_set_id'] = '-3';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings['redirect_type'] = 'message';
 $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -2179,7 +2180,7 @@ $form_template_settings['message'] = esc_html__('Your password changed successfu
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -2199,7 +2200,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'current_user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -2211,10 +2212,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'current_user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -2236,7 +2237,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -2248,10 +2249,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -2264,7 +2265,7 @@ $field_options = array(
     'placeholder' => esc_html__('Confirm Password', 'ARMember'),
     'required' => '1',
     'meta_key' => 'repeat_pass',
-    'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -2277,9 +2278,9 @@ $form_field_data = array(
     'arm_form_field_slug' => 'repeat_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -2299,10 +2300,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2324,8 +2325,8 @@ $forms['arm_is_default'] = 1;
 $forms['arm_is_template'] = 1;
 $forms['arm_ref_template'] = 4;
 $forms['arm_set_id'] = 0;
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_settings = array(
     'redirect_type' => 'page',
@@ -2417,7 +2418,7 @@ $form_settings = array(
 
 $forms['arm_form_settings'] = maybe_serialize($form_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -2428,7 +2429,7 @@ $field_options = array(
     'meta_key' => 'user_login',
     'required' => '1',
     'hide_username' => '0',
-    'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
     'invalid_message' => esc_html__('Please enter valid username','ARMember'),
     'default_field' => '1',
 );
@@ -2439,10 +2440,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2455,7 +2456,7 @@ $field_options = array(
     'meta_key' => 'first_name',
     'required' => '1',
     'hide_firstname' => '0',
-    'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -2465,10 +2466,10 @@ $fields = array(
     'arm_form_field_slug' => 'first_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2481,7 +2482,7 @@ $field_options = array(
     'meta_key' => 'last_name',
     'required' => '1',
     'hide_lastname' => '0',
-    'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -2491,10 +2492,10 @@ $fields = array(
     'arm_form_field_slug' => 'last_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2506,7 +2507,7 @@ $field_options = array(
     'type' => 'email',
     'meta_key' => 'user_email',
     'required' => '1',
-    'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
     'default_field' => '1'
 );
@@ -2517,10 +2518,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_email',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2542,7 +2543,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid password.','ARMember')
 );
 
@@ -2552,10 +2553,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2573,10 +2574,10 @@ $fields = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -2595,8 +2596,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 4;
 $forms['arm_set_id'] = '-4';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings = array();
 $form_settings = array();
@@ -2718,7 +2719,7 @@ $form_settings['custom_css'] = $form_custom_style;
 $form_template_settings = $form_settings;
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 $field_options = array(
     'id' => 'user_login',
@@ -2733,7 +2734,7 @@ $field_options = array(
     'required' => '1',
     'meta_key' => 'user_login',
     'hide_username' => 0,
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -2746,10 +2747,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2772,7 +2773,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
 );
 
@@ -2782,10 +2783,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2806,10 +2807,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'rememberme',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2828,10 +2829,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2851,8 +2852,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 4;
 $forms['arm_set_id'] = '-4';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 
 $form_template_settings['redirect_type'] = 'message';
@@ -2861,7 +2862,7 @@ $form_template_settings['description'] = '<center>'.esc_html__('Please enter you
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -2877,7 +2878,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -2890,10 +2891,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2912,10 +2913,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -2935,8 +2936,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 4;
 $forms['arm_set_id'] = '-4';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings['redirect_type'] = 'message';
 $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -2944,7 +2945,7 @@ $form_template_settings['message'] = esc_html__('Your password changed successfu
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -2964,7 +2965,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'current_user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -2976,10 +2977,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'current_user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3001,7 +3002,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -3013,10 +3014,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3029,7 +3030,7 @@ $field_options = array(
     'placeholder' => esc_html__('Confirm Password', 'ARMember'),
     'required' => '1',
     'meta_key' => 'repeat_pass',
-    'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -3042,9 +3043,9 @@ $form_field_data = array(
     'arm_form_field_slug' => 'repeat_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3064,10 +3065,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3093,8 +3094,8 @@ $forms['arm_is_default'] = 1;
 $forms['arm_is_template'] = 1;
 $forms['arm_ref_template'] = 5;
 $forms['arm_set_id'] = 0;
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_settings = array(
     'redirect_type' => 'page',
@@ -3186,7 +3187,7 @@ $form_settings = array(
 
 $forms['arm_form_settings'] = maybe_serialize($form_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -3197,7 +3198,7 @@ $field_options = array(
     'meta_key' => 'user_login',
     'required' => '1',
     'hide_username' => '0',
-    'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
     'invalid_message' => esc_html__('Please enter valid username','ARMember'),
     'default_field' => '1',
 );
@@ -3208,10 +3209,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3224,7 +3225,7 @@ $field_options = array(
     'meta_key' => 'first_name',
     'required' => '1',
     'hide_firstname' => '0',
-    'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -3234,10 +3235,10 @@ $fields = array(
     'arm_form_field_slug' => 'first_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3250,7 +3251,7 @@ $field_options = array(
     'meta_key' => 'last_name',
     'required' => '1',
     'hide_lastname' => '0',
-    'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
     'default_field' => '1'
 );
 
@@ -3260,10 +3261,10 @@ $fields = array(
     'arm_form_field_slug' => 'last_name',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3275,7 +3276,7 @@ $field_options = array(
     'type' => 'email',
     'meta_key' => 'user_email',
     'required' => '1',
-    'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
     'default_field' => '1'
 );
@@ -3286,10 +3287,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_email',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3311,7 +3312,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
     'invalid_message' => esc_html__('Please enter valid password.','ARMember')
 );
 
@@ -3321,10 +3322,10 @@ $fields = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3342,10 +3343,10 @@ $fields = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => '1',
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql')//phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+$wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
 
 unset($field_options);
 unset($fields);
@@ -3364,8 +3365,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 5;
 $forms['arm_set_id'] = '-5';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings = array();
 $form_settings = array();
@@ -3487,7 +3488,7 @@ $form_settings['custom_css'] = $form_custom_style;
 $form_template_settings = $form_settings;
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 $field_options = array(
     'id' => 'user_login',
@@ -3502,7 +3503,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -3515,10 +3516,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3541,7 +3542,7 @@ $field_options = array(
     ),
     'meta_key' => 'user_pass',
     'required' => '1',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
 );
 
@@ -3551,10 +3552,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3575,10 +3576,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'rememberme',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3597,10 +3598,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3620,8 +3621,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 5;
 $forms['arm_set_id'] = '-5';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 
 $form_template_settings['redirect_type'] = 'message';
@@ -3630,7 +3631,7 @@ $form_template_settings['description'] = '<center>'.esc_html__( 'Please enter yo
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -3646,7 +3647,7 @@ $field_options = array(
     'required' => '1',
     'hide_username' => 0,
     'meta_key' => 'user_login',
-    'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -3659,10 +3660,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_login',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3681,10 +3682,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);
@@ -3704,8 +3705,8 @@ $forms['arm_is_default'] = '1';
 $forms['arm_is_template'] = '1';
 $forms['arm_ref_template'] = 5;
 $forms['arm_set_id'] = '-5';
-$forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-$forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+$forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+$forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
 
 $form_template_settings['redirect_type'] = 'message';
 $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -3713,7 +3714,7 @@ $form_template_settings['message'] = esc_html__('Your password changed successfu
 
 $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
 
-$wpdb->insert($ARMember->tbl_arm_forms, $forms);
+$wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
 $form_id = $wpdb->insert_id;
 
 $field_options = array(
@@ -3733,7 +3734,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'current_user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -3745,10 +3746,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'current_user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3770,7 +3771,7 @@ $field_options = array(
     ),
     'required' => '1',
     'meta_key' => 'user_pass',
-    'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
     'prefix' => '',
     'suffix' => '',
     'ref_field_id' => '0'
@@ -3782,10 +3783,10 @@ $form_field_data = array(
     'arm_form_field_slug' => 'user_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3798,7 +3799,7 @@ $field_options = array(
     'placeholder' => '',
     'required' => '1',
     'meta_key' => 'repeat_pass',
-    'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+    'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
     'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
     'prefix' => '',
     'suffix' => '',
@@ -3811,9 +3812,9 @@ $form_field_data = array(
     'arm_form_field_slug' => 'repeat_pass',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 $form_field_id = $wpdb->insert_id;
 unset($form_field_data);
 unset($field_options);
@@ -3833,10 +3834,10 @@ $form_field_data = array(
     'arm_form_field_slug' => '',
     'arm_form_field_option' => maybe_serialize($field_options),
     'arm_form_field_status' => 1,
-    'arm_form_field_created_date' => date('Y-m-d H:i:s')
+    'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
 );
 
-$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+$wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
 
 unset($form_field_data);
 unset($field_options);

@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 	global $wpdb, $ARMemberLite, $arm_global_settings, $arm_payment_gateways,$arm_common_lite;
 	$payment_gateways = $arm_payment_gateways->arm_get_all_payment_gateways_for_setup();
 	$arm_common_date_format = 'm/d/Y';
@@ -32,8 +34,8 @@
 									</div>
 									<div class="right_content">		
 										<div class="armswitch arm_payment_setting_switch arm_margin_0">
-											<input type="checkbox" id="arm_<?php echo strtolower( esc_attr($arm_gateway_name) );//phpcs:ignore?>_debug_log" <?php echo esc_attr($arm_debug_logs);?> value="1" class="armswitch_input arm_debug_mode_switch" name="payment_gateway_settings[<?php echo strtolower( esc_attr($payment_gateway_key) ); //phpcs:ignore?>][debug_log]" data-switch_key="<?php echo strtolower( esc_attr($payment_gateway_key) ); //phpcs:ignore?>"/>
-											<label for="arm_<?php echo strtolower( esc_attr($arm_gateway_name) ); //phpcs:ignore?>_debug_log" class="armswitch_label"></label>
+											<input type="checkbox" id="arm_<?php echo strtolower( esc_attr($arm_gateway_name) );//phpcs:ignore ?>_debug_log" <?php echo esc_attr($arm_debug_logs);?> value="1" class="armswitch_input arm_debug_mode_switch" name="payment_gateway_settings[<?php echo strtolower( esc_attr($payment_gateway_key) ); //phpcs:ignore ?>][debug_log]" data-switch_key="<?php echo strtolower( esc_attr($payment_gateway_key) ); //phpcs:ignore ?>"/>
+											<label for="arm_<?php echo strtolower( esc_attr($arm_gateway_name) ); //phpcs:ignore ?>_debug_log" class="armswitch_label"></label>
 										</div>
 									</div>
 								</div>
@@ -95,7 +97,7 @@
 																</div>
 															</form>
 															<button type='button' class='arm_confirm_box_btn armemailaddbtn arm_download_debug_log_btn' data-selected_key='<?php echo esc_attr($payment_gateway_key); ?>'>
-																<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 
+																<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 
 																<?php esc_html_e('Download', 'armember-membership'); ?>
 															</button>
 														</div>
@@ -141,7 +143,7 @@
 							<div class="arm_setting_main_content arm_setting_main_content">
 								<?php
 								$integration_get_settings_unser = get_option('arm_integration_settings', array());
-								$integration_get_settings = !empty($integration_get_settings_unser) ? maybe_unserialize($integration_get_settings_unser) : array();
+								$integration_get_settings = !empty($integration_get_settings_unser) ? arm_maybe_unserialize($integration_get_settings_unser) : array();
 								foreach($arm_get_integrations as $integration_key => $arm_integration_name)
 								{
 									$arm_integration_debug_logs = (!empty($integration_get_settings[$integration_key]['debug_logs']) && $integration_get_settings[$integration_key]['debug_logs'] == '1') ? 'checked="checked"' : '';
@@ -154,8 +156,8 @@
 										</div>
 										
 										<div class="armswitch arm_payment_setting_switch">
-											<input type="checkbox" id="arm_<?php echo strtolower( esc_attr($arm_integration_name) );//phpcs:ignore?>_debug_log" <?php echo esc_attr($arm_integration_debug_logs);?> value="1" class="armswitch_input arm_debug_mode_switch" name="arm_integration_settings[<?php echo strtolower( esc_attr($integration_key) ); //phpcs:ignore?>][debug_logs]" data-switch_key="<?php echo strtolower( esc_attr($integration_key) ); //phpcs:ignore?>"/>
-											<label for="arm_<?php echo strtolower( esc_attr($arm_integration_name) ); //phpcs:ignore?>_debug_log" class="armswitch_label"></label>
+											<input type="checkbox" id="arm_<?php echo strtolower( esc_attr($arm_integration_name) );//phpcs:ignore ?>_debug_log" <?php echo esc_attr($arm_integration_debug_logs);?> value="1" class="armswitch_input arm_debug_mode_switch" name="arm_integration_settings[<?php echo strtolower( esc_attr($integration_key) ); //phpcs:ignore ?>][debug_logs]" data-switch_key="<?php echo strtolower( esc_attr($integration_key) ); //phpcs:ignore ?>"/>
+											<label for="arm_<?php echo strtolower( esc_attr($arm_integration_name) ); //phpcs:ignore ?>_debug_log" class="armswitch_label"></label>
 										</div>
 									</div>
 									<div class="arm-form-table-content">
@@ -217,7 +219,7 @@
 																</div>
 															</form>
 															<button type='button' class='arm_confirm_box_btn armemailaddbtn arm_download_general_debug_log_btn' data-selected_key='<?php echo esc_attr($integration_key); ?>'>
-																<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 	
+																<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 	
 																<?php esc_html_e('Download', 'armember-membership'); ?>
 															</button>
 														</div>
@@ -328,7 +330,7 @@
 								            	</div>
 								            </form>
 											<button type='button' class='arm_confirm_box_btn armemailaddbtn arm_download_general_debug_log_btn' data-selected_key='cron'>
-												<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 	
+												<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 	
 												<?php esc_html_e('Download', 'armember-membership'); ?>
 											</button>
 										</div>
@@ -429,7 +431,7 @@
 								            	</div>
 								            </form>
 											<button type='button' class='arm_confirm_box_btn armemailaddbtn arm_download_general_debug_log_btn' data-selected_key='email'>
-												<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 
+												<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/download-icon.svg" alt="Download Icon" class="arm-icon" /> 
 												<?php esc_html_e('Download', 'armember-membership'); ?>
 											</button>
 										</div>

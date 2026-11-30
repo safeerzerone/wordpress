@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 $arm_debug_log_html  = '';
 global $wpdb, $ARMember, $arm_global_settings, $arm_payment_gateways,$arm_email_settings;
 if($section == 'opt-ins' && $arm_email_settings->isOptInsFeature){

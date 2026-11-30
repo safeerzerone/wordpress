@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_member_forms, $arm_global_settings, $arm_social_feature, $arm_members_activity;
 $global_settings = $arm_global_settings->global_settings;
 $social_settings = !empty($arm_social_feature->social_settings) ? $arm_social_feature->social_settings : array();
@@ -290,7 +292,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                         <div class="armFileUploadWrapper arm_social_login_custom_icon_container" data-iframe="arm_fbs_icon">
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $fb_icon_type; //phpcs:ignore?> id="arm_social_login_fb_custom_icon" data-avatar-type="arm_fbs_icon" class="arm_input_fb armFileUpload <?php echo $fb_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $fb_icon_type; //phpcs:ignore ?> id="arm_social_login_fb_custom_icon" data-avatar-type="arm_fbs_icon" class="arm_input_fb armFileUpload <?php echo $fb_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_fb_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -371,7 +373,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             ?>
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $tw_icon_type; //phpcs:ignore?> id="arm_social_login_tw_custom_icon" data-avatar-type="arm_twitters_icon" class="arm_input_tw armFileUpload <?php echo $tw_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $tw_icon_type; //phpcs:ignore ?> id="arm_social_login_tw_custom_icon" data-avatar-type="arm_twitters_icon" class="arm_input_tw armFileUpload <?php echo $tw_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_tw_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -453,7 +455,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             ?>
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $li_icon_type; //phpcs:ignore?> id="arm_social_login_li_custom_icon" data-avatar-type="arm_linkedins_icon" class="arm_input_li armFileUpload <?php echo $li_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $li_icon_type; //phpcs:ignore ?> id="arm_social_login_li_custom_icon" data-avatar-type="arm_linkedins_icon" class="arm_input_li armFileUpload <?php echo $li_icon_class; ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_li_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -534,7 +536,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             ?>
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $google_icon_type; //phpcs:ignore?> id="arm_social_login_google_custom_icon" data-avatar-type="arm_googles_icon" class="arm_input_google armFileUpload <?php echo esc_attr($google_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $google_icon_type; //phpcs:ignore ?> id="arm_social_login_google_custom_icon" data-avatar-type="arm_googles_icon" class="arm_input_google armFileUpload <?php echo esc_attr($google_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_google_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -616,7 +618,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             ?>
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $vk_icon_type; //phpcs:ignore?> id="arm_social_login_vk_custom_icon" data-avatar-type="arm_vks_icon" class="arm_input_vk armFileUpload <?php echo esc_attr($vk_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $vk_icon_type; //phpcs:ignore ?> id="arm_social_login_vk_custom_icon" data-avatar-type="arm_vks_icon" class="arm_input_vk armFileUpload <?php echo esc_attr($vk_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_vk_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -698,7 +700,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             ?>
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?></div>
-                                                <input <?php echo $insta_icon_type; //phpcs:ignore?> id="arm_social_login_insta_custom_icon" data-avatar-type="arm_instas_icon" class="arm_input_insta armFileUpload <?php echo esc_attr($insta_icon_type); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $insta_icon_type; //phpcs:ignore ?> id="arm_social_login_insta_custom_icon" data-avatar-type="arm_instas_icon" class="arm_input_insta armFileUpload <?php echo esc_attr($insta_icon_type); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_insta_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -780,7 +782,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
                                             <div class="armFileUploadContainer">
                                                 <div class="armFileDragAreaText"><?php esc_html_e('Drop file here or click to select.', 'ARMember');?>
                                                 </div>
-                                                <input <?php echo $tu_icon_type; //phpcs:ignore?> id="arm_social_login_tu_custom_icon" data-avatar-type="arm_tumblrs_icon" class="arm_input_tu armFileUpload <?php echo esc_attr($tu_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
+                                                <input <?php echo $tu_icon_type; //phpcs:ignore ?> id="arm_social_login_tu_custom_icon" data-avatar-type="arm_tumblrs_icon" class="arm_input_tu armFileUpload <?php echo esc_attr($tu_icon_class); ?>" data-file_type="social_icon" data-file_size="2" accept=".jpg,.jpeg,.png,.gif,.bmp"/>
                                             </div>
                                             <div id="armFileUploadMsg_arm_social_login_tu_custom_icon" class="armFileMessages"></div>
                                             <div class="arm_old_file"></div>
@@ -797,7 +799,7 @@ $arm_members_activity->session_for_file_handle("arm_tumblrs_icon",$arm_tumblrs_i
 				</td>
 				<td class="popup_content_btn popup_footer arm_padding_bottom_0">
 					<div class="popup_content_btn_wrapper arm_width_100_pct">
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_save_social_network" class="arm_loader_img arm_loader_img_save_social_network" style="position: relative;top: 15px;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;display: none;" width="20" height="20" />
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_save_social_network" class="arm_loader_img arm_loader_img_save_social_network" style="position: relative;top: 15px;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;display: none;" width="20" height="20" />
 						<button class="arm_cancel_btn add_save_social_network_close_btn arm_margin_right_12" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 						<button class="arm_save_btn arm_save_social_network_ok_btn arm_margin_right_0" type="submit"><?php esc_html_e('Save', 'ARMember') ?></button>
 					</div>

@@ -222,8 +222,8 @@ class armember_pro_updater {
 
 		printf(
 			'<tr class="plugin-update-tr %3$s" id="%1$s-update" data-slug="%1$s" data-plugin="%2$s">',
-			$this->slug,
-			$file,
+			$this->slug, //phpcs:ignore
+			$file, //phpcs:ignore
 			in_array( $this->name, $this->get_active_plugins(), true ) ? 'active' : 'inactive'
 		);
 
@@ -379,7 +379,7 @@ class armember_pro_updater {
 			$_data->contributors = $this->convert_object_to_array( $_data->contributors );
 		}
 
-		if ( ! isset( $_data->plugin ) ) {
+		if ( ! isset( $_data->plugin ) && !empty( $_data ) ) {
 			$_data->plugin = $this->name;
 		}
 
@@ -504,15 +504,15 @@ class armember_pro_updater {
 	 */
 	public function show_changelog() {
 
-		if ( empty( $_REQUEST['edd_sl_action'] ) || 'view_plugin_changelog' !== $_REQUEST['edd_sl_action'] ) {
+		if ( empty( $_REQUEST['edd_sl_action'] ) || 'view_plugin_changelog' !== $_REQUEST['edd_sl_action'] ) { //phpcs:ignore
 			return;
 		}
 
-		if ( empty( $_REQUEST['plugin'] ) ) {
+		if ( empty( $_REQUEST['plugin'] ) ) { //phpcs:ignore
 			return;
 		}
 
-		if ( empty( $_REQUEST['slug'] ) || $this->slug !== $_REQUEST['slug'] ) {
+		if ( empty( $_REQUEST['slug'] ) || $this->slug !== $_REQUEST['slug'] ) { //phpcs:ignore 
 			return;
 		}
 
@@ -578,17 +578,17 @@ class armember_pro_updater {
 		$request = json_decode( wp_remote_retrieve_body( $request ) );
 
 		if ( $request && isset( $request->sections ) ) {
-			$request->sections = maybe_unserialize( $request->sections );
+			$request->sections = arm_maybe_unserialize( $request->sections );
 		} else {
 			$request = false;
 		}
 
 		if ( $request && isset( $request->banners ) ) {
-			$request->banners = maybe_unserialize( $request->banners );
+			$request->banners = arm_maybe_unserialize( $request->banners );
 		}
 
 		if ( $request && isset( $request->icons ) ) {
-			$request->icons = maybe_unserialize( $request->icons );
+			$request->icons = arm_maybe_unserialize( $request->icons );
 		}
 
 		if ( ! empty( $request->sections ) ) {

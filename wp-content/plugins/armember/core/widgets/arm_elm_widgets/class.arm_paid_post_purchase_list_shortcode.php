@@ -432,7 +432,7 @@ class arm_paid_post_list_shortcode extends Widget_Base
 				'label' => esc_html__( 'No Records Message', 'ARMember' ),
 				'type' => Controls_Manager::TEXT,
 				'label_block' => true,
-                'default'=>'There is no membership found.',
+                'default'=>'No memberships found.',
 			]
 		);
 
@@ -453,7 +453,7 @@ class arm_paid_post_list_shortcode extends Widget_Base
         }
 		echo '<div class="arm_select">';
 			$arm_shortcode='';
-            echo do_shortcode('[arm_purchased_paid_post_list title="'.$settings['title'].'" setup_id="'.$settings['arm_shortcode_select'].'" display_renew_button="'.$settings['arm_renew_btn'].'" renew_text="'.$settings['arm_renew_txt'].'" make_payment_text="'.$settings['arm_make_payement_txt'].'" renew_css="'.$settings['arm_button_css'].'" renew_hover_css="'.$settings['arm_button_hover_css'].'" display_cancel_button="'.$settings['arm_cancel_btn'].'" cancel_text="'.$settings['arm_cancel_txt'].'" cancel_css="'.$settings['arm_cancel_button_css'].'" cancel_hover_css="'.$settings['arm_cancel_button_hover_css'].'" cancel_message="'.$settings['arm_cancelled_message_txt'].'" display_update_card_button="'.$settings['arm_update_card_btn'].'" update_card_text="'.$settings['arm_update_txt'].'" update_card_css="'.$settings['arm_update_button_css'].'" update_card_hover_css="'.$settings['arm_update_button_hover_css'].'"  per_page="'.$settings['arm_records_per_page'].'" message_no_record="'.$settings['arm_records_message'].'"  membership_label="'.$str_label.'" membership_value="'.$str.'"]');
+            echo do_shortcode('[arm_purchased_paid_post_list title="' . esc_attr($settings['title']) . '" setup_id="' . esc_attr($settings['arm_shortcode_select']) . '" display_renew_button="' . esc_attr($settings['arm_renew_btn']) . '" renew_text="' . esc_attr($settings['arm_renew_txt']) . '" make_payment_text="' . esc_attr($settings['arm_make_payement_txt']) . '" renew_css="' . esc_attr($settings['arm_button_css']) . '" renew_hover_css="' . esc_attr($settings['arm_button_hover_css']) . '" display_cancel_button="' . esc_attr($settings['arm_cancel_btn']) . '" cancel_text="' . esc_attr($settings['arm_cancel_txt']) . '" cancel_css="' . esc_attr($settings['arm_cancel_button_css']) . '" cancel_hover_css="' . esc_attr($settings['arm_cancel_button_hover_css']) . '" cancel_message="' . esc_attr($settings['arm_cancelled_message_txt']) . '" display_update_card_button="' . esc_attr($settings['arm_update_card_btn']) . '" update_card_text="' . esc_attr($settings['arm_update_txt']) . '" update_card_css="' . esc_attr($settings['arm_update_button_css']) . '" update_card_hover_css="' . esc_attr($settings['arm_update_button_hover_css']) . '" per_page="' . esc_attr($settings['arm_records_per_page']) . '" message_no_record="' . esc_attr($settings['arm_records_message']) . '" membership_label="' . esc_attr($str_label) . '" membership_value="' . esc_attr($str) . '"]');
 		echo '</div>';
 	}
 }

@@ -1,4 +1,5 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 if(!class_exists('armAdminDashboardWidgets'))
 {
 	class armAdminDashboardWidgets
@@ -47,7 +48,7 @@ if(!class_exists('armAdminDashboardWidgets'))
 	
 		function arm_load_arfhighchart_script_func(){
 			if (!wp_script_is( 'arfhighcharts-script', 'enqueued' )) {
-				wp_enqueue_script('arm_highchart', MEMBERSHIP_URL . '/js/highcharts.js', array('jquery'), MEMBERSHIP_VERSION);
+				wp_enqueue_script('arm_highchart', MEMBERSHIP_URL . '/js/highcharts.js', array('jquery'), MEMBERSHIP_VERSION); //phpcs:ignore
 			}
 		}
 

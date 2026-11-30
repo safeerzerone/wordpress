@@ -1,4 +1,6 @@
 <?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 	class ARM_members_Lite {
@@ -106,7 +108,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 update_option('arm_email_debug_log', $arm_is_email_log_enabled);
 
                 $response = array('type' => 'success', 'msg' => esc_html__('Debug Settings Saved Successfully', 'armember-membership'));
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 die();
             }
         }
@@ -144,7 +146,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 }
 
                 $response = array('type' => 'success', 'msg' => esc_html__('Debug Logs cleared successfully', 'armember-membership'));
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 die();
             }
         }
@@ -155,7 +157,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$arm_entry_id = ! empty( $posted_data['arm_entry_id'] ) ? $posted_data['arm_entry_id'] : 0;
 				if ( ! empty( $arm_entry_id ) ) {
 					$entry_data   = $arm_payment_gateways->arm_get_entry_data_by_id( $arm_entry_id );
-					$entry_values = ! empty( $entry_data['arm_entry_value'] ) ? maybe_unserialize( $entry_data['arm_entry_value'] ) : array();
+					$entry_values = ! empty( $entry_data['arm_entry_value'] ) ? arm_maybe_unserialize( $entry_data['arm_entry_value'] ) : array();
 					if ( ! empty( $entry_values ) && isset( $entry_values['user_pass'] ) ) {
 						unset( $entry_values['user_pass'] );
 						$arm_updated_entry_values = maybe_serialize( $entry_values );
@@ -173,22 +175,32 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 		}
 
-		function arm_user_plan_action_func() {
+		function arm_user_plan_action_func($post_data=array(),$arm_return_data=false) {
 			global $wpdb, $ARMemberLite, $arm_member_forms, $arm_manage_communication, $arm_subscription_plans, $arm_members_class, $arm_global_settings, $arm_capabilities_global;
 			$response  = array(
 				'type' => 'error',
 				'msg'  => esc_html__( 'Sorry, Something went wrong. Please try again.', 'armember-membership' )
 			);
-			
-			$post_data = $_POST; //phpcs:ignore
-			
 
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_members'], '1'); //phpcs:ignore --Reason:Verifying nonce
-
+			
+			if(empty($post_data)){
+				$post_data = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification -- Nonce verification is done elsewhere
+            		}
+			
 			$date_format     = $arm_global_settings->arm_get_wp_date_format();
 			$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-			$user_ID = isset( $post_data['user_id'] ) ? intval( $post_data['user_id'] ) : 0;
-			if ( $post_data['arm_action'] == 'add' ) {
+			$user_ID = isset( $post_data['user_id'] ) ? absint( $post_data['user_id'] ) : 0;
+
+			if ( $user_ID <= 0 || ! get_userdata( $user_ID ) ) {
+				$response['msg'] = esc_html__('Invalid user.','armember-membership');
+
+				echo arm_pattern_json_encode( $response ); // phpcs:ignore
+				wp_die();
+			}
+			
+			$arm_action = isset( $post_data['arm_action'] ) ? sanitize_text_field( $post_data['arm_action'] ) : '';
+			if ( $arm_action == 'add' ) {
 				if ( ! empty( $user_ID ) ) {
 					
 					if ( ! isset( $post_data['arm_user_plan'] ) ) {
@@ -209,7 +221,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					unset( $post_data['arm_action'] );
 					$post_data['arm_action'] = 'update_member';
 
-					$old_plan_ids = get_user_meta( $user_ID, 'arm_user_plan_ids', true );
+					$old_plan_ids = arm_get_user_meta( $user_ID, 'arm_user_plan_ids', true );
 					$old_plan_ids = ! empty( $old_plan_ids ) ? $old_plan_ids : array();
 					$old_plan_id  = isset( $old_plan_ids[0] ) ? $old_plan_ids[0] : 0;
 					if ( ! empty( $old_plan_ids ) ) {
@@ -236,16 +248,16 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					);
 				}
 				
-			} else if ( $post_data['arm_action'] == 'delete' ) {
+			} else if ( $arm_action == 'delete' ) {
 				$user    = get_userdata( $user_ID );
 				$plan_id = intval( $post_data['plan_id'] );
 
-				$planData                       = get_user_meta( $user_ID, 'arm_user_plan_' . $plan_id, true );
+				$planData                       = arm_get_user_meta( $user_ID, 'arm_user_plan_' . $plan_id, true );
 				$userPlanDatameta               = ! empty( $planData ) ? $planData : array();
 				$planData                       = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 				$plan_detail                    = $planData['arm_current_plan_detail'];
 				$planData['arm_cencelled_plan'] = 'yes';
-				update_user_meta( $user_ID, 'arm_user_plan_' . $plan_id, $planData );
+				arm_update_user_meta( $user_ID, 'arm_user_plan_' . $plan_id, $planData );
 
 				if ( ! empty( $plan_detail ) ) {
 					$planObj = new ARM_Plan_Lite( 0 );
@@ -260,13 +272,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				do_action( 'arm_cancel_subscription', $user_ID, $plan_id );
 				$arm_subscription_plans->arm_clear_user_plan_detail( $user_ID, $plan_id );
 
-				$user_future_plans = get_user_meta( $user_ID, 'arm_user_future_plan_ids', true );
+				$user_future_plans = arm_get_user_meta( $user_ID, 'arm_user_future_plan_ids', true );
 				$user_future_plans = ! empty( $user_future_plans ) ? $user_future_plans : array();
 
 				if ( ! empty( $user_future_plans ) ) {
 					if ( in_array( $plan_id, $user_future_plans ) ) {
 						unset( $user_future_plans[ array_search( $plan_id, $user_future_plans ) ] );
-						update_user_meta( $user_ID, 'arm_user_future_plan_ids', array_values( $user_future_plans ) );
+						arm_update_user_meta( $user_ID, 'arm_user_future_plan_ids', array_values( $user_future_plans ) );
 					}
 				}
 
@@ -276,17 +288,39 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					'msg'     => esc_html__( 'Plan deleted successfully.', 'armember-membership' ),
 					'content' => $popup_plan_content,
 				);
-			} else if ( $post_data['arm_action'] == 'status' ) {			
+			} else if ( $arm_action == 'status' ) {
 				$user    = get_userdata( $user_ID );
 				$plan_id = intval( $post_data['plan_id'] );
 
-				$user_suspended_plans = get_user_meta( $user_ID, 'arm_user_suspended_plan_ids', true );
+				$user_suspended_plans = arm_get_user_meta( $user_ID, 'arm_user_suspended_plan_ids', true );
 				$user_suspended_plans = ! empty( $user_suspended_plans ) ? $user_suspended_plans : array();
 
 				if ( ! empty( $user_suspended_plans ) ) {
 					if ( in_array( $plan_id, $user_suspended_plans ) ) {
 						unset( $user_suspended_plans[ array_search( $plan_id, $user_suspended_plans ) ] );
-						update_user_meta( $user_ID, 'arm_user_suspended_plan_ids', array_values( $user_suspended_plans ) );
+						arm_update_user_meta( $user_ID, 'arm_user_suspended_plan_ids', array_values( $user_suspended_plans ) );
+
+						//update user meta for the keep record for admin has removed suspended plan.
+			                        arm_update_user_meta($user_ID, 'arm_admin_user_remove_suspended_plan_'.$plan_id, current_time('mysql'));
+						
+						$userPlanDatameta = arm_get_user_meta($user_ID, 'arm_user_plan_' . $plan_id, true);
+			                        $planDataCheck = !empty($userPlanDatameta) ? $userPlanDatameta : array();
+			                        if(!empty($planDataCheck) &&  !empty($planDataCheck['arm_payment_mode']) && $planDataCheck['arm_payment_mode'] != 'manual_subscription' )
+			                        {
+			                            $payment_cycle = isset($planDataCheck['arm_payment_cycle']) ? $planDataCheck['arm_payment_cycle'] : 0;
+			                            $completed_recurrence = $planDataCheck['arm_completed_recurring'];
+			                            $completed_recurrence++;
+			                            $planDataCheck['arm_completed_recurring'] = $completed_recurrence;
+			                            arm_update_user_meta($user_ID, 'arm_user_plan_' . $plan_id, $planDataCheck); //necessary to update this meta.
+
+			                            $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_ID, $plan_id, false, $payment_cycle);
+			                            $planDataCheck['arm_next_due_payment'] = $arm_next_payment_date;
+                            
+			                            arm_update_user_meta($user_ID, 'arm_user_plan_' . $plan_id, $planDataCheck);
+			                        }
+                        
+			                        //Hook for plan activation by admin
+			                        do_action('arm_after_user_plan_change_by_admin', $user_ID, $plan_id);
 					}
 				}
 
@@ -296,20 +330,20 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					'msg'     => esc_html__( 'Plan status changed successfully.', 'armember-membership' ),
 					'content' => $popup_plan_content,
 				);
-			} else if ( $post_data['arm_action'] == 'edit' ) {
-				$arm_changed_expiry_date_plan = get_user_meta( $user_ID, 'arm_changed_expiry_date_plans', true );
+			} else if ( $arm_action == 'edit' ) {
+				$arm_changed_expiry_date_plan = arm_get_user_meta( $user_ID, 'arm_changed_expiry_date_plans', true );
 				$arm_changed_expiry_date_plan = ! empty( $arm_changed_expiry_date_plan ) ? $arm_changed_expiry_date_plan : array();
 				if ( isset( $post_data['expiry_date'] ) && ! empty( $post_data['expiry_date'] ) ) {
-					$user_plan_data = get_user_meta( $user_ID, 'arm_user_plan_' . $post_data['plan_id'], true );
+					$user_plan_data = arm_get_user_meta( $user_ID, 'arm_user_plan_' . $post_data['plan_id'], true );
 
 					if ( $user_plan_data['arm_expire_plan'] != strtotime( $post_data['expiry_date'] ) ) {
 						if ( ! in_array( $post_data['plan_id'], $arm_changed_expiry_date_plan ) ) {
 							$arm_changed_expiry_date_plan[] = intval( $post_data['plan_id'] );
 						}
 					}
-					update_user_meta( $user_ID, 'arm_changed_expiry_date_plans', $arm_changed_expiry_date_plan );
+					arm_update_user_meta( $user_ID, 'arm_changed_expiry_date_plans', $arm_changed_expiry_date_plan );
 					$user_plan_data['arm_expire_plan'] = strtotime( sanitize_text_field( $post_data['expiry_date'] ) );
-					update_user_meta( $user_ID, 'arm_user_plan_' . $post_data['plan_id'], $user_plan_data );
+					arm_update_user_meta( $user_ID, 'arm_user_plan_' . $post_data['plan_id'], $user_plan_data );
 
 					$popup_plan_content = $this->arm_get_user_all_plan_details( $user_ID, false );
 					$response           = array(
@@ -322,7 +356,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 
 			if ( !empty( $response['type'] ) && $response['type'] == 'success' && $user_ID > 0 ) {
-				 $userPlanIDs = get_user_meta( $user_ID, 'arm_user_plan_ids', true );
+				 $userPlanIDs = arm_get_user_meta( $user_ID, 'arm_user_plan_ids', true );
 
 				$arm_user_plans              = '';
 				$plan_names                  = array();
@@ -330,7 +364,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				if ( ! empty( $userPlanIDs ) && is_array( $userPlanIDs ) ) {
 
 					foreach ( $userPlanIDs as $userPlanID ) {
-						$plan_data = get_user_meta( $user_ID, 'arm_user_plan_' . $userPlanID, true );
+						$plan_data = arm_get_user_meta( $user_ID, 'arm_user_plan_' . $userPlanID, true );
 
 						$userPlanDatameta                 = ! empty( $plan_data ) ? $plan_data : array();
 						$plan_data                        = shortcode_atts( $defaultPlanData, $userPlanDatameta );
@@ -373,13 +407,18 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					}
 				}
 				$response['membership_plan'] = $arm_member_plan_resp;
-				$excluded_header = sanitize_text_field($_REQUEST['exclude_headers']);
-				$header_label = sanitize_text_field($_REQUEST['header_label']);
+				$excluded_header = sanitize_text_field($_REQUEST['exclude_headers']); //phpcs:ignore
+				$header_label = sanitize_text_field($_REQUEST['header_label']);  //phpcs:ignore
 				$response['child_row_content'] = $this->arm_get_user_all_details_for_grid_func($user_ID,1,$excluded_header,$header_label);
 			}
 			
-			echo arm_pattern_json_encode($response);
-			die();
+			if(!empty($arm_return_data)){
+                		return $response;
+            		}
+            		else{
+				echo arm_pattern_json_encode($response); //phpcs:ignore
+				die();
+            		}
 		}
 		function get_arm_member_list_func(){
 			if(isset($_REQUEST['action']) && $_REQUEST['action']=='get_arm_member_list') { //phpcs:ignore
@@ -388,7 +427,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 $arm_display_admin_user=!empty($_REQUEST['arm_display_admin_user']) ? intval($_REQUEST['arm_display_admin_user']) : 0; //phpcs:ignore
 
                 global $wp, $wpdb, $arm_errors, $ARMemberLite, $arm_members_class, $arm_member_forms, $arm_global_settings,$arm_capabilities_global;
-                $ARMemberLite->arm_check_user_cap($arm_capabilities_global['arm_manage_subscriptions'],0,1);
+                $ARMemberLite->arm_check_user_cap($arm_capabilities_global['arm_manage_subscriptions'],0);
                 $user_table = $wpdb->users;
                 $usermeta_table = $wpdb->usermeta;
                 $capability_column = $wpdb->get_blog_prefix($GLOBALS['blog_id']) . 'capabilities';
@@ -409,7 +448,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                     }
                 }    
                 $user_where = " WHERE ";
-                $user_where .= " (user_login LIKE '".$text."%' OR `user_email` LIKE '".$text."%')";
+                $arm_like_text = $wpdb->esc_like( $text ) . '%';
+                $user_where .= $wpdb->prepare( " (user_login LIKE %s OR `user_email` LIKE %s)", $arm_like_text, $arm_like_text ); //phpcs:ignore --Reason values are parameterized via prepare
                 if($arm_display_admin_user==1){
                     if (!empty($super_admin_ids)) {
                         $super_admin_placeholders = 'AND u.ID NOT IN (';
@@ -421,10 +461,26 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                         // $user_where .= ' AND u.ID NOT IN (' . implode( ',', $super_admin_ids ) . ')';
                         $user_where .= call_user_func_array(array( $wpdb, 'prepare' ), $super_admin_ids );
                     }
-                }    
+                }
+
+				$admin_user_ids = get_users(
+					array(
+						'role'   => 'administrator',
+						'fields' => 'ids',
+					)
+				);
+
+				if ( ! empty( $admin_user_ids ) ) {
+					$admin_user_where = sprintf(
+						' u.ID IN (%s) ',
+						implode( ',', array_map( 'absint', $admin_user_ids ) )
+					);
+				} else {
+					$admin_user_where = ' 1=1 ';
+				}
                 
-				$admin_user_where = $wpdb->prepare(" um.meta_key = %s AND um.meta_value LIKE %s ",$capability_column,"%administrator%");
-				$row         = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u LEFT JOIN `".$usermeta_table."` um ON um.user_id = u.ID WHERE ".$admin_user_where." GROUP BY u.ID" );//phpcs:ignore --Reason $user_table and $usermeta_table are  table name
+				
+				$row         = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u WHERE ".$admin_user_where );//phpcs:ignore --Reason $user_table and $usermeta_table are  table name
 				$admin_users = array();
 				if ( ! empty( $row ) ) {
 					foreach ( $row as $key => $admin ) {
@@ -475,7 +531,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					$user_list_msg= esc_html__('No Such user was found','armember-membership') ;
 					$response = array('status' => 'error', 'msg' => $user_list_msg);
 				}
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 die;
             }   
 		}
@@ -504,13 +560,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 				$all_active_plans = $arm_subscription_plans->arm_get_all_active_subscription_plans();
 
-				$planIDs = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+				$planIDs = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 				$planIDs = ! empty( $planIDs ) ? $planIDs : array();
 
-				$user_future_plan_ids = get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
+				$user_future_plan_ids = arm_get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
 				$user_future_plan_ids = ! empty( $user_future_plan_ids ) ? $user_future_plan_ids : array();
 
-				$futurePlanIDs = get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
+				$futurePlanIDs = arm_get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
 				$futurePlanIDs = ! empty( $futurePlanIDs ) ? $futurePlanIDs : array();
 
 				$all_plan_ids = array();
@@ -528,7 +584,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						$p_id = $p['arm_subscription_plan_id'];
 
 						if ( in_array( $p_id, $plan_to_show ) ) {
-							$plansLists .= '<li data-label="' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
+							$plansLists .= '<li data-label="' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
 						}
 					}
 				}
@@ -588,7 +644,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$return .= '<tr class="arm_user_plan_row arm_user_plan_head odd">';
 				$return .= '<th class="arm_edit_plan_name">' . esc_html__( 'Plan', 'armember-membership' ) . '</th>';
 				$return .= '<th class="arm_edit_plan_type">' . esc_html__( 'Type', 'armember-membership' ) . '</th>';
-				$return .= '<th class="arm_edit_plan_start">' . esc_html__( 'Starts Date', 'armember-membership' ) . '</th>';
+				$return .= '<th class="arm_edit_plan_start">' . esc_html__( 'Start Date', 'armember-membership' ) . '</th>';
 				$return .= '<th class="arm_edit_plan_expire arm_min_width_140">' . esc_html__( 'Expires Date', 'armember-membership' ) . '</th>';
 				$return .= '<th class="arm_edit_plan_cycle_date">' . esc_html__( 'Cycle Date', 'armember-membership' ) . '</th>';
 
@@ -607,7 +663,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					$count_plan = 0;
 					foreach ( $all_user_plans as $uplans ) {
 						$count_plan++;
-						$planData = get_user_meta( $user_id, 'arm_user_plan_' . $uplans, true );
+						$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $uplans, true );
 						if ( ! empty( $planData ) ) {
 							$planDetail = $planData['arm_current_plan_detail'];
 
@@ -624,7 +680,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 							$recurring_profile = $planObj->new_user_plan_text( false, $payment_cycle );
 
 							$arm_plan_is_suspended = '';
-							$suspended_plan_ids    = get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
+							$suspended_plan_ids    = arm_get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
 							$suspended_plan_ids    = ( isset( $suspended_plan_ids ) && ! empty( $suspended_plan_ids ) ) ? $suspended_plan_ids : array();
 							if ( ! empty( $suspended_plan_ids ) ) {
 								if ( in_array( $uplans, $suspended_plan_ids ) ) {
@@ -738,13 +794,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					}
 				} else {
 					$return .= '<tr class="arm_user_edit_plan_table" ><td colspan="6" style="text-align:center">'
-							. esc_html__( "This user don't have any plans.", 'armember-membership' )
+							. esc_html__( "This user doesn't have any plans.", 'armember-membership' )
 							. '</td></tr>';
 				}
 
 				$return .= '</table>';
 
-				$bulk_member_change_plan_popup_content  = '<span class="arm_confirm_text">' . esc_html__( 'Are you sure you want to remove this plan from this user??', 'armember-membership' ) . '</span>';
+				$bulk_member_change_plan_popup_content  = '<span class="arm_confirm_text">' . esc_html__( 'Are you sure you want to remove this plan from this user?', 'armember-membership' ) . '</span>';
 				$bulk_member_change_plan_popup_content .= '<input type="hidden" value="false" id="bulk_change_plan_flag"/>';
 				$bulk_member_change_plan_popup_arg      = array(
 					'id'             => 'change_plan_bulk_message',
@@ -773,8 +829,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_members'], '1' ); //phpcs:ignore --Reason:Verifying nonce
 			if ( ! empty( $user_id ) ) {
 
-				$user_plans        = get_user_meta( $user_id, 'arm_user_plan_ids', true );
-				$user_future_plans = get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
+				$user_plans        = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
+				$user_future_plans = arm_get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
 				$return           .= '<div class="arm_child_row_div"><table class="arm_user_child_row_table" cellspacing="1" style="text-align: center;">';
 				$return           .= '<tr class="arm_detail_expand_container">';
 				$return           .= '<th style="width: 180px;">' . esc_html__( 'Membership Plan', 'armember-membership' ) . '</th>';
@@ -797,7 +853,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				if ( ! empty( $arm_user_plans ) ) {
 
 					foreach ( $arm_user_plans as $uplans ) {
-						$planData      = get_user_meta( $user_id, 'arm_user_plan_' . $uplans, true );
+						$planData      = arm_get_user_meta( $user_id, 'arm_user_plan_' . $uplans, true );
 						$planDetail    = $planData['arm_current_plan_detail'];
 						$payment_cycle = $planData['arm_payment_cycle'];
 
@@ -818,7 +874,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						}
 
 						$arm_plan_is_suspended = '';
-						$suspended_plan_ids    = get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
+						$suspended_plan_ids    = arm_get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
 						$suspended_plan_ids    = ( isset( $suspended_plan_ids ) && ! empty( $suspended_plan_ids ) ) ? $suspended_plan_ids : array();
 						if ( ! empty( $suspended_plan_ids ) ) {
 							if ( in_array( $uplans, $suspended_plan_ids ) ) {
@@ -852,8 +908,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						$arm_installments_text = '';
 						// if($planData['arm_payment_mode'] == 'manual_subscription'){
 						$done_payments = $planData['arm_completed_recurring'];
-						if ( $total_payments > 0 && $done_payments >= 0 ) {
-							$arm_installments = $total_payments - $done_payments;
+						/* rec_time is 'infinite' for plans without a cycle limit: no cycles due count. */
+						if ( is_numeric( $total_payments ) && $total_payments > 0 && $done_payments >= 0 ) {
+							$arm_installments = (int) $total_payments - (int) $done_payments;
 							if ( ! empty( $planData['arm_expire_plan'] ) ) {
 
 								if ( $arm_installments == 0 ) {
@@ -867,7 +924,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						// }
 
 						$arm_plan_is_suspended = '';
-						$suspended_plan_ids    = get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
+						$suspended_plan_ids    = arm_get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
 						$suspended_plan_ids    = ( isset( $suspended_plan_ids ) && ! empty( $suspended_plan_ids ) ) ? $suspended_plan_ids : array();
 						if ( ! empty( $suspended_plan_ids ) ) {
 							if ( in_array( $uplans, $suspended_plan_ids ) ) {
@@ -949,14 +1006,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 		function arm_before_delete_user_action( $id, $reassign = 1 ) {
 			global $wp, $wpdb, $arm_lite_errors, $ARMemberLite, $arm_global_settings, $arm_subscription_plans;
-			$plan_ids = get_user_meta( $id, 'arm_user_plan_ids', true );
+			$plan_ids = arm_get_user_meta( $id, 'arm_user_plan_ids', true );
 			if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 				foreach ( $plan_ids as $plan_id ) {
 					if ( ! empty( $plan_id ) && $plan_id != 0 ) {
-						// $planData = get_user_meta($id, 'arm_user_plan_'.$plan_id, true);
+						// $planData = arm_get_user_meta($id, 'arm_user_plan_'.$plan_id, true);
 
 						$defaultPlanData  = $arm_subscription_plans->arm_default_plan_array();
-						$userPlanDatameta = get_user_meta( $id, 'arm_user_plan_' . $plan_id, true );
+						$userPlanDatameta = arm_get_user_meta( $id, 'arm_user_plan_' . $plan_id, true );
 						$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 						$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -972,7 +1029,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						}
 					}
 				}
-				delete_user_meta( $id, 'arm_user_suspended_plan_ids', true );
+				arm_delete_user_meta( $id, 'arm_user_suspended_plan_ids', true );
 				delete_user_meta( $id, 'arm_changed_expiry_date_plans', true );
 			}
 		}
@@ -1189,13 +1246,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 		function arm_get_user_metas( $user_id = 0 ) {
 			global $wp, $wpdb, $arm_lite_errors, $ARMemberLite, $arm_member_forms, $arm_global_settings, $arm_subscription_plans;
 			if ( ! empty( $user_id ) && $user_id != 0 ) {
-				$user_meta_info = get_user_meta( $user_id );
+				$user_meta_info = arm_get_user_meta( $user_id );
 				if ( ! empty( $user_meta_info ) ) {
 					foreach ( $user_meta_info as $key => $val ) {
 						if ( $key == 'country' ) {
-							$user_meta_info[ $key ] = get_user_meta( $user_id, 'country', true );
+							$user_meta_info[ $key ] = arm_get_user_meta( $user_id, 'country', true );
 						} else {
-							$user_meta_info[ $key ] = maybe_unserialize( $val[0] );
+							$user_meta_info[ $key ] = arm_maybe_unserialize( $val[0] );
 						}
 					}
 				}
@@ -1233,7 +1290,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 							$blog_id    = $GLOBALS['blog_id'];
 							$meta_key   = 'arm_site_' . $blog_id . '_deleted';
 							$meta_value = true;
-							update_user_meta( $id, $meta_key, $meta_value );
+							arm_update_user_meta( $id, $meta_key, $meta_value );
 						} else {
 							$res_var = wp_delete_user( $id, 1 );
 							/* delete user login-logout history starts */
@@ -1247,7 +1304,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				}
 			}
 			$return_array = $arm_global_settings->handle_return_messages( @$errors, @$message );
-			echo arm_pattern_json_encode( $return_array );
+			echo arm_pattern_json_encode( $return_array ); //phpcs:ignore
 			exit;
 		}
 
@@ -1295,7 +1352,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										$blog_id    = $GLOBALS['blog_id'];
 										$meta_key   = 'arm_site_' . $blog_id . '_deleted';
 										$meta_value = true;
-										update_user_meta( $id, $meta_key, $meta_value );
+										arm_update_user_meta( $id, $meta_key, $meta_value );
 										if ( MEMBERSHIPLITE_DEBUG_LOG == true ) {
 											$arm_case_types['shortcode']['protected'] = true;
 											$arm_case_types['shortcode']['type']      = 'user_removed';
@@ -1307,7 +1364,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										$delete_login_history = $wpdb->query( $wpdb->prepare("DELETE FROM `$ARMemberLite->tbl_arm_login_history` where arm_user_id = %d" , $id) );//phpcs:ignore --Reason $ARMemberLite->tbl_arm_login_history is a table name
 									}
 								}
-								$message = esc_html__( 'Member(s) has been deleted successfully.', 'armember-membership' );
+								$message = esc_html__( 'Member(s) have been deleted successfully.', 'armember-membership' );
 								$response = array('type' => 'success','msg'=>$message);
 							}
 						}
@@ -1319,7 +1376,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									do_action( 'arm_before_update_user_subscription', $id, $plan_ids );
 									$this->arm_manual_update_user_data( $id, $plan_ids );
 									// if ($plan->is_recurring()) {
-									// update_user_meta($id, 'arm_completed_recurring_' . $bulkaction, 1);
+									// arm_update_user_meta($id, 'arm_completed_recurring_' . $bulkaction, 1);
 									// }
 									$arm_subscription_plans->arm_update_user_subscription( $id, $plan_ids, 'admin', false );
 								}
@@ -1337,7 +1394,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					}
 				}
 			}
-			echo arm_pattern_json_encode( $response );
+			echo arm_pattern_json_encode( $response ); //phpcs:ignore
 			exit;
 		}
 
@@ -1403,7 +1460,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 			global $wp, $wpdb, $current_user, $ARMemberLite, $arm_global_settings;
 			/* Check if user is already deleted from current blog */
-			$deleted_user = get_user_meta( $user_id, 'arm_site_' . $blog_id . '_deleted', true );
+			$deleted_user = arm_get_user_meta( $user_id, 'arm_site_' . $blog_id . '_deleted', true );
 			if ( $deleted_user == 1 ) {
 				delete_user_meta( $user_id, 'arm_site_' . $blog_id . '_deleted' );
 			}
@@ -1481,7 +1538,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				// Generate activation key
 				$activation_key = wp_generate_password( 10 );
 				// Add key to the user meta
-				update_user_meta( $user_id, 'arm_user_activation_key', $activation_key );
+				arm_update_user_meta( $user_id, 'arm_user_activation_key', $activation_key );
 			}
 		}
 
@@ -1496,7 +1553,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 			// Get user data.
 			$user_data      = get_user_by( 'email', $user_email );
-			$activation_key = get_user_meta( $user_data->ID, 'arm_user_activation_key', true );
+			$activation_key = arm_get_user_meta( $user_data->ID, 'arm_user_activation_key', true );
 			if ( ! empty( $user_data ) && ( empty( $activation_key ) || $activation_key == '' ) ) {
 				$err_msg = $arm_global_settings->common_message['arm_already_active_account'];
 				$message = ( ! empty( $err_msg ) ) ? $err_msg : esc_html__( 'Your account has been activated.', 'armember-membership' );
@@ -1512,7 +1569,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$message = ( ! empty( $arm_global_settings->common_message['arm_already_active_account'] ) ) ? $arm_global_settings->common_message['arm_already_active_account'] : esc_html__( 'Your account has been activated, please login to view your profile.', 'armember-membership' );
 				$arm_lite_errors->add( 'empty_username', $message, 'message' );
 			} else {
-				$err_msg = ( ! empty( $arm_global_settings->common_message['arm_expire_activation_link'] ) ) ? $arm_global_settings->common_message['arm_expire_activation_link'] : esc_html__( 'Activation link is expired or invalid.', 'armember-membership' );
+				$err_msg = ( ! empty( $arm_global_settings->common_message['arm_expire_activation_link'] ) ) ? $arm_global_settings->common_message['arm_expire_activation_link'] : esc_html__( 'The activation link has expired or is invalid.', 'armember-membership' );
 				$arm_lite_errors->add( 'empty_username', $err_msg );
 			}
 			return $arm_lite_errors;
@@ -1526,8 +1583,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$activation_key = '';
 			// Check For Activation Key.
 			if ( isset( $_GET['arm-key'] ) && ! empty( $_GET['arm-key'] ) ) { //phpcs:ignore
-				$chk_key    = stripslashes_deep( sanitize_text_field( ( $_GET['arm-key']) ) ); //phpcs:ignore
-				$user_email = !empty( $_GET['email'] ) ? stripslashes_deep( sanitize_email( $_GET['email'] ) ) : ''; //phpcs:ignore
+				$chk_key    = wp_unslash( sanitize_text_field( ( $_GET['arm-key']) ) ); //phpcs:ignore
+				$user_email = !empty( $_GET['email'] ) ? wp_unslash( sanitize_email( $_GET['email'] ) ) : ''; //phpcs:ignore
 				return $this->arm_verify_user_activation( $user_email, $chk_key );
 			}
 			// Check if blank form submited.
@@ -1565,14 +1622,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				/*
 				 ----------------------/.Begin User's Subscription Expire Process./---------------------- */
 				// Check if User's plan is expired or not
-				$plan_ids = get_user_meta( $user_info->ID, 'arm_user_plan_ids', true );
+				$plan_ids = arm_get_user_meta( $user_info->ID, 'arm_user_plan_ids', true );
 				if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 					foreach ( $plan_ids as $plan_id ) {
 						if ( ! empty( $plan_id ) && $plan_id != 0 ) {
 							$now_time = strtotime( current_time( 'mysql' ) );
 
-							$plaData     = get_user_meta( $user_info->ID, 'arm_user_plan_' . $plan_id, true );
-							$expire_time = $plaData['arm_expire_plan'];
+							$plaData     = arm_get_user_meta( $user_info->ID, 'arm_user_plan_' . $plan_id, true );
+							$expire_time = !empty($plaData['arm_expire_plan']) ? $plaData['arm_expire_plan'] : '';
 							if ( ! empty( $expire_time ) && $now_time >= $expire_time ) {
 								$arm_subscription_plans->arm_user_plan_status_action(
 									array(
@@ -1586,7 +1643,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					}
 				}
 				/* ----------------------/.End User's Subscription Expire Process./---------------------- */
-				$activation_key = get_user_meta( $user_info->ID, 'arm_user_activation_key', true );
+				$activation_key = arm_get_user_meta( $user_info->ID, 'arm_user_activation_key', true );
 			}
 			$user_register_verification = $arm_global_settings->arm_get_single_global_settings( 'user_register_verification', 'auto' );
 			if ( empty( $activation_key ) || in_array( $user_register_verification, array( 'auto', 'email', 'manual' ) ) ) {
@@ -1631,11 +1688,11 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				
 				$members_show_hide_serialize = maybe_serialize( $members_column_list );
 				// update_option('arm_members_hide_show_columns', $members_show_hide_serialize);
-				$prev_value = maybe_unserialize( get_user_meta( $user_id, 'arm_members_hide_show_columns_' . $form_id, true ) );
-				update_user_meta( $user_id, 'arm_members_hide_show_columns_' . $form_id, $arm_column_list );
+				$prev_value = arm_maybe_unserialize( arm_get_user_meta( $user_id, 'arm_members_hide_show_columns_' . $form_id, true ) );
+				arm_update_user_meta( $user_id, 'arm_members_hide_show_columns_' . $form_id, $arm_column_list );
 			}
 			if ( !empty($column_order) ) {
-				update_user_meta($user_id, 'arm_members_column_order_' . $form_id, $column_order );
+				arm_update_user_meta($user_id, 'arm_members_column_order_' . $form_id, $column_order );
 			}
 
 			// Build updated HTML HERE
@@ -1668,17 +1725,19 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				foreach ( $user_meta_keys as $umkey => $val ) {
 					if ( ! in_array( $umkey, $exclude_keys ) ) {
 						if(!empty($val['label'])){
-						$grid_columns[ $umkey ] = stripslashes_deep($val['label']);
+						$grid_columns[ $umkey ] = wp_unslash($val['label']);
 						}else if(empty($grid_columns[$umkey])){
-							$grid_columns[$umkey] = stripslashes_deep($val['label']);
+							$grid_columns[$umkey] = wp_unslash($val['label']);
 						}
 					}
 				}
 			}
 			$arm_datatable_headers = '<th class="arm_min_width_40 arm_padding_right_0"></th><th class="center cb-select-all-th"><input id="cb-select-all-1" type="checkbox" class="chkstanard"></th>';
 			foreach($updated_column_order_array as $key){
-				$arm_show_hide_grid[$key] = $grid_columns[$key];
-				$arm_datatable_headers .= '<th data-key="'. esc_attr($key).'" class="arm_grid_th_'. esc_attr($key).'" >'. esc_html($grid_columns[$key]).'</th>';
+				if (isset($grid_columns[$key])) {
+					$arm_show_hide_grid[$key] = $grid_columns[$key];
+					$arm_datatable_headers .= '<th data-key="'. esc_attr($key).'" class="arm_grid_th_'. esc_attr($key).'" >'. esc_html($grid_columns[$key]).'</th>';
+				}
 			}
 			$arm_datatable_headers .= '<th data-key="armGridActionTD" class="armGridActionTD noVis"></th>';
 
@@ -1704,6 +1763,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				{
 					foreach($updated_column_order_array as $key)
 					{
+						if (!isset($arm_show_hide_grid[$key])) {
+    						continue;
+						}
 						$label = $arm_show_hide_grid[$key];
 							$arm_hide_show_html .= '<li class="arm_grid_col_div">';
 
@@ -1726,7 +1788,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					}
 				}
 			}
-			echo json_encode( array( 'grid_columns_html' => $arm_hide_show_html, 'type' => 'success','updated_order'=>$updated_column_order_array, 'arm_datatable_headers'=> $arm_datatable_headers) );
+			echo wp_json_encode( array( 'grid_columns_html' => $arm_hide_show_html, 'type' => 'success','updated_order'=>$updated_column_order_array, 'arm_datatable_headers'=> $arm_datatable_headers) );
 			die();
 		}
 
@@ -1835,7 +1897,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$up_file = sanitize_text_field($request['import_user']);
 			if (isset($up_file)) {
 				$up_file_ext = strtolower(pathinfo($up_file, PATHINFO_EXTENSION));
-				echo $arm_ajax_pattern_start;
+				echo $arm_ajax_pattern_start; //phpcs:ignore
 				if (in_array($up_file_ext, array('csv', 'xls', 'xlsx', 'xml'))) {
 					if ($up_file_ext == 'xml') {
 						if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
@@ -1919,7 +1981,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 							$user_meta = (in_array($key, $exists_user_meta) || in_array(str_replace(' ', '_', $key), $exists_user_meta)) ? esc_html__('Existing', 'armember-membership') : esc_html__('New', 'armember-membership');
 							?>
 							<div class="account_detail_radio arm_account_detail_options">
-								<input type="checkbox" value="<?php echo esc_attr($key); ?>" class="arm_icheckbox arm_import_user_meta" name="import_user_meta[<?php echo esc_attr($key); ?>]" id="arm_profile_field_input_<?php echo esc_attr($key); ?>" <?php echo $checkedDefault; ?> />
+								<input type="checkbox" value="<?php echo esc_attr($key); ?>" class="arm_icheckbox arm_import_user_meta" name="import_user_meta[<?php echo esc_attr($key); ?>]" id="arm_profile_field_input_<?php echo esc_attr($key); ?>" <?php echo $checkedDefault; //phpcs:ignore ?> />
 								<label for="arm_profile_field_input_<?php echo esc_attr($key); ?>"><?php echo esc_html($title); ?></label>
 								<div class="arm_list_sortable_icon"></div>
 								<span class="arm_user_meta_<?php echo esc_attr($user_meta); ?> arm_user_meta_existing_meta_txt" style="color: gray;font-size: 11px; font-style: italic; text-align: center; width: 100%; margin: 0 0 0 34px;">
@@ -1930,7 +1992,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						endforeach;
 					endif;
 				}
-				echo $arm_ajax_pattern_end;
+				echo $arm_ajax_pattern_end; //phpcs:ignore
 			}
 			exit;
 		}
@@ -1940,10 +2002,10 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_case_types, $arm_member_forms, $arm_capabilities_global, $arm_ajax_pattern_start, $arm_ajax_pattern_end;
 			
 			$ARMemberLite->arm_check_user_cap($arm_capabilities_global['arm_import_export'], '1');
-			set_time_limit(0);
+			set_time_limit(0); //phpcs:ignore --Reason: Preventing timeout issue
 			
 			$file_data_array = $user_ids = $u_errors = $errors = array();
-			$request = $_POST;
+			$request = $_POST; //phpcs:ignore
 			$action = sanitize_text_field($request['arm_action']);
 			$up_file = sanitize_text_field($request['import_user']);
 			$dbProfileFields = $arm_member_forms->arm_get_db_form_fields();
@@ -1988,7 +2050,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$users_data = array();
 			if (isset($up_file)) {
 				$up_file_ext = pathinfo($up_file, PATHINFO_EXTENSION);
-				echo $arm_ajax_pattern_start;
+				echo $arm_ajax_pattern_start; //phpcs:ignore
 		
 				if (in_array($up_file_ext, array('csv', 'xls', 'xlsx', 'xml'))) {
 					if ($up_file_ext == 'xml') {
@@ -2069,7 +2131,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										<input id="cb-select-all-1" type="checkbox" class="chkstanard arm_all_import_user_chks">
 									</th>
 									<?php foreach ($grid_columns as $key => $title): if ($key == 'id') continue; ?>
-										<th data-key="<?php echo esc_attr($key); ?>" class="arm_grid_th_<?php echo esc_attr($key); ?>" style="min-width: 100px;"><?php echo esc_html($title); ?></th>
+										<th data-key="<?php echo esc_attr($key); ?>" class="arm_grid_th_<?php echo esc_attr($key); ?>" style="min-width: 100px;"><?php echo esc_html(wp_unslash($title)); ?></th>
 									<?php endforeach; ?>
 								</tr>
 								<?php foreach ($users_array as $value): ?>
@@ -2102,7 +2164,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				<?php
 					}
 				}
-				echo $arm_ajax_pattern_end;
+				echo $arm_ajax_pattern_end; //phpcs:ignore
 			}
 			exit;
 		}
@@ -2110,7 +2172,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 		function arm_add_import_user() {
 
-			global $wpdb, $ARMemberLite, $arm_members_class, $arm_global_settings, $arm_subscription_plans, $arm_case_types, $arm_member_forms, $arm_email_settings, $arm_capabilities_global;
+			global $wpdb, $ARMemberLite, $arm_members_class, $arm_global_settings, $arm_subscription_plans, $arm_case_types, $arm_member_forms, $arm_email_settings, $arm_capabilities_global,$arm_lite_members_activity;
 
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_import_export'], '1' ); //phpcs:ignore --Reason:Verifying nonce
 
@@ -2128,13 +2190,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$user_password_type  = isset( $_REQUEST['generate_password_type'] ) ? sanitize_text_field( $_REQUEST['generate_password_type'] ) : false; //phpcs:ignore
 			$new_password        = isset( $_REQUEST['fixed_password'] ) ? $_REQUEST['fixed_password'] : ''; //phpcs:ignore
 
-			$postedFormData = !empty($_POST['filtered_form']) ? json_decode(stripslashes_deep($_POST['filtered_form']), true) : array(); //phpcs:ignore
+			$postedFormData = !empty($_POST['filtered_form']) ? json_decode(wp_unslash($_POST['filtered_form']), true) : array(); //phpcs:ignore
 			$posted_user_data = htmlspecialchars( $postedFormData['users_data'], ENT_NOQUOTES );
 
 			$file_data_array = json_decode( $posted_user_data, true );
 
 			if ( json_last_error() != JSON_ERROR_NONE ) {
-				$file_data_array = maybe_unserialize( $posted_user_data );
+				$file_data_array = arm_maybe_unserialize( $posted_user_data );
 			}
 
 			$plan_id                    = isset( $postedFormData['plan_id'] ) ? $postedFormData['plan_id'] : 0;
@@ -2296,12 +2358,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 																$metakey = str_replace( ' ', '_', $metakey );
 																$arm_member_forms->arm_db_add_preset_form_field( $fields, $metakey );
 															}
-															$metavalue = maybe_unserialize( $metavalue );
-															update_user_meta( $user_id, $metakey, $metavalue );
+															$metavalue = arm_maybe_unserialize( $metavalue );
+															arm_update_user_meta( $user_id, $metakey, $metavalue );
 														}
 													}
 												}
-												update_user_meta( $user_id, 'arm_last_login_date', current_time( 'mysql' ) );
+												arm_update_user_meta( $user_id, 'arm_last_login_date', current_time( 'mysql' ) );
 												/* add user to plan */
 
 												$planObj = new ARM_Plan_Lite( $plan_id );
@@ -2365,7 +2427,6 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 															$hashed    = $wp_hasher->HashPassword( $key );
 															$key_saved = $wpdb->update( $wpdb->users, array( 'user_activation_key' => $hashed ), array( 'user_login' => $user_main_data['user_login'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 														}
-														update_user_meta( $user_id, 'arm_reset_password_key', $key );
 														if ( $change_password_page_id == 0 ) {
 															$rp_link = network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $key ) . '&login=' . rawurlencode( $user_main_data['user_login'] ), 'login' );
 														} else {
@@ -2480,11 +2541,10 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 												global $wpdb;
 												if ( $update ) {
 													$user_id = wp_update_user( $user_main_data );
-													$wpdb->query( $wpdb->prepare('UPDATE ' . $wpdb->users . " set `user_pass`='".$user_main_data['user_pass']."' where `ID`=%d" , $user_id) );//phpcs:ignore --Reason: $wpdb->users is a table name
+													$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->users} SET `user_pass` = %s WHERE `ID` = %d", $user_main_data['user_pass'], $user_id ) );//phpcs:ignore --Reason: $wpdb->users is a table name
 												} else {
 													$user_id = wp_insert_user( $user_main_data );
-
-													$wpdb->query(  $wpdb->prepare('UPDATE ' . $wpdb->users . " set `user_pass`='".$user_main_data['user_pass']."' where `ID`=%d" , $user_id) );//phpcs:ignore --Reason: $wpdb->users is a table name
+													$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->users} SET `user_pass` = %s WHERE `ID` = %d", $user_main_data['user_pass'], $user_id ) ); //phpcs:ignore --Reason: $wpdb->users is a table name
 												}
 											}
 										}
@@ -2502,12 +2562,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 															$metakey = str_replace( ' ', '_', $metakey );
 															$arm_member_forms->arm_db_add_preset_form_field( $fields, $metakey );
 														}
-														$metavalue = maybe_unserialize( $metavalue );
-														update_user_meta( $user_id, $metakey, $metavalue );
+														$metavalue = arm_maybe_unserialize( $metavalue );
+														arm_update_user_meta( $user_id, $metakey, $metavalue );
 													}
 												}
 											}
-											update_user_meta( $user_id, 'arm_last_login_date', current_time( 'mysql' ) );
+											arm_update_user_meta( $user_id, 'arm_last_login_date', current_time( 'mysql' ) );
 											/* add user to plan */
 
 											$planObj = new ARM_Plan_Lite( $plan_id );
@@ -2562,7 +2622,6 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 															$hashed    = $wp_hasher->HashPassword( $key );
 															$key_saved = $wpdb->update( $wpdb->users, array( 'user_activation_key' => $hashed ), array( 'user_login' => $user_main_data['user_login'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 														}
-														update_user_meta( $user_id, 'arm_reset_password_key', $key );
 														if ( $change_password_page_id == 0 ) {
 															$rp_link = network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $key ) . '&login=' . rawurlencode( $user_main_data['user_login'] ), 'login' );
 														} else {
@@ -2618,7 +2677,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			/* One more thing to do after all imports? */
 			do_action( 'arm_after_all_users_import', $user_ids, $errors );
 			if ( ! empty( $user_ids ) ) {
-				$message = esc_html__( 'User(s) has been imported successfully', 'armember-membership' );
+				$message = esc_html__( 'User(s) have been imported successfully.', 'armember-membership' );
 				$ARMemberLite->arm_set_message( 'success', $message );
 
 				if ( ! empty( $postedFormData['file_url'] ) ) {
@@ -2801,8 +2860,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									/* If no error, let's update the user meta too! */
 									if ( ! empty( $user_meta_data ) ) {
 										foreach ( $user_meta_data as $metakey => $metavalue ) {
-											$metavalue = maybe_unserialize( $metavalue );
-											update_user_meta( $user_id, $metakey, $metavalue );
+											$metavalue = arm_maybe_unserialize( $metavalue );
+											arm_update_user_meta( $user_id, $metakey, $metavalue );
 										}
 									}
 									/* If we created a new user, maybe set password nag and send new user notification? */
@@ -2835,7 +2894,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			do_action( 'arm_after_all_users_import', $user_ids, $errors );
 			// Print Import Process Messages.
 			if ( ! empty( $user_ids ) ) {
-				$msg[] = esc_html__( 'User(s) has been imported successfully', 'armember-membership' );
+				$msg[] = esc_html__( 'User(s) have been imported successfully.', 'armember-membership' );
 				self::arm_user_import_export_messages( '', $msg );
 			}
 			if ( ! empty( $u_errors ) ) {
@@ -2865,7 +2924,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$start_date        = $request['start_date'];
 				$end_date          = $request['end_date'];
 				if ( ! empty( $start_date ) && strtotime( $start_date ) > current_time( 'timestamp' ) ) {
-					$err = esc_html__( 'There is no any Member(s) found', 'armember-membership' );
+					$err = esc_html__( 'No members found.', 'armember-membership' );
 					self::arm_user_import_export_messages( $err );
 				} else {
 					$user_table        = $wpdb->users;
@@ -2955,7 +3014,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						if ( ! empty( $users ) ) {
 							foreach ( $users as $key => $u ) {
 								$user_id = $u->ID;
-								$planIds = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+								$planIds = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 								if ( ! empty( $planIds ) && is_array( $planIds ) ) {
 									$plan_intersect_array = array_intersect( $planIds, $subscription_plan );
 									if ( empty( $plan_intersect_array ) ) {
@@ -2977,7 +3036,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$roles         = '';
 								$arm_user_plan = array();
 								$u_roles       = array();
-								$plan_ids      = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+								$plan_ids      = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 								if ( ! empty( $user_info->roles ) && is_array( $user_info->roles ) ) {
 									// $u_roles = array_shift($user_info->roles);
 									$u_roles = implode( ', ', $user_info->roles );
@@ -3012,13 +3071,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										$users_data[ $user_id ]['last_name'] = $user_info->last_name;
 									}
 									if ( in_array( 'nickname', $user_meta ) ) {
-										$users_data[ $user_id ]['nickname'] = get_user_meta( $user_id, 'nickname', true );
+										$users_data[ $user_id ]['nickname'] = arm_get_user_meta( $user_id, 'nickname', true );
 									}
 									if ( in_array( 'display_name', $user_meta ) ) {
 										$users_data[ $user_id ]['display_name'] = $user_info->display_name;
 									}
 									if ( in_array( 'description', $user_meta ) ) {
-										$users_data[ $user_id ]['biographical_info'] = get_user_meta( $user_id, 'description', true );
+										$users_data[ $user_id ]['biographical_info'] = arm_get_user_meta( $user_id, 'description', true );
 									}
 									if ( in_array( 'user_url', $user_meta ) ) {
 										$users_data[ $user_id ]['website'] = $user_info->user_url;
@@ -3030,7 +3089,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									$exclude_meta = array( 'user_login', 'user_email', 'user_url', 'description' );
 									foreach ( $user_meta as $key => $meta ) {
 										if ( ! array_key_exists( $meta, $users_data[ $user_id ] ) && ! in_array( $meta, $exclude_meta ) ) {
-											$meta_value = get_user_meta( $user_id, $meta, true );
+											$meta_value = arm_get_user_meta( $user_id, $meta, true );
 											if ( is_array( $meta_value ) ) {
 												$metaValues = '';
 												foreach ( $meta_value as $_meta_value ) {
@@ -3065,10 +3124,10 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						if ( MEMBERSHIPLITE_DEBUG_LOG == true ) {
 							$arm_case_types['shortcode']['protected'] = true;
 							$arm_case_types['shortcode']['type']      = 'export_user';
-							$arm_case_types['shortcode']['message']   = esc_html__( 'No any Member(s) fount', 'armember-membership' );
+							$arm_case_types['shortcode']['message']   = esc_html__( 'No members found.', 'armember-membership' );
 							$ARMemberLite->arm_debug_response_log( 'arm_user_export_handle', $arm_case_types, $csv_reader, $wpdb->last_query, false );
 						}
-						$err = esc_html__( 'There is no any Member(s) found', 'armember-membership' );
+						$err = esc_html__( 'No members found.', 'armember-membership' );
 						self::arm_user_import_export_messages( $err );
 					}
 				}
@@ -3111,10 +3170,27 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$df = fopen( 'php://output', 'w' );
 			fputcsv( $df, array_keys( reset( $array ) ) );
 			foreach ( $array as $row ) {
+				foreach ( $row as &$cell ) {
+					$cell = $this->arm_escape_csv_formula( $cell );
+				}
+				unset( $cell );
 				fputcsv( $df, $row );
 			}
 			fclose( $df ); //phpcs:ignore
 			exit;
+		}
+
+		function arm_escape_csv_formula( $value ) {
+
+			if ( ! is_string( $value ) ) {
+				return $value;
+			}
+
+			if ( preg_match( '/^[=\+\-@\t\r]/', $value ) ) {
+				return "'" . $value;
+			}
+
+			return $value;
 		}
 
 		function arm_export_to_xls( $array, $output_file_name = '' ) {
@@ -3196,7 +3272,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$action = sanitize_text_field( $request['arm_action'] );
 			if ( $action == 'settings_import' ) {
 				$encoded_data = $request['settings_import_text'];
-				$all_settings = maybe_unserialize( base64_decode( $encoded_data ) );
+				$all_settings = arm_maybe_unserialize( base64_decode( $encoded_data ) );
 				if ( ! empty( $all_settings ) && is_array( $all_settings ) ) {
 					/* For Global Settings */
 					$arm_default_global_settings  = $arm_global_settings->arm_default_global_settings();
@@ -3269,12 +3345,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						update_option( 'arm_common_message_settings', $all_common_messages );
 					}
 					// Print Success Message.
-					$msg[] = esc_html__( 'Setting(s) has been imported successfully', 'armember-membership' );
+					$msg[] = esc_html__( 'Setting(s) have been imported successfully.', 'armember-membership' );
 					self::arm_user_import_export_messages( '', $msg );
 					return;
 				}
 			}
-			$errors[] = esc_html__( 'This is not a valid import file data.', 'armember-membership' );
+			$errors[] = esc_html__( 'The import file contains invalid data.', 'armember-membership' );
 			self::arm_user_import_export_messages( $errors );
 		}
 
@@ -3493,7 +3569,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				foreach ( $all_plans as $p ) {
 					$p_id = $p['arm_subscription_plan_id'];
 					if ( $p['arm_subscription_plan_status'] == '1' ) {
-						$plansLists .= '<li data-label="' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . $p_id . '">' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
+						$plansLists .= '<li data-label="' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . $p_id . '">' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
 					}
 				}
 			}
@@ -3518,26 +3594,26 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				} elseif ( $new_status == '4' ) {
 					arm_set_member_status( $user_id, 4 );
 					$defaultPlanData      = $arm_subscription_plans->arm_default_plan_array();
-					$stop_plan_ids        = get_user_meta( $user_id, 'arm_user_plan_ids', true );
-					$stop_future_plan_ids = get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
+					$stop_plan_ids        = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
+					$stop_future_plan_ids = arm_get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
 
 					if ( ! empty( $stop_future_plan_ids ) && is_array( $stop_future_plan_ids ) ) {
 						foreach ( $stop_future_plan_ids as $stop_future_plan_id ) {
 							$arm_subscription_plans->arm_add_membership_history( $user_id, $stop_future_plan_id, 'cancel_subscription', array(), 'terminate' );
-							delete_user_meta( $user_id, 'arm_user_plan_' . $stop_future_plan_id );
+							arm_delete_user_meta( $user_id, 'arm_user_plan_' . $stop_future_plan_id );
 						}
-						delete_user_meta( $user_id, 'arm_user_future_plan_ids' );
+						arm_delete_user_meta( $user_id, 'arm_user_future_plan_ids' );
 					}
 
 					if ( ! empty( $stop_plan_ids ) && is_array( $stop_plan_ids ) ) {
 						foreach ( $stop_plan_ids as $stop_plan_id ) {
 							$old_plan                       = new ARM_Plan_Lite( $stop_plan_id );
-							$userPlanDatameta               = get_user_meta( $user_id, 'arm_user_plan_' . $stop_plan_id, true );
+							$userPlanDatameta               = arm_get_user_meta( $user_id, 'arm_user_plan_' . $stop_plan_id, true );
 							$userPlanDatameta               = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 							$planData                       = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 							$plan_detail                    = $planData['arm_current_plan_detail'];
 							$planData['arm_cencelled_plan'] = 'yes';
-							update_user_meta( $user_id, 'arm_user_plan_' . $stop_plan_id, $planData );
+							arm_update_user_meta( $user_id, 'arm_user_plan_' . $stop_plan_id, $planData );
 
 							if ( ! empty( $plan_detail ) ) {
 								$planObj = new ARM_Plan_Lite( 0 );
@@ -3570,12 +3646,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				} else {
 					$arm_user_role = '-';
 				}
-				$userPlanIDS          = get_user_meta( $userID, 'arm_user_plan_ids', true );
+				$userPlanIDS          = arm_get_user_meta( $userID, 'arm_user_plan_ids', true );
 				$arm_paid_withs       = array();
 				$effective_from_plans = array();
 				if ( ! empty( $userPlanIDS ) && is_array( $userPlanIDS ) ) {
 					foreach ( $userPlanIDS as $userPlanID ) {
-						$planData               = get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
+						$planData               = arm_get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
 						$using_gateway          = $planData['arm_user_gateway'];
 						$subscription_effective = $planData['arm_subscr_effective'];
 						$change_plan_to         = $planData['arm_change_plan_to'];
@@ -3600,7 +3676,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$gridAction = "<div class='arm_grid_action_btn_container'>";
 				if ( ( get_current_user_id() != $userID ) && ! is_super_admin( $userID ) ) {
 					if ( $primary_status == '3' ) {
-						$activation_key = get_user_meta( $userID, 'arm_user_activation_key', true );
+						$activation_key = arm_get_user_meta( $userID, 'arm_user_activation_key', true );
 
 						if ( ! empty( $activation_key ) && $activation_key != '' ) {
 							$gridAction .= "<a href='javascript:void(0)' class='arm_resend_user_confirmation_link armhelptip' title='" . esc_html__( 'Resend Verification Email', 'armember-membership' ) . "' onclick='showResendVerifyBoxCallback(".esc_attr($userID).");'><svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'><path d='M7 19C4 19 2 17.5 2 14V7C2 3.5 4 2 7 2H17C20 2 22 3.5 22 7V11' stroke='#617191' stroke-width='1.5' stroke-miterlimit='10' stroke-linecap='round' stroke-linejoin='round'/><path d='M17 6L12.9032 8.7338C12.3712 9.08873 11.6288 9.08873 11.0968 8.7338L7 6' stroke='#617191' stroke-width='1.5' stroke-linecap='round'/><path d='M19.8942 18.0232C20.1376 16.8612 19.9704 15.6089 19.3301 14.4998C17.9494 12.1083 14.8915 11.289 12.5 12.6697C10.1085 14.0504 9.28916 17.1083 10.6699 19.4998C11.8597 21.5606 14.2948 22.454 16.4758 21.7782' stroke='#617191' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M19.988 20.1047C19.7581 20.4134 19.2802 20.3574 19.1279 20.0039L17.7572 16.8233C17.6049 16.4699 17.8923 16.084 18.2746 16.1288L21.7144 16.5321C22.0967 16.5769 22.2871 17.0187 22.0571 17.3274L19.988 20.1047Z' fill='#617191'/></svg></a>"; //phpcs:ignore 
@@ -3693,7 +3769,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$subscription_effective_from = array();
 				if ( ! empty( $userPlanIDS ) && is_array( $userPlanIDS ) ) {
 					foreach ( $userPlanIDS as $userPlanID ) {
-						$plan_data                        = get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
+						$plan_data                        = arm_get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
 						$subscription_effective_from_date = $plan_data['arm_subscr_effective'];
 						$change_plan_to                   = $plan_data['arm_change_plan_to'];
 
@@ -3733,19 +3809,19 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					'membership_plan'     => $memberPlanText,
 					'multiple_membership' => $multiple_membership,
 				);
-				$excluded_header = sanitize_text_field($_REQUEST['exclude_headers']);
-				$header_label = sanitize_text_field($_REQUEST['header_label']);
+				$excluded_header = sanitize_text_field($_REQUEST['exclude_headers']); //phpcs:ignore
+				$header_label = sanitize_text_field($_REQUEST['header_label']); //phpcs:ignore
 				$response['child_row_content'] = $this->arm_get_user_all_details_for_grid_func($user_id,1,$excluded_header,$header_label);
 			}
-			echo arm_pattern_json_encode( $response );
+			echo arm_pattern_json_encode( $response ); //phpcs:ignore
 			die();
 		}
 
 		function arm_resend_verification_email_func( $user_id = 0 ) {
 			global $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_capabilities_global;
-			$response = array(
+			$response = array( 
 				'type' => 'error',
-				'msg'  => esc_html__( 'Sorry, Something went wrong. Please try again.', 'armember-membership' ),
+				'msg'  => esc_html__( 'Sorry, email not sent successfully.', 'armember-membership' ),
 			);
 
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_members'], '1' ); //phpcs:ignore --Reason:Verifying nonce
@@ -3755,7 +3831,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 			if ( ! empty( $user_id ) && $user_id != 0 ) {
 				$user           = new WP_User( $user_id );
-				$activation_key = get_user_meta( $user->ID, 'arm_user_activation_key', true );
+				$activation_key = arm_get_user_meta( $user->ID, 'arm_user_activation_key', true );
 				if ( $user->exists() && ! empty( $activation_key ) ) {
 					$rve = armEmailVerificationMail( $user );
 					if ( $rve ) {
@@ -3767,7 +3843,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				}
 			}
 			if ( isset( $_POST['action'] ) && $_POST['action'] == 'arm_resend_verification_email' ) { //phpcs:ignore
-				echo arm_pattern_json_encode( $response );
+				echo arm_pattern_json_encode( $response ); //phpcs:ignore
 				die();
 			}
 			return $response;
@@ -3779,7 +3855,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$planID         = $plan_id;
 
 			$defaultPlanData  = $arm_subscription_plans->arm_default_plan_array();
-			$userPlanDatameta = get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
+			$userPlanDatameta = arm_get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
 			$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 			$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -3950,7 +4026,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$current_day    = strtotime( date( 'Y-m-d' ) ); //phpcs:ignore
 				if ( ! empty( $user_id ) ) {
 					if ( $plan_action == 'renew_subscription' ) {
-						$user_plan_data   = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+						$user_plan_data   = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
 						$user_plan_data   = ! empty( $user_plan_data ) ? $user_plan_data : array();
 						$plan_expiry_date = isset( $user_plan_data['arm_expire_plan'] ) && ! empty( $user_plan_data['arm_expire_plan'] ) ? $user_plan_data['arm_expire_plan'] : strtotime( date( 'Y-m-d' ) ); //phpcs:ignore
 						$current_day      = $plan_expiry_date;
@@ -4005,14 +4081,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 			global $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_global_settings;
 			$memberTypeText = '';
-			$planIDs        = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+			$planIDs        = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 			$date_format    = $arm_global_settings->arm_get_wp_date_format();
 			if ( ! empty( $planIDs ) && is_array( $planIDs ) ) {
 				$morePlans       = '<ul>';
 				$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 				foreach ( $planIDs as $planID ) {
 
-					$userPlanDatameta = get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
+					$userPlanDatameta = arm_get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
 					$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 					$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -4052,11 +4128,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										$total_payments = isset( $planRecurringData['rec_time'] ) ? $planRecurringData['rec_time'] : '';
 										$done_payments  = isset( $planData['arm_completed_recurring'] ) ? $planData['arm_completed_recurring'] : '';
 
-										if ( isset( $planRecurringData['rec_time'] ) && isset( $planData['arm_completed_recurring'] ) ) {
+										/* rec_time is 'infinite' for plans without a cycle limit: no cycles due count. */
+										if ( isset( $planRecurringData['rec_time'] ) && isset( $planData['arm_completed_recurring'] ) && is_numeric( $total_payments ) ) {
 											if ( ! empty( $planData['arm_expire_plan'] ) ) {
-												if ( $total_payments - $done_payments > 0 ) {
+												if ( (int) $total_payments - (int) $done_payments > 0 ) {
 
-													$arm_installments_text = ( $total_payments - $done_payments ) . ' / ' . $total_payments . ' ' . esc_html__( 'cycles due', 'armember-membership' );
+													$arm_installments_text = ( (int) $total_payments - (int) $done_payments ) . ' / ' . $total_payments . ' ' . esc_html__( 'cycles due', 'armember-membership' );
 												} else {
 													$arm_installments_text = esc_html__( 'No cycles due', 'armember-membership' );
 												}
@@ -4064,7 +4141,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 										}
 									}
 									if ( $arm_membership_cycle != '' ) {
-										$planExpireText .= "<span class='arm_user_plan_type arm_plan_cycle'> " . esc_html($arm_membership_cycle) . ' </span>';
+										$planExpireText .= "<span class='arm_user_plan_type arm_plan_cycle'> " . esc_html( wp_unslash( $arm_membership_cycle ) ) . ' </span>';
 									}
 
 									$planExpireText .= '<span class="arm_user_plan_expire_text" style="margin-bottom: 3px;">';
@@ -4081,7 +4158,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									$planExpireText .= '</span>';
 
 									if ( $arm_installments_text != '' ) {
-										$planExpireText .= "<span class='arm_user_plan_type arm_user_installments' style='margin-bottom: 3px;'>" . esc_html($arm_installments_text) . '</span>';
+										$planExpireText .= "<span class='arm_user_plan_type arm_user_installments' style='margin-bottom: 3px;'>" . esc_html( wp_unslash( $arm_installments_text) ) . '</span>';
 									}
 									$planExpireText .= $payment_mode_text;
 								} else {
@@ -4094,7 +4171,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 							}/* End `ELSE - ($planObj->is_lifetime())` */
 						}/* End `(!$planObj->is_free())` */
 
-						$morePlans .= '<span class="arm_user_plan_type_text">' . esc_html($planType) . '</span>';
+						$morePlans .= '<span class="arm_user_plan_type_text">' . esc_html(wp_unslash($planType)) . '</span>';
 						$morePlans .= $planExpireText;
 						$morePlans .= '</li>';
 					}
@@ -4140,7 +4217,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 			@session_write_close();
 			$ARMemberLite->arm_session_start( true );
-			echo arm_pattern_json_encode( stripslashes_deep( $response ) );
+			echo arm_pattern_json_encode( wp_unslash( $response ) ); //phpcs:ignore
 			die();
 		}
 
@@ -4154,7 +4231,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$nowDate     = current_time( 'mysql' );
 			$all_plans   = $arm_subscription_plans->arm_get_all_subscription_plans();
 			if ( ! empty( $_POST['data'] ) ) { //phpcs:ignore
-				$_REQUEST = $_POST=json_decode( stripslashes_deep( sanitize_text_field($_REQUEST['data']) ),true ); //phpcs:ignore
+				$_REQUEST = $_POST=json_decode( wp_unslash( sanitize_text_field($_REQUEST['data']) ),true ); //phpcs:ignore
 			}
 			$grid_columns = array(
 				'avatar'             => esc_html__( 'Avatar', 'armember-membership' ),
@@ -4183,7 +4260,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$grid_columns[ 'paid_with' ] = esc_html__( 'Paid With', 'armember-membership' );
 			$arm_preset_grid_cols = $grid_columns;
 			$admin_user_id = get_current_user_id();
-			$saved_column_order_array = maybe_unserialize( get_user_meta( $admin_user_id, 'arm_members_column_order_0', true ) );
+			$saved_column_order_array = arm_maybe_unserialize( arm_get_user_meta( $admin_user_id, 'arm_members_column_order_0', true ) );
 			if(!empty($saved_column_order_array))
 			{
 				foreach($saved_column_order_array as $key){
@@ -4208,7 +4285,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				foreach ( $all_plans as $p ) {
 					$p_id = $p['arm_subscription_plan_id'];
 					if ( $p['arm_subscription_plan_status'] == '1' ) {
-						$plansLists .= '<li data-label="' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
+						$plansLists .= '<li data-label="' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
 					}
 				}
 			}
@@ -4335,13 +4412,34 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 			$filter_payment_mode_search = '';
 			if ( ! empty( $filter_plan_id ) ) {
-				$filter_ids = explode(',', $filter_plan_id);
-                $filter_new_ids = implode("','", $filter_ids);
-                $arm_plan_id_condition = " AND ( um.meta_value LIKE '%\"" . implode("\"%' OR um.meta_value LIKE '%\"", $filter_ids) . "\"%' ) ";
-                //and um.meta_value like 'fileter';
-                //$filter_plan_search = " AND (um.meta_key = 'arm_user_plan_ids' AND um.meta_value IN ('{$filter_new_ids}'))";
-                $filter_plan_search = " AND (um.meta_key = 'arm_user_plan_ids' {$arm_plan_id_condition})";
+
+				$filter_plan_parts = array_map( 'intval', explode( ',', wp_unslash( $filter_plan_id ) ) );
+			
+				$filter_ids = array_values(
+					array_filter( $filter_plan_parts, function( $id ) { return $id > 0; })
+				);
+			
+				$plan_conditions = array();
+			
+				if ( ! empty( $filter_ids ) ) {
+					$likes = array();
+			
+					foreach ( $filter_ids as $plan_id ) {
+						$likes[] = $wpdb->prepare( '(armu.arm_user_plan_ids LIKE %s OR armu.arm_user_plan_ids LIKE %s)', '%:' . $plan_id . ';%', '%"' . $plan_id . '"%' );
+					}
+			
+					$plan_conditions[] = '(' . implode( ' OR ', $likes ) . ')';
+				}
+			
+				if ( in_array( -2, $filter_plan_parts, true ) ) {
+					$plan_conditions[] = "(armu.arm_user_plan_ids IS NULL OR armu.arm_user_plan_ids = '' OR armu.arm_user_plan_ids = 'a:0:{}')";
+				}
+			
+				if ( ! empty( $plan_conditions ) ) {
+					$filter_plan_search = ' AND (' . implode( ' OR ', $plan_conditions ) . ')';
+				}
 			}
+
 			$search_params = '';
 			if ( $sSearch != '' ) {
 				$search_params = $wpdb->prepare(" AND ( u.user_login LIKE %s OR u.user_email LIKE %s OR u.display_name LIKE %s OR (um.meta_key = %s AND um.meta_value LIKE %s) OR (um.meta_key = %s AND um.meta_value LIKE %s) OR (um.meta_key = %s AND um.meta_value LIKE %s) )",'%'.$sSearch.'%','%'.$sSearch.'%','%'.$sSearch.'%','first_name','%'.$sSearch.'%','last_name','%'.$sSearch.'%',$capability_column,'%'.$sSearch.'%');
@@ -4370,7 +4468,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			}
 
 			$join_arm_user_table = '';
-			if ( $orderby == 'arm_primary_status' ) {
+			if ( $orderby == 'arm_primary_status' || ! empty( $filter_plan_id ) ) {
 				$join_arm_user_table = " LEFT JOIN `".$arm_user_table."` armu ON armu.arm_user_id = u.ID ";
 			}
 
@@ -4380,30 +4478,40 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			} else {
 				$join_on = 'um.user_id = u.ID';
 			}
-			$tmp_user_query = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u LEFT JOIN `".$usermeta_table."` um ON ".$join_on." ".$join_arm_user_table." ".$search_where." GROUP BY u.ID" );//phpcs:ignore --Reason $usermeta_table is meta table name
 
 			$filter_ids = array();
 			if ( ! empty( $filter_plan_id ) ) {
 				$filter_ids = explode( ',', $filter_plan_id );
 			}
 
-			if ( ! empty( $tmp_user_query ) ) {
-				if ( ! empty( $filter_ids ) ) {
-					foreach ( $tmp_user_query as $key => $gusers ) {
-						$plan_ids = get_user_meta( $gusers->ID, 'arm_user_plan_ids', true );
-						if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
-							$user_array = array_intersect( $plan_ids, $filter_ids );
-							if ( empty( $user_array ) ) {
-								unset( $tmp_user_query[ $key ] );
+			if ( ! empty( $filter_plan_id ) ) {
+				$total_after_filter = $wpdb->get_var( "SELECT COUNT(DISTINCT u.ID) FROM `" . $user_table . "` u LEFT JOIN `" . $usermeta_table . "` um ON ". $join_on . $join_arm_user_table . " " . $search_where);
+				$total_after_filter = intval( $total_after_filter );
+			} else {
+				$tmp_user_query = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u LEFT JOIN `".$usermeta_table."` um ON ".$join_on." ".$join_arm_user_table." ".$search_where." GROUP BY u.ID" );//phpcs:ignore --Reason $usermeta_table is meta table name
+
+				if ( ! empty( $tmp_user_query ) ) {
+					if ( ! empty( $filter_ids ) || in_array( -2, array_map( 'intval', explode( ',', wp_unslash( $filter_plan_id ) ) ), true ) ) {
+						foreach ( $tmp_user_query as $key => $gusers ) {
+							$plan_ids = arm_get_user_meta( $gusers->ID, 'arm_user_plan_ids', true );
+				
+							if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
+								$user_array = array_intersect( $plan_ids, $filter_ids );
+				
+								if ( empty( $user_array ) ) {
+									unset( $tmp_user_query[ $key ] );
+								}
+							} else {
+								if ( ! in_array( -2, array_map( 'intval', explode( ',', wp_unslash( $filter_plan_id ) ) ), true ) ) {
+									unset( $tmp_user_query[ $key ] );
+								}
 							}
-						} else {
-							unset( $tmp_user_query[ $key ] );
 						}
 					}
 				}
-			}
 
-			$total_after_filter = ( ! empty( $tmp_user_query ) ) ? count( $tmp_user_query ) : 0;
+				$total_after_filter = ( ! empty( $tmp_user_query ) ) ? count( $tmp_user_query ) : 0;
+			}
 
 			$after_filter_args   = $user_args;
 			$user_args['offset'] = intval( $user_offset );
@@ -4417,14 +4525,18 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 			if ( ! empty( $form_result ) ) {
 				if ( ! empty( $filter_ids ) ) {
+					$check_no_plan = in_array( -2, array_map( 'intval', explode( ',', wp_unslash( $filter_plan_id ) ) ), true );
 					foreach ( $form_result as $key => $gusers ) {
-						$plan_ids = get_user_meta( $gusers->ID, 'arm_user_plan_ids', true );
+						$plan_ids = arm_get_user_meta( $gusers->ID, 'arm_user_plan_ids', true );
+						if ( $check_no_plan && ( empty( $plan_ids ) || ! is_array( $plan_ids ) ) ) {
+							continue;
+						}
 						if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 							$user_array = array_intersect( $plan_ids, $filter_ids );
-							if ( empty( $user_array ) ) {
+							if ( empty( $user_array ) && ! ( $check_no_plan && empty( $plan_ids ) ) ) {
 								unset( $form_result[ $key ] );
 							}
-						} else {
+						} elseif ( ! $check_no_plan ) {
 							unset( $form_result[ $key ] );
 						}
 					}
@@ -4436,8 +4548,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			foreach ( $form_result as $gusers ) {
 				$auser            = new WP_User( $gusers->ID );
 				$userID           = $auser->ID;
-				$userPlanID       = get_user_meta( $userID, 'arm_user_plan_ids', true );
-				$userFormID       = get_user_meta( $userID, 'arm_form_id', true );
+				$userPlanID       = arm_get_user_meta( $userID, 'arm_user_plan_ids', true );
+				$userFormID       = arm_get_user_meta( $userID, 'arm_form_id', true );
 				$primary_status   = arm_get_member_status( $userID );
 				$secondary_status = arm_get_member_status( $userID, 'secondary' );
 				if ( in_array( 'no_plan', $filterPlanArr ) && ! empty( $userPlanID ) ) {
@@ -4448,17 +4560,17 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 					// continue;
 				}
 
-				$userPlanIDs = get_user_meta( $userID, 'arm_user_plan_ids', true );
+				$userPlanIDs = arm_get_user_meta( $userID, 'arm_user_plan_ids', true );
 				$userPlanIDs = ( isset( $userPlanIDs ) && ! empty( $userPlanIDs ) ) ? $userPlanIDs : array();
 
 				$arm_all_user_plans = $userPlanIDs;
 
-				$arm_future_user_plans = get_user_meta( $userID, 'arm_user_future_plan_ids', true );
+				$arm_future_user_plans = arm_get_user_meta( $userID, 'arm_user_future_plan_ids', true );
 				if ( ! empty( $arm_future_user_plans ) ) {
 					$arm_all_user_plans = array_merge( $userPlanIDs, $arm_future_user_plans );
 				}
 
-				$userSuspendedPlanIDs = get_user_meta( $userID, 'arm_user_suspended_plan_ids', true );
+				$userSuspendedPlanIDs = arm_get_user_meta( $userID, 'arm_user_suspended_plan_ids', true );
 				$userSuspendedPlanIDs = ( isset( $userSuspendedPlanIDs ) && ! empty( $userSuspendedPlanIDs ) ) ? $userSuspendedPlanIDs : array();
 
 				$edit_link = admin_url( 'admin.php?page=' . $arm_slugs->manage_members . '&action=edit_member&id=' . $userID );
@@ -4487,14 +4599,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$grid_data[ $ai ][ $n ] = $auser->user_login;
 								break;
 							case 'user_email':
-								$grid_data[ $ai ][ $n ] = stripslashes( $auser->user_email );
+								$grid_data[ $ai ][ $n ] = wp_unslash( $auser->user_email );
 								break;
 							case 'display_name':
 								$grid_data[ $ai ][ $n ] = $auser->display_name;
 								break;
 							case 'first_name':
 							case 'last_name':
-								$grid_data[ $ai ][ $n ] = get_user_meta( $userID, $key, true );
+								$grid_data[ $ai ][ $n ] = arm_get_user_meta( $userID, $key, true );
 								break;
 							case 'roles':
 								if ( ! empty( $auser->roles ) ) {
@@ -4537,15 +4649,19 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 
 									foreach ( $arm_all_user_plans as $userPlanID ) {
-										$userPlanDatameta = get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
+										$userPlanDatameta = arm_get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
 										$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 										$plan_data        = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
-										// $plan_data = get_user_meta($userID, 'arm_user_plan_'.$userPlanID, true);
+										// $plan_data = arm_get_user_meta($userID, 'arm_user_plan_'.$userPlanID, true);
 										$subscription_effective_from_date = $plan_data['arm_subscr_effective'];
 										$change_plan_to                   = $plan_data['arm_change_plan_to'];
 
 										$plan_names[ $userPlanID ]     = $arm_subscription_plans->arm_get_plan_name_by_id( $userPlanID );
+										if($plan_data['arm_cencelled_plan'] == "yes")
+										{
+											$plan_names[$userPlanID] .= " <br><span style='color: red;'>( ".esc_html__('Cancelled', 'armember-membership')." )</span>";
+										}
 										$subscription_effective_from[] = array(
 											'arm_subscr_effective' => $subscription_effective_from_date,
 											'arm_change_plan_to' => $change_plan_to,
@@ -4554,7 +4670,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								}
 
 								$plan_name              = ( ! empty( $plan_names ) ) ? implode( ',', $plan_names ) : '';
-								$grid_data[ $ai ][ $n ] = '<span class="arm_user_plan_' . esc_attr($userID) . '">' . esc_html($plan_name) . '</span>';
+								$grid_data[ $ai ][ $n ] = '<span class="arm_user_plan_' . esc_attr($userID) . '">' . $plan_name . '</span>';
 								if ( ! empty( $arm_all_user_plans ) ) {
 									if ( in_array( $arm_all_user_plans[0], $userSuspendedPlanIDs ) ) {
 
@@ -4581,7 +4697,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$grid_data[ $ai ][ $n ] = date_i18n( $date_format, strtotime( $auser->$key ) );
 								break;
 							case 'avatar':
-								$user_avatar            = get_user_meta( $userID, $key, true );
+								$user_avatar            = arm_get_user_meta( $userID, $key, true );
 								$grid_data[ $ai ][ $n ] = get_avatar( $userID, 43 );
 								break;
 							case 'user_url':
@@ -4591,7 +4707,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$arm_paid_withs = array();
 								if ( ! empty( $userPlanIDs ) && is_array( $userPlanIDs ) ) {
 									foreach ( $userPlanIDs as $userPlanID ) {
-										$planData         = get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
+										$planData         = arm_get_user_meta( $userID, 'arm_user_plan_' . $userPlanID, true );
 										$userPlanDatameta = ! empty( $planData ) ? $planData : array();
 										$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -4613,7 +4729,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$gridAction = "<div class='arm_grid_action_btn_container'>";
 								if ( ( get_current_user_id() != $userID ) && ! is_super_admin( $userID ) ) {
 									if ( $primary_status == '3' ) {
-										$activation_key = get_user_meta( $userID, 'arm_user_activation_key', true );
+										$activation_key = arm_get_user_meta( $userID, 'arm_user_activation_key', true );
 
 										if ( ! empty( $activation_key ) ) {
 											$gridAction .= "<a href='javascript:void(0)' class='arm_resend_user_confirmation_link armhelptip' title='" . esc_html__( 'Resend Verification Email', 'armember-membership' ) . "' onclick='showResendVerifyBoxCallback(".esc_attr($userID).");'><svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none'><path d='M7 19C4 19 2 17.5 2 14V7C2 3.5 4 2 7 2H17C20 2 22 3.5 22 7V11' stroke='#617191' stroke-width='1.5' stroke-miterlimit='10' stroke-linecap='round' stroke-linejoin='round'/><path d='M17 6L12.9032 8.7338C12.3712 9.08873 11.6288 9.08873 11.0968 8.7338L7 6' stroke='#617191' stroke-width='1.5' stroke-linecap='round'/><path d='M19.8942 18.0232C20.1376 16.8612 19.9704 15.6089 19.3301 14.4998C17.9494 12.1083 14.8915 11.289 12.5 12.6697C10.1085 14.0504 9.28916 17.1083 10.6699 19.4998C11.8597 21.5606 14.2948 22.454 16.4758 21.7782' stroke='#617191' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M19.988 20.1047C19.7581 20.4134 19.2802 20.3574 19.1279 20.0039L17.7572 16.8233C17.6049 16.4699 17.8923 16.084 18.2746 16.1288L21.7144 16.5321C22.0967 16.5769 22.2871 17.0187 22.0571 17.3274L19.988 20.1047Z' fill='#617191'/></svg></a>"; //phpcs:ignore 
@@ -4705,7 +4821,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								$grid_data[ $ai ][ $n ] = $gridAction;
 								break;
 							default:
-								$user_meta_detail = get_user_meta( $userID, $key, true );
+								$user_meta_detail = arm_get_user_meta( $userID, $key, true );
 
 								$arm_date_key_pattern = '/^(date\_(.*))/';
 
@@ -4716,14 +4832,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									}
 								}
 
-								$arm_form_id            = get_user_meta( $userID, 'arm_form_id', true );
+								$arm_form_id            = arm_get_user_meta( $userID, 'arm_form_id', true );
 								$grid_data[ $ai ][ $n ] = '';
 
 								$data = isset( $user_meta_keys[ $key ] ) ? $user_meta_keys[ $key ] : '';
 
 								/* though we have again query for $data if $data is null than not display value */
 								if ( $data != '' ) {
-									$arm_form_field_option = maybe_unserialize( $data );
+									$arm_form_field_option = arm_maybe_unserialize( $data );
 									$arm_form_field_type   = $arm_form_field_option['type'];
 									if ( $arm_form_field_type == 'file' ) {
 										if ( $user_meta_detail != '' ) {
@@ -4758,9 +4874,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 											if ( strpos( $arm_val, ':' ) != false ) {
 												$exp_val                    = explode( ':', $arm_val );
 												$exp_val1                   = $exp_val[1];
-												$value_array[ $exp_val[0] ] = $exp_val[1];
+												$value_array[ $exp_val[0] ] = wp_unslash($exp_val[1]);
 											} else {
-												$value_array[ $arm_val ] = $arm_val;
+												$value_array[ $arm_val ] = wp_unslash($arm_val);
 											}
 										}
 										$user_meta_detail = $ARMemberLite->arm_array_trim( $user_meta_detail );
@@ -4769,7 +4885,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 												foreach ( $user_meta_detail as $u ) {
 													foreach ( $value_array as $arm_key => $arm_val ) {
 														if ( $u == $arm_val ) {
-															array_push( $main_array, $arm_key );
+															array_push( $main_array, wp_unslash($arm_key) );
 														}
 													}
 												}
@@ -4842,12 +4958,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				$payment_mode = 'manual_subscription';
 
 				$defaultPlanData                 = $arm_subscription_plans->arm_default_plan_array();
-				$userPlanDatameta                = get_user_meta( $user_id, 'arm_user_plan_' . $new_plan_id, true );
+				$userPlanDatameta                = arm_get_user_meta( $user_id, 'arm_user_plan_' . $new_plan_id, true );
 				$userPlanDatameta                = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 				$newPlanData                     = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 				$newPlanData['arm_payment_mode'] = 'manual_subscription';
 
-				update_user_meta( $user_id, 'arm_user_plan_' . $new_plan_id, $newPlanData );
+				arm_update_user_meta( $user_id, 'arm_user_plan_' . $new_plan_id, $newPlanData );
 			}
 			$arm_subscription_plans->arm_update_user_subscription( $user_id, $new_plan_id, 'system', false );
 			// delete_user_meta($user_id, 'arm_using_gateway_' . $old_plan_id);
@@ -4890,10 +5006,10 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 			global $arm_payment_gateways, $ARMemberLite, $arm_members_class, $arm_subscription_plans;
 			// $plan_id = $posted_data['arm_user_plan'];
-			// $planData = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+			// $planData = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
 
 			$defaultPlanData  = $arm_subscription_plans->arm_default_plan_array();
-			$planData         = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+			$planData         = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
 			$userPlanDatameta = ! empty( $planData ) ? $planData : array();
 			$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -4944,7 +5060,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                         $arm_plan_amount = 0;
                         $arm_extra_vars = array('manual_by'=>esc_html__('Paid By admin', 'armember-membership')); //phpcs:ignore
 						$plan_cycle_data                              = $plan->prepare_recurring_data( $plan_cycle );
-                        $old_plan_ids = get_user_meta($user_id, 'arm_user_old_plan_id', true);
+                        $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_old_plan_id', true);
                         $old_plan = (isset($old_plan_ids) && !empty($old_plan_ids)) ? $old_plan_ids : array();
                         $arm_is_trial = '0';
                         if ($plan->has_trial_period()) {
@@ -5040,7 +5156,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 {
             		$planData['arm_payment_cycle'] = 0;
                 }
-				update_user_meta( $user_id, 'arm_user_plan_' . $plan_id, $planData );
+				arm_update_user_meta( $user_id, 'arm_user_plan_' . $plan_id, $planData );
 			} elseif ( $plan->is_lifetime() || $plan->type == 'paid_finite' ) {
 				$return_array                                 = array();
 				$user_info                                    = get_user_by( 'id', $user_id );
@@ -5072,9 +5188,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			global $arm_payment_gateways;
 			$currency                                     = $arm_payment_gateways->arm_get_global_currency();
 			$currency                                     = ! empty( $currency ) ? $currency : 'USD';
-			$planData                                     = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
-			$arm_first_name                               = get_user_meta( $user_id, 'first_name', true );
-			$arm_last_name                                = get_user_meta( $user_id, 'last_name', true );
+			$planData                                     = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+			$arm_first_name                               = arm_get_user_meta( $user_id, 'first_name', true );
+			$arm_last_name                                = arm_get_user_meta( $user_id, 'last_name', true );
 			$return_array                                 = array();
 			$return_array['arm_user_id']                  = $user_id;
 			$return_array['arm_first_name']               = $arm_first_name;
@@ -5193,7 +5309,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 $member_view_data = apply_filters('arm_members_view_profile_data',$member_view_data,$member_id);
 				$response = $member_view_data;
 				$resonse_data = array('status'=>'success','response_data'=>$response);
-				echo arm_pattern_json_encode($resonse_data);
+				echo arm_pattern_json_encode($resonse_data); //phpcs:ignore
 				die;
 			}
 		}
@@ -5203,7 +5319,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
             $ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_members'], '1',1); //phpcs:ignore --Reason:Verifying nonce
             $response = array();
-            if (isset($_REQUEST['arm_action']) && $_REQUEST['arm_action'] == 'edit_member' && !empty($_REQUEST['id'])) {
+            if (isset($_REQUEST['arm_action']) && $_REQUEST['arm_action'] == 'edit_member' && !empty($_REQUEST['id'])) { //phpcs:ignore
+	    $posted_request_data = array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data_extend'), $_POST ); //phpcs:ignore
                 $armform = new ARM_Form_Lite();
                 $formHiddenFields = '';
                 $arm_default_form_id = 101;
@@ -5212,7 +5329,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 $arm_suffix_icon_pass = '<span class="arm_visible_password_admin arm-df__fc-icon --arm-suffix-icon" id="" style=""><i class="armfa armfa-eye"></i></span>';
                 $response['form_title'] = esc_html__('Update Member', 'armember-membership');
                 $response['form_action'] = 'update_member';
-                $user_id = abs(intval($_REQUEST['id']));
+                $user_id = abs(intval($_REQUEST['id'])); //phpcs:ignore
                 $response['user_id'] = $user_id;
 
                 $user = $arm_members_class->arm_get_member_detail($user_id);
@@ -5221,15 +5338,19 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 $response['user_email'] = $user->data->user_email;
                 $response['user_role'] = $user->roles;
                 $response['display_name'] = $user->data->display_name;
-				$response['avatar'] = !empty($user->data->user_meta['avatar']) ? $user->data->user_meta['avatar'] : '';
-                $response['profile_cover'] = !empty($user->data->user_meta['profile_cover']) ? $user->data->user_meta['profile_cover'] : '';
+				$response['avatar'] = !empty($user->data->user_meta['avatar']) ? esc_url_raw($user->data->user_meta['avatar']) : '';
+                $response['profile_cover'] = !empty($user->data->user_meta['profile_cover']) ? esc_url_raw($user->data->user_meta['profile_cover']) : '';
 				
                 
                 foreach($dbFormFields as $meta => $field_data)
                 {
-                    if(!in_array($meta,array('user_login','user_name','user_email','user_pass','user_role','display_name')))
+                    if(!in_array($meta,array('user_login','user_name','user_email','user_pass','user_role','display_name','avatar','profile_cover')))
                     {
                         $response[$meta] = !empty($user->data->user_meta[$meta]) ? $user->data->user_meta[$meta] : '';
+						if($field_data['type'] == 'file')
+                        {
+                            $response[$meta] = !empty($user->data->user_meta[$meta]) ? esc_url_raw($user->data->user_meta[$meta]) : '';
+                        }
                     }
                 }
                 $arm_form_id = isset($user->arm_form_id) ? $user->arm_form_id : 0;
@@ -5248,7 +5369,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                     }
                     if(!empty($arm_member_form_fields)){
                         foreach ($arm_member_form_fields as $fields_key => $fields_value) {
-                            $arm_member_form_field_slug = $fields_value['arm_form_field_option']['meta_key'];
+                            $arm_member_form_field_slug = !empty($fields_value['arm_form_field_option']['meta_key']) ? $fields_value['arm_form_field_option']['meta_key'] : '';
                             if(in_array($fields_value['arm_form_field_option']['type'], array('file','avatar','profile_cover'))){
                                 $file_meta_key = !empty($fields_value['arm_form_field_option']['meta_key'])?$fields_value['arm_form_field_option']['meta_key']:"";
                                 $file_name = explode(",",$user->$file_meta_key);
@@ -5299,11 +5420,11 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                     $response['secondary_status'] = $secondary_status;
                     $response['status_label'] = $arm_members_class->armGetMemberStatusTextForAdmin($user_id, $primary_status, $secondary_status);
                 }
-                $planIDs = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                $planIDs = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                 $planIDs = !empty($planIDs) ? $planIDs : array();
                 $planID = isset($planIDs[0]) ? $planIDs[0] : 0;
 
-                $postIDs = get_user_meta($user_id, 'arm_user_post_ids', true);
+                $postIDs = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
                 $postIDs = !empty($postIDs) ? $postIDs : array();
                 foreach($planIDs as $plan_key => $planVal)
                 {
@@ -5314,10 +5435,10 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 }
             
                 $planIDs = apply_filters('arm_modify_plan_ids_externally', $planIDs, $user_id);          
-                $planData = get_user_meta($user_id, 'arm_user_plan_' . $planID, true);
-                $plan_start_date = (isset($planData['arm_start_plan']) && !empty($planData['arm_start_plan'])) ? date('m/d/Y', $planData['arm_start_plan']) : date('m/d/Y');
+                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $planID, true);
+                $plan_start_date = (isset($planData['arm_start_plan']) && !empty($planData['arm_start_plan'])) ? date('m/d/Y', $planData['arm_start_plan']) : date('m/d/Y');  //phpcs:ignore
             
-                $futurePlanIDs = get_user_meta($user_id, 'arm_user_future_plan_ids', true);
+                $futurePlanIDs = arm_get_user_meta($user_id, 'arm_user_future_plan_ids', true);
                 $futurePlanIDs = !empty($futurePlanIDs) ? $futurePlanIDs : array();
 
                 $all_plan_ids = array();
@@ -5347,7 +5468,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                         $arm_is_social_feature = 1;
                         foreach ($socialProfileFields as $spfKey => $spfLabel) {
                             $spfMetaKey = 'arm_social_field_' . $spfKey;
-                            $spfMetaValue = get_user_meta($user_id, $spfMetaKey, true);
+                            $spfMetaValue = arm_get_user_meta($user_id, $spfMetaKey, true);
                             if(!empty($spfMetaValue)){
 			    	array_push($arm_is_social_fields_arr,$spfKey);
                                 $arm_is_social_fields .='<div class="form-field">
@@ -5362,10 +5483,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                         }
                     }
                 }
-				$arm_form_fields = '';
-				$arm_form_fields = apply_filters('arm_get_field_html',$arm_form_fields,$arm_form_id,$user_id);
-				$response['arm_form_fields'] = $arm_form_fields;
-				$response['roles'] = $user->roles;
+		$response['arm_form_fields'] = $arm_member_forms->arm_get_field_html_func($arm_form_id,0,$posted_request_data);			
+		$response['roles'] = $user->roles;
                 $response_form_fields_data = '';
                 $response_form_fields_data = apply_filters('arm_member_member_forms_fields_details',$response_form_fields_data,$user_id,$arm_form_id);
                 $response['arm_form_fields_section'] = $response_form_fields_data;
@@ -5377,7 +5496,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                 $response = apply_filters( 'arm_get_member_addon_data',$response,$user_id );
             }
             
-            echo $arm_ajax_pattern_start.''.wp_json_encode($response).''.$arm_ajax_pattern_end;
+            echo $arm_ajax_pattern_start.''.wp_json_encode($response).''.$arm_ajax_pattern_end; //phpcs:ignore
             die();
 		}
 
@@ -5400,13 +5519,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                 </tr>';
                                 $date_format = $arm_global_settings->arm_get_wp_date_format();
                                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                                 $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                                 $count_plans = 0;
                                     if (!empty($planIDs)) {
                                         foreach ($planIDs as $pID) {
                                             if (!empty($pID)) {
-                                                $planData = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                                                 $planData = !empty($planData) ? $planData : array();
 
 
@@ -5432,12 +5551,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                                         $starts_on = date_i18n($date_format, $started_date);
                                                     }
 
-                                                    $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style="margin: 0px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'armember-membership') . '" data-plan_id="' . $pID . '" class="arm_edit_user_expiry_date"></span><span class="arm_width_155 arm_position_relative" id="arm_user_expiry_date_box_' . $pID . '" style="display: none;"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '"  data-date_format="'.$arm_common_date_format.'" name="arm_subscription_expiry_date_' . $pID . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'armember-membership') . '" data-plan_id="' . $pID . '" data-plan-expire-date="' . date('m/d/Y', $planData['arm_expire_plan']) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_attr__('Never Expires', 'armember-membership');
+                                                    $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style="margin: 0px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'armember-membership') . '" data-plan_id="' . $pID . '" class="arm_edit_user_expiry_date"></span><span class="arm_width_155 arm_position_relative" id="arm_user_expiry_date_box_' . $pID . '" style="display: none;"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '"  data-date_format="'.$arm_common_date_format.'" name="arm_subscription_expiry_date_' . $pID . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'armember-membership') . '" data-plan_id="' . $pID . '" data-plan-expire-date="' . date('m/d/Y', $planData['arm_expire_plan']) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_attr__('Never Expires', 'armember-membership'); //phpcs:ignore
                                                     $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                                     $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
                                                     $trial_ends = !empty($planData['arm_trial_end']) ? $planData['arm_trial_end'] : '';
                                                     $arm_payment_mode = ( $planData['arm_payment_mode'] == 'auto_debit_subscription') ? '<br/>(' . esc_html__('Auto Debit','armember-membership') . ')' : '';
-                                                    $arm_payment_cycle = !empty($planData['arm_payment_cycle']) ? $planData['arm_payment_cycle'] : '';
+                                                    $arm_payment_cycle = !empty($planData['arm_payment_cycle']) ? $planData['arm_payment_cycle'] : 0;
 
                                                     if ($planObj->is_recurring()) {
                                                         $recurring_plan_options = $planObj->prepare_recurring_data($arm_payment_cycle);
@@ -5516,7 +5635,6 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                                             {
                                                                 $renewal_on = $renewal_on . $grace_message;
                                                             }
-                                                            
                                                         
                                                         $response_plans_data .= '<td class="arm_user_plan_name" data-label="'.esc_html__('Membership Plan', 'armember-membership').'">'. $planName . $arm_plan_is_suspended .'</td>
                                                         <td class="arm_user_plan_type" data-label="'.esc_html__('Plan Type', 'armember-membership').'">'. $planObj->new_user_plan_text(false, $arm_payment_cycle).'</td>
@@ -5616,7 +5734,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                     if (!empty($futurePlanIDs)) {
                                         foreach ($futurePlanIDs as $pID) {
                                             if (!empty($pID)) {
-                                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                 $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -5643,7 +5761,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                                 if($started_date != '' && $started_date <= $starts_date) {
                                                     $starts_on = date_i18n($date_format, $started_date);
                                                 }
-                                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;">' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style=" margin: 0px 0 0 5px; cursor: pointer;" title="' . esc_html__('Change Expiry Date', 'armember-membership') . '" data-plan_id="' . $pID . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . $pID . '" class="arm_position_relative" style="display: none; width: 155px;"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '" data-date_format="'.$arm_common_date_format.'"  name="arm_subscription_expiry_date_' . $pID . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_html__('Cancel', 'armember-membership') . '" data-plan_id="' . $pID . '" data-plan-expire-date="' . date('m/d/Y', $planData['arm_expire_plan']) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'armember-membership');
+                                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;">' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style=" margin: 0px 0 0 5px; cursor: pointer;" title="' . esc_html__('Change Expiry Date', 'armember-membership') . '" data-plan_id="' . $pID . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . $pID . '" class="arm_position_relative" style="display: none; width: 155px;"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '" data-date_format="'.$arm_common_date_format.'"  name="arm_subscription_expiry_date_' . $pID . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_html__('Cancel', 'armember-membership') . '" data-plan_id="' . $pID . '" data-plan-expire-date="' . date('m/d/Y', $planData['arm_expire_plan']) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'armember-membership'); //phpcs:ignore
                                                 $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                                 $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
                                                 $trial_ends = !empty($planData['arm_trial_end']) ? $planData['arm_trial_end'] : '';
@@ -5701,6 +5819,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                             }
                                         }
                                     }
+            if (! empty($suspended_plan_ids) && is_array($suspended_plan_ids)) {
+                foreach ($suspended_plan_ids as $sp_id) {
+                    if (empty($planIDs) || ! in_array($sp_id, $planIDs)) {
+                        $response_plans_data .= '<input type="hidden" name="arm_user_suspended_plan[]" value="'. esc_attr($sp_id).'" id="arm_user_suspended_plan_'. esc_attr($sp_id).'"/>';
+                    }
+                }
+            }
             $response_plans_data .= '</table>
 
                         </div>
@@ -5752,9 +5877,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 				foreach ( $user_meta_keys as $umkey => $val ) {
 					if ( !in_array( $umkey, $exclude_keys_arr ) ) {
 						if(!empty($val['label'])){
-							$grid_columns[ $umkey ] = stripslashes_deep($val['label']);
+							$grid_columns[ $umkey ] = wp_unslash($val['label']);
 						}else if(empty($grid_columns[$umkey])){
-							$grid_columns[$umkey] = stripslashes_deep($val['label']);
+							$grid_columns[$umkey] = wp_unslash($val['label']);
 						}
 					}
 				}
@@ -5762,14 +5887,14 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 			$grid_columns['paid_with'] = esc_html__('Paid With','armember-membership');
 			if(!empty($is_return)){
 				$arm_dt_exclude_keys = explode(',',$exclude_headers);
-				$arm_dt_exclude_label = explode(',',$header_label);
+				$arm_dt_exclude_label = explode('|~|ARM|~|',$header_label);
 				$grid_columns = array_combine($arm_dt_exclude_keys,$arm_dt_exclude_label);
 			}
 			else{
-				if(!empty($_REQUEST['exclude_headers']))
+				if(!empty($_REQUEST['exclude_headers'])) //phpcs:ignore
 				{
-					$arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']);
-					$arm_dt_exclude_label = explode(',',$_REQUEST['header_label']);
+					$arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']); //phpcs:ignore
+					$arm_dt_exclude_label = explode('|~|ARM|~|',$_REQUEST['header_label']); //phpcs:ignore
 					$grid_columns = array_combine($arm_dt_exclude_keys,$arm_dt_exclude_label);
 				}
 			}
@@ -5787,15 +5912,15 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						}
 						else if($mkey == 'display_name')
 						{
-							$meta_val = $user->data->display_name;
+							$meta_val = !empty($user->display_name) ? $user->display_name : $user->user_login;
 						}
 						else if($mkey == 'user_email')
 						{
-							$meta_val = $user->data->user_email;
+							$meta_val = !empty($user->user_email) ? $user->user_email : '--';
 						}
 						else if($mkey == 'user_url')
 						{
-							$meta_val = $user->data->user_url;
+							$meta_val = !empty($user->user_url) ? $user->user_url : '--';
 						}
 						else if($mkey == 'arm_primary_status'){
 							$meta_val = '<div class="arm_user_status_'.$arm_user_id.'">'.$arm_members_class->armGetMemberStatusText( $arm_user_id ).'</div>';
@@ -5831,13 +5956,13 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						else if($mkey == 'paid_with')
 						{
 							$arm_paid_withs = array();
-							$userPlanIDs = get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
+							$userPlanIDs = arm_get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
 							$userPlanIDs = ( isset( $userPlanIDs ) && ! empty( $userPlanIDs ) ) ? $userPlanIDs : array();
 							if ( ! empty( $userPlanIDs ) && is_array( $userPlanIDs ) ) {
 								$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 								
 								foreach ( $userPlanIDs as $userPlanID ) {
-									$planData         = get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
+									$planData         = arm_get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
 									$userPlanDatameta = ! empty( $planData ) ? $planData : array();
 									$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -5861,7 +5986,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 						$arm_filed_options = $arm_member_forms->arm_get_field_option_by_meta( $mkey );
 						$arm_field_type = ( isset( $arm_filed_options['type'] ) && ! empty( $arm_filed_options['type'] ) ) ? $arm_filed_options['type'] : '';
 						if ( $arm_field_type == 'file' || $mkey == 'profile_cover') {
-							$meta_val = get_user_meta( $arm_user_id, $mkey,true);
+							$meta_val = arm_get_user_meta( $arm_user_id, $mkey,true);
 							$meta_val = !empty($meta_val) ? $meta_val : '';
 							if ( $meta_val != '') {
 								if(strpos($meta_val, ",") != false)
@@ -5925,9 +6050,9 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 								if (strpos($arm_val, ":") != false) {
 									$exp_val = explode(":", $arm_val);
 									$exp_val1 = $exp_val[1];
-									$value_array[$exp_val[0]] = $exp_val[1];
+									$value_array[$exp_val[0]] = wp_unslash($exp_val[1]);
 								} else {
-									$value_array[$arm_val] = $arm_val;
+									$value_array[$arm_val] = wp_unslash($arm_val);
 								}
 							}
 							$meta_val = '';
@@ -5937,7 +6062,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									foreach ($user_meta_detail as $u) {
 										foreach ($value_array as $arm_key => $arm_val) {
 											if ($u == $arm_val) {
-												array_push($main_array,$arm_key);
+												array_push($main_array,wp_unslash($arm_key));
 											}
 										}
 									}
@@ -5977,7 +6102,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 							$meta_val = !empty($meta_val) ? $meta_val : '--';
 						}
 						if(in_array($mkey,array('arm_member_type','arm_user_plan'))){
-							$plan_id = get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );					
+							$plan_id = arm_get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );					
 							if($mkey == 'arm_member_type' )
 							{
 								$plan_type = $arm_members_class->arm_get_member_type_text( $arm_user_id );
@@ -5989,7 +6114,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 								$arm_user_plans = '';
 
-								$userPlanIDs = get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
+								$userPlanIDs = arm_get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
 								$userPlanIDs = ( isset( $userPlanIDs ) && ! empty( $userPlanIDs ) ) ? $userPlanIDs : array();
 
 								$arm_all_user_plans = $userPlanIDs;
@@ -5999,11 +6124,11 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 									$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 
 									foreach ( $arm_all_user_plans as $userPlanID ) {
-										$userPlanDatameta = get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
+										$userPlanDatameta = arm_get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
 										$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 										$plan_data        = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
-										// $plan_data = get_user_meta($userID, 'arm_user_plan_'.$userPlanID, true);
+										// $plan_data = arm_get_user_meta($userID, 'arm_user_plan_'.$userPlanID, true);
 										$subscription_effective_from_date = $plan_data['arm_subscr_effective'];
 										$change_plan_to                   = $plan_data['arm_change_plan_to'];
 
@@ -6023,15 +6148,18 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
 
 						if(empty($meta_val)){
 
-							$meta_val = get_user_meta( $arm_user_id, $mkey,true);
+							$meta_val = arm_get_user_meta( $arm_user_id, $mkey,true);
 							$meta_val = !empty($meta_val) ? $meta_val : '--';
 							if (is_array($meta_val)) {						
 								$user_meta_detail = @implode(', ', $meta_val);
 								$meta_val = esc_html($user_meta_detail);
 							}
+							else{
+								$meta_val = ( ! empty( $user_meta_detail ) ) ? esc_html($user_meta_detail) : '--';
+							}
 						}
 						$return .= '<tr class="form-field arm_detail_expand_container_child_row">
-							<th class="arm-form-table-label">'.stripslashes_deep($mlabel).'</th>
+							<th class="arm-form-table-label">'.wp_unslash($mlabel).'</th>
 							<td class="arm-form-table-content">'.$meta_val.'</td>
 						</tr>';
 					}
@@ -6054,10 +6182,11 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
             $ARMemberLite->arm_check_user_cap($arm_capabilities_global['arm_manage_members'], '1',1); //phpcs:ignore --Reason:Verifying nonce
     
             $arm_user_ids =  explode(',',$_POST['user_ids']);//phpcs:ignore           
-			if(!empty($_REQUEST['exclude_headers']))
+			if(!empty($_REQUEST['exclude_headers'])) //phpcs:ignore
             {
-                $arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']);
-                $arm_dt_exclude_label = explode(',',$_REQUEST['header_label']);
+                $arm_dt_exclude_keys = explode(',',$_REQUEST['exclude_headers']); //phpcs:ignore
+                $arm_dt_exclude_label = explode('|~|ARM|~|', wp_unslash($_REQUEST['header_label'])); //phpcs:ignore
+
                 $grid_columns = array_combine($arm_dt_exclude_keys,$arm_dt_exclude_label);
             }
             $return = array();
@@ -6079,15 +6208,15 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                             }
                             else if($mkey == 'display_name')
                             {
-                                $meta_val = $user->data->display_name;
+                                $meta_val = !empty($user->display_name) ? $user->display_name : $user->user_login;
                             }
                             else if($mkey == 'user_email')
                             {
-                                $meta_val = $user->data->user_email;
+                                $meta_val = !empty($user->user_email) ? $user->user_email : '--';
                             }
                             else if($mkey == 'user_url')
                             {
-                                $meta_val = $user->data->user_url;
+                                $meta_val = !empty($user->user_url) ? $user->user_url : '--';
                             }
                             else if($mkey == 'arm_primary_status'){
                                 $meta_val = '<div class="arm_user_status_'.$arm_user_id.'">'
@@ -6124,12 +6253,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                             else if($mkey == 'paid_with')
                             {
                                 $arm_paid_withs = array();
-                                $userPlanIDs = get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
+                                $userPlanIDs = arm_get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
                                 $userPlanIDs = ( isset( $userPlanIDs ) && ! empty( $userPlanIDs ) ) ? $userPlanIDs : array();
                                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
                                 if ( ! empty( $userPlanIDs ) && is_array( $userPlanIDs ) ) {
                                     foreach ( $userPlanIDs as $userPlanID ) {
-                                        $planData         = get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
+                                        $planData         = arm_get_user_meta( $arm_user_id, 'arm_user_plan_' . $userPlanID, true );
                                         $userPlanDatameta = ! empty( $planData ) ? $planData : array();
                                         $planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
     
@@ -6156,12 +6285,12 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                 if($arm_pay_per_post_feature->isPayPerPostFeature)
                                 {
                                     $arm_paid_post_counter = 0;
-                                    $arm_user_post_ids = get_user_meta($arm_user_id, 'arm_user_post_ids', true);
+                                    $arm_user_post_ids = arm_get_user_meta($arm_user_id, 'arm_user_post_ids', true);
                                     if(empty($arm_user_post_ids) )
                                     {
                                         $arm_user_post_ids = array();
                                     }
-                                    $arm_user_plan_ids = get_user_meta($arm_user_id, 'arm_user_plan_ids', true);
+                                    $arm_user_plan_ids = arm_get_user_meta($arm_user_id, 'arm_user_plan_ids', true);
                                     if(empty($arm_user_plan_ids) )
                                     {
                                         $arm_user_plan_ids = array();
@@ -6186,8 +6315,8 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
     
                                 $arm_user_plans = '';
     
-                                $userPlanIDs = get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
-                                $arm_user_post_ids = get_user_meta($arm_user_id, 'arm_user_post_ids', true);
+                                $userPlanIDs = arm_get_user_meta( $arm_user_id, 'arm_user_plan_ids', true );
+                                $arm_user_post_ids = arm_get_user_meta($arm_user_id, 'arm_user_post_ids', true);
                                 $userPlanIDs = ( isset( $userPlanIDs ) && ! empty( $userPlanIDs ) ) ? $userPlanIDs : array();
                                 $all_plan_ids = array();
                                 $all_active_plans = $arm_subscription_plans->arm_get_all_active_subscription_plans();
@@ -6226,7 +6355,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                             $arm_filed_options = $arm_member_forms->arm_get_field_option_by_meta( $mkey );
                             $arm_field_type = ( isset( $arm_filed_options['type'] ) && ! empty( $arm_filed_options['type'] ) ) ? $arm_filed_options['type'] : '';
                             if ( $arm_field_type == 'file' || $mkey == 'profile_cover') {
-                                $meta_val = get_user_meta( $arm_user_id, $mkey,true);
+                                $meta_val = arm_get_user_meta( $arm_user_id, $mkey,true);
                                 $meta_val = !empty($meta_val) ? $meta_val : '';
                                 if ( $meta_val != '') {
                                     if(strpos($meta_val, ",") != false)
@@ -6290,11 +6419,11 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                     if (strpos($arm_val, ":") != false) {
                                         $exp_val = explode(":", $arm_val);
                                         $exp_val1 = $exp_val[1];
-                                        $value_array[$exp_val[0]] = $exp_val[1];
+                                        $value_array[$exp_val[0]] = wp_unslash($exp_val[1]);
                                     } else {
-                                        $value_array[$arm_val] = $arm_val;
+                                        $value_array[$arm_val] = wp_unslash($arm_val);
                                     }
-                                }                           
+                                }
                                 $meta_val = '';
                                 $user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
                                 if (!empty($value_array)) {
@@ -6302,7 +6431,7 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                         foreach ($user_meta_detail as $u) {
                                             foreach ($value_array as $arm_key => $arm_val) {
                                                 if ($u == $arm_val) {
-                                                    array_push($main_array,$arm_key);
+                                                    array_push($main_array,wp_unslash($arm_key));
                                                 }
                                             }
                                         }
@@ -6364,19 +6493,19 @@ if ( ! class_exists( 'ARM_members_Lite' ) ) {
                                 }
                                 else
                                 {
-                                    $meta_val = ( ! empty( $user_meta_detail ) ) ? $user_meta_detail : '--';
+                                    $meta_val = ( ! empty( $user_meta_detail ) ) ? esc_html($user_meta_detail) : '--';
                                 }
                             }
                             $return['arm_user_id_'.$arm_user_id] .= '<tr class="form-field arm_detail_expand_container_child_row">
-                                <th class="arm-form-table-label">'.stripslashes_deep($mlabel).'</th>
-                                <td class="arm-form-table-content">'.$meta_val.'</td>
+                                <th class="arm-form-table-label">'.wp_unslash($mlabel).'</th>
+                                <td class="arm-form-table-content">'.wp_unslash($meta_val).'</td>
                             </tr>';
                         }
                         $return['arm_user_id_'.$arm_user_id] .= '</tbody></table>
                 </div>
                 </div></div>';
             }
-            echo json_encode($return); //phpcs:ignore
+            echo wp_json_encode($return); //phpcs:ignore
             die;
         }
 	}
@@ -6410,8 +6539,8 @@ if ( ! function_exists( 'arm_set_member_status' ) ) {
 			if ( $primary_status == 1 ) {
 				delete_user_meta( $user_id, 'arm_user_activation_key' );
 			}
-			update_user_meta( $user_id, 'arm_primary_status', $primary_status );
-			update_user_meta( $user_id, 'arm_secondary_status', $secondary_status );
+			arm_update_user_meta( $user_id, 'arm_primary_status', $primary_status );
+			arm_update_user_meta( $user_id, 'arm_secondary_status', $secondary_status );
 		}
 		return;
 	}

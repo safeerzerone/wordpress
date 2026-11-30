@@ -1,11 +1,12 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_email_settings, $arm_social_feature, $arm_slugs, $arm_subscription_plans, $arm_manage_communication;
 
 $arm_all_email_settings = $arm_email_settings->arm_get_all_email_settings();
 $template_list = $arm_email_settings->arm_get_all_email_template();
 $messages = $wpdb->get_results("SELECT * FROM `".$ARMember->tbl_arm_auto_message."` ORDER BY `arm_message_id` DESC"); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name and query is without where so need to skip
 
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
 
 $form_id = 'arm_add_message_wrapper_frm';
 $mid = 0;
@@ -15,7 +16,7 @@ $msg_type = 'on_new_subscription';
 ?>
 <script type="text/javascript" charset="utf-8">
 // <![CDATA[
-var current_language = '<?php echo !empty($local) ? $local : ''; //phpcs:ignore?>';
+var current_language = '<?php echo !empty($local) ? $local : ''; //phpcs:ignore ?>';
 
 function arm_load_communication_list_filtered_grid(data)
 {
@@ -32,7 +33,7 @@ function arm_load_communication_messages_list_grid() {
 		"sDom": '<"H"Cfr>t<"footer"ipl>',
 		"sPaginationType": "four_button",
 		"oLanguage": {
-			"sEmptyTable": "No any automated email message found.",
+			"sEmptyTable": "No automated email messages found.",
 			"sZeroRecords": "No matching records found."
 			},
 		"bJQueryUI": true,
@@ -98,7 +99,7 @@ function arm_load_communication_messages_list_grid() {
 												<span class="arm_status_loader_img arm_right_30"></span>
 											</div>'; //phpcs:ignore
 										?></div>
-										<div class="divTableCell"><?php echo esc_html(stripslashes($rc->arm_message_subject));?></div>
+										<div class="divTableCell"><?php echo esc_html(wp_unslash($rc->arm_message_subject));?></div>
 										<?php
 										$subs_plan_title = '';
 										if(!empty($rc->arm_message_subscription)){
@@ -233,7 +234,7 @@ function arm_load_communication_messages_list_grid() {
 						<input type="hidden" name="to_grid" id="automated_to_grid" value="<?php esc_html_e('to', 'ARMember');?>"/>
 						<input type="hidden" name="of_grid" id="automated_of_grid" value="<?php esc_html_e('of', 'ARMember');?>"/>
 						<input type="hidden" name="no_match_record_grid" id="automated_no_match_record_grid" value="<?php esc_html_e('No matching messages found', 'ARMember');?>"/>
-						<input type="hidden" name="no_record_grid" id="automated_no_record_grid" value="<?php esc_html_e('There is no any communication message found.', 'ARMember');?>"/>
+						<input type="hidden" name="no_record_grid" id="automated_no_record_grid" value="<?php esc_html_e('No communication message found.', 'ARMember');?>"/>
 						<input type="hidden" name="filter_grid" id="automated_filter_grid" value="<?php esc_html_e('filtered from', 'ARMember');?>"/>
 						<input type="hidden" name="totalwd_grid" id="automated_totalwd_grid" value="<?php esc_html_e('total', 'ARMember');?>"/>
 						<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -243,23 +244,7 @@ function arm_load_communication_messages_list_grid() {
 				</form>
 			</div>
 			<div class="armclear"></div>
-			<?php 
-			/* **********./Begin Bulk Delete Communication Popup/.********** */
-			$bulk_delete_message_popup_content = '<span class="arm_confirm_text">'.esc_html__("Are you sure you want to delete this message(s)?",'ARMember' ).'</span>';
-			$bulk_delete_message_popup_content .= '<input type="hidden" value="false" id="bulk_delete_flag"/>';
-			$bulk_delete_message_popup_arg = array(
-				'id' => 'delete_bulk_communication_message',
-				'class' => 'delete_bulk_communication_message',
-				'title' => 'Delete Communication Message(s)',
-				'content' => $bulk_delete_message_popup_content,
-				'button_id' => 'arm_bulk_delete_message_ok_btn',
-				'button_onclick' => "arm_delete_bulk_communication('true');",
-			);
-			echo $arm_global_settings->arm_get_bpopup_html($bulk_delete_message_popup_arg); //phpcs:ignore
-			/* **********./End Bulk Delete Communication Popup/.********** */
-			?>
-			<div class="armclear"></div>
-		</div>	
+		</div>
 </div>
 <!--./******************** Add New Member Form ********************/.-->
 <?php 

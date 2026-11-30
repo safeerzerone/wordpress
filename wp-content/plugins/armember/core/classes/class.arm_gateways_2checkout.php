@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_2checkout')) {
     class ARM_2checkout {
         function __construct() {
@@ -80,7 +82,7 @@ if (!class_exists('ARM_2checkout')) {
                     do_action('arm_payment_log_entry', '2checkout', 'cancel subscription response', 'armember', $response, $arm_debug_payment_log_id);
                     if ($response['response_code'] == "OK") {
                         $planData['sale_id'] = "";
-                        update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
+                        arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
                     }
                     else{
                         $arm_common_messages = isset($arm_global_settings->common_message) ? $arm_global_settings->common_message : array();
@@ -302,7 +304,7 @@ if (!class_exists('ARM_2checkout')) {
                     $allow_trial = true;
                     if (is_user_logged_in()) {
                         $user_id = get_current_user_id();
-                        $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                         if (!empty($user_plans)) {
                             $allow_trial = false;
@@ -525,7 +527,7 @@ if (!class_exists('ARM_2checkout')) {
                 $charge_form .= '</form>';
 
                 $return = array('status' => 'success', 'type' => 'redirect', 'message' => $charge_form);
-                echo json_encode($return);                        
+                echo json_encode($return);
                 exit;
             }
         }
@@ -602,9 +604,9 @@ if (!class_exists('ARM_2checkout')) {
              * Need to set Instant Notification Service (INS) URL like this (ie. http://sitename.com/?action=arm_2checkout_api)
              */
 
-            if (isset($_REQUEST['action']) && in_array($_REQUEST['action'], array('arm_2checkout_api', 'arm_2checkout_notify')) || isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_2checkout_api', 'arm_2checkout_notify'))) {
+            if (isset($_REQUEST['action']) && in_array($_REQUEST['action'], array('arm_2checkout_api', 'arm_2checkout_notify')) || isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_2checkout_api', 'arm_2checkout_notify'))) { //phpcs:ignore
 
-                do_action('arm_payment_log_entry', '2checkout', 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id);
+                do_action('arm_payment_log_entry', '2checkout', 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id); //phpcs:ignore
 
                 $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
 
@@ -628,7 +630,6 @@ if (!class_exists('ARM_2checkout')) {
                         
                         ob_start();
                         while(list($key, $val) = each($_POST)){//phpcs:ignore
-                            $$key=$val;
                             
                             if($key != "HASH"){
                                 if(is_array($val)) $result .= $this->ArrayExpand($val);
@@ -640,7 +641,7 @@ if (!class_exists('ARM_2checkout')) {
                         }
                         $body = ob_get_contents();
                         ob_end_flush();
-                        $date_return = date("YmdHis");
+                        $date_return = date("YmdHis"); //phpcs:ignore
                         $return = strlen($_POST["IPN_PID"][0]).$_POST["IPN_PID"][0].strlen($_POST["IPN_PNAME"][0]).$_POST["IPN_PNAME"][0]; //phpcs:ignore
                         $return .= strlen($_POST["IPN_DATE"]).$_POST["IPN_DATE"].strlen($date_return).$date_return; //phpcs:ignore
                         
@@ -713,11 +714,11 @@ if (!class_exists('ARM_2checkout')) {
                          * For Return Callback From 2Checkout Site
                          */
 
-                        if(isset($_GET['key']) && !empty($_GET['key']))
+                        if(isset($_GET['key']) && !empty($_GET['key'])) //phpcs:ignore
                         {
                             $insMsg = array();
                             $extraVars = array();
-                            foreach ($_GET as $k => $v) {
+                            foreach ($_GET as $k => $v) { //phpcs:ignore
                                 $insMsg[$k] = $v;
                             }
                         }
@@ -755,10 +756,10 @@ if (!class_exists('ARM_2checkout')) {
                     }
                 }
 
-                $arm_result_return_date = date("YmdHis");
+                $arm_result_return_date = date("YmdHis"); //phpcs:ignore
                 echo "Verified OK!";
-                $md5_hash = !empty($_REQUEST['md5_hash']) ? sanitize_text_field( $_REQUEST['md5_hash'] ) : '';
-                $md5_hash_2 = !empty($_REQUEST['HASH']) ? sanitize_text_field( $_REQUEST['HASH'] ) : '';
+                $md5_hash = !empty($_REQUEST['md5_hash']) ? sanitize_text_field( $_REQUEST['md5_hash'] ) : '';//phpcs:ignore
+                $md5_hash_2 = !empty($_REQUEST['HASH']) ? sanitize_text_field( $_REQUEST['HASH'] ) : ''; //phpcs:ignore
                 if(!empty($md5_hash))
                 {
                     echo "<EPAYMENT>".$arm_result_return_date."|". $md5_hash ."</EPAYMENT>"; //phpcs:ignore

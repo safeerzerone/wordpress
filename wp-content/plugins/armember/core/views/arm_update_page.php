@@ -1,3 +1,6 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+?>
 <style type="text/css">
     body{
         overflow: hidden !important;
@@ -170,7 +173,7 @@
 </div>
 <script type="text/javascript">
     jQuery(document).ready(function(){
-        var ajaxurl = '<?php echo admin_url('admin-ajax.php'); //phpcs:ignore?>';
+        var ajaxurl = '<?php echo admin_url('admin-ajax.php'); //phpcs:ignore ?>';
         var nonce = jQuery('input[name="arm_wp_nonce"]').val();
         var ajaxObj = {
             url:ajaxurl,

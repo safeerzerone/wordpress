@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_Report_Analytics')) 
 {
 	class ARM_Report_Analytics 
@@ -49,15 +51,15 @@ if (!class_exists('ARM_Report_Analytics'))
 
 			$member_page = $payment_page = $login_history_page = $pay_per_post_page = $coupon_page='';
 
-			if( isset( $_GET['action'] ) && $_GET['action'] == 'member_report' ){
+			if( isset( $_GET['action'] ) && $_GET['action'] == 'member_report' ){ //phpcs:ignore
 				$member_page = ' arm-current-menu ';
-			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'payment_report' ){
+			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'payment_report' ){ //phpcs:ignore
 				$payment_page = ' arm-current-menu ';
-			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'login_history' ){
+			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'login_history' ){ //phpcs:ignore
 				$login_history_page = ' arm-current-menu ';
-			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'pay_per_post_report' ){
+			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'pay_per_post_report' ){ //phpcs:ignore
 				$pay_per_post_page = ' arm-current-menu ';
-			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'coupon_report' ){
+			} else if( isset( $_GET['action'] ) && $_GET['action'] == 'coupon_report' ){ //phpcs:ignore
 				$coupon_page = ' arm-current-menu ';
 			}
 
@@ -198,7 +200,7 @@ if (!class_exists('ARM_Report_Analytics'))
 
 	                    $arm_browser = "-";
 	                    if(!empty($mh['arm_fail_attempts_detail'])) {
-	                    	$browse_info = maybe_unserialize($mh['arm_fail_attempts_detail']);
+	                    	$browse_info = arm_maybe_unserialize($mh['arm_fail_attempts_detail']);
 	                    	if(!empty($browse_info['server']['HTTP_USER_AGENT'])) {
 	                    		$browse_info = $ARMember->getBrowser($browse_info['server']['HTTP_USER_AGENT']);
 	                    		$arm_browser = $browse_info['name']." (".$browse_info['version'].")";
@@ -308,9 +310,9 @@ if (!class_exists('ARM_Report_Analytics'))
 
 				$posted_data['arm_login_history_page_search_user'] = !empty($_POST['arm_login_history_page_search_user']) ? sanitize_text_field( $_POST['arm_login_history_page_search_user'] ) : '';//phpcs:ignore
             	$posted_data['arm_failed_login_filter'] = !empty($_POST['arm_failed_login_filter']) ? sanitize_text_field($_POST['arm_failed_login_filter']) : '';//phpcs:ignore
-                echo $arm_ajax_pattern_start;
+                echo $arm_ajax_pattern_start; //phpcs:ignore
                 echo $this->arm_get_all_user_for_login_history_page($current_page, $per_page, $posted_data); //phpcs:ignore
-		echo $arm_ajax_pattern_end;
+				echo $arm_ajax_pattern_end; //phpcs:ignore
             }
             exit;
         }
@@ -411,7 +413,7 @@ if (!class_exists('ARM_Report_Analytics'))
 
 	                    $arm_browser = "-";
 	                    if(!empty($row['arm_fail_attempts_detail'])) {
-	                    	$browse_info = maybe_unserialize($row['arm_fail_attempts_detail']);
+	                    	$browse_info = arm_maybe_unserialize($row['arm_fail_attempts_detail']);
 	                    	if(!empty($browse_info['server']['HTTP_USER_AGENT'])) {
 	                    		$browse_info = $ARMember->getBrowser($browse_info['server']['HTTP_USER_AGENT']);
 	                    		$arm_browser = $browse_info['name']." (".$browse_info['version'].")";
@@ -439,7 +441,8 @@ if (!class_exists('ARM_Report_Analytics'))
 		            foreach ($historyRecords as $row) {
 		              	$loggedin_date = date_i18n($wp_date_time_format, strtotime($row['arm_logged_in_date']));
 		              	$loggedout_date = date_i18n($wp_date_time_format, strtotime($row['arm_logged_in_date']));
-		                $arm_registered_date = date_i18n($wp_date_time_format, strtotime($row['user_registered']));
+				$arm_registered_date = !empty($row['user_registered']) ? date_i18n($wp_date_time_format, strtotime($row['user_registered'])) : "-";
+						
 		                $tmp["Username"] = $row['user_login'];
 		                $tmp["Logged_In_Date"] = $loggedin_date;
 		                $tmp["Logged_In_IP"] = $row['arm_logged_in_ip'];
@@ -452,7 +455,7 @@ if (!class_exists('ARM_Report_Analytics'))
 
 		        ob_clean();
 		        ob_start();
-		        $now = gmdate("D, d M Y H:i:s");
+		        $now = date("D, d M Y H:i:s");
 		        header("Expires: Tue, 03 Jul 2001 06:00:00 GMT");
 		        header("Cache-Control: max-age=0, no-cache, must-revalidate, proxy-revalidate");
 		        header("Last-Modified: {$now} GMT");
@@ -462,13 +465,13 @@ if (!class_exists('ARM_Report_Analytics'))
 		        header("Content-Disposition: attachment;filename=ARMember-export".$export_report_type.".csv");
 		        header("Content-Transfer-Encoding: binary");
 		        $df = fopen("php://output", 'w');
-		        fputcsv($df, array_keys($arm_history_tmp));
+				fputcsv($df, array_keys($arm_history_tmp), ',', '"', '\\');
 		        if(!empty($final_log)) {
 		            foreach ($final_log as $row) {
-		                fputcsv($df, $row);
+				fputcsv($df, $row, ',', '"', '\\');
 		            }
 		        }
-		        fclose($df);
+		        fclose($df); //phpcs:ignore
 		        exit;
 		    }
         }
@@ -482,7 +485,7 @@ if (!class_exists('ARM_Report_Analytics'))
 	        $dayArray  = array();
 	        
 	        do {
-	            $dayArray[] = date('Y-m-d', $currDate);
+	            $dayArray[] = date('Y-m-d', $currDate); //phpcs:ignore
 	            $currDate = strtotime('+1 day', $currDate);
 	        } while ($currDate <= $endDate);
 	        return $dayArray;
@@ -559,9 +562,9 @@ if (!class_exists('ARM_Report_Analytics'))
 	                
 	                $arm_plan_default_arr = array();
 	                foreach ($historyRecords as $row) {
-	                    $plan_arr = get_user_meta($row['ID'], "arm_user_plan_ids", true);
+	                    $plan_arr = arm_get_user_meta($row['ID'], "arm_user_plan_ids", true);
 
-	                    $arm_gift_ids = get_user_meta($row['ID'], 'arm_user_gift_ids', true);
+	                    $arm_gift_ids = arm_get_user_meta($row['ID'], 'arm_user_gift_ids', true);
 		                if(!empty($arm_gift_ids))
 		                {
 		                    foreach($plan_arr as $arm_plan_key => $arm_plan_val)
@@ -573,7 +576,7 @@ if (!class_exists('ARM_Report_Analytics'))
 		                    }
 		                }
 		                
-	                    $postIDs = get_user_meta($row['ID'], "arm_user_post_ids", true);
+	                    $postIDs = arm_get_user_meta($row['ID'], "arm_user_post_ids", true);
 
 	                    $plan_name = "";
 	                    $arm_expire_date = "";
@@ -593,7 +596,7 @@ if (!class_exists('ARM_Report_Analytics'))
 
 		                            $plan_name .= ", ";
 
-		                            $plan_data=get_user_meta($row['ID'], "arm_user_plan_".$plan, true);               
+		                            $plan_data = arm_get_user_meta($row['ID'], "arm_user_plan_".$plan, true);               
 			                        $arm_expire = !empty($plan_data['arm_expire_plan']) ? $plan_data['arm_expire_plan'] : '';
 			                        $arm_next_recurring = !empty($plan_data['arm_next_due_payment']) ? $plan_data['arm_next_due_payment'] : '';
 
@@ -709,7 +712,7 @@ if (!class_exists('ARM_Report_Analytics'))
 
 	            ob_clean();
 	            ob_start();
-	            $now = gmdate("D, d M Y H:i:s");
+	            $now = date("D, d M Y H:i:s");
 	            header("Expires: Tue, 03 Jul 2001 06:00:00 GMT");
 	            header("Cache-Control: max-age=0, no-cache, must-revalidate, proxy-revalidate");
 	            header("Last-Modified: {$now} GMT");
@@ -725,7 +728,7 @@ if (!class_exists('ARM_Report_Analytics'))
 	                    fputcsv($df, $row);
 	                }
 	            }
-	            fclose($df);
+	            fclose($df); //phpcs:ignore
 	            exit;
 	        }
 	    }

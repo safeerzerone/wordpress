@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_mycred_feature') && class_exists('myCRED_Hook'))
 {
     class ARM_mycred_feature extends myCRED_Hook
@@ -73,6 +75,9 @@ if (!class_exists('ARM_mycred_feature') && class_exists('myCRED_Hook'))
             
             if ($arm_mycred_pgateway != '' && $arm_plan_id > 0) 
             {
+
+                $arm_log_data = $wpdb->get_row($wpdb->prepare("SELECT `arm_log_id`, `arm_transaction_status` FROM `".$ARMember->tbl_arm_payment_log."` WHERE `arm_transaction_status` IN ('success',1) AND arm_user_id = %d AND arm_plan_id = %d ORDER BY arm_log_id DESC",$arm_user_id,$arm_plan_id), ARRAY_A);
+
                 $arm_plan_txn_id = isset($arm_log_data['arm_log_id']) ? $arm_log_data['arm_log_id'] : '';
 
                 $is_success_payment = 0;
@@ -152,13 +157,13 @@ if (!class_exists('ARM_mycred_feature') && class_exists('myCRED_Hook'))
                 $arm_plan_id = isset( $arm_log_data['arm_plan_id'] ) ? $arm_log_data['arm_plan_id'] : 0;
                 if($arm_user_id == 0){ return; }
 
-                $entry_id = get_user_meta($arm_user_id, 'arm_entry_id');
+                $entry_id = arm_get_user_meta($arm_user_id, 'arm_entry_id');
 
                 if(empty($entry_id)) { return; }
 
                 $arm_tbl_entry = $ARMember->tbl_arm_entries;
                 $entry_data_value = $wpdb->get_row($wpdb->prepare("SELECT `arm_entry_value` FROM `".$arm_tbl_entry."` WHERE `arm_user_id` = %d AND `arm_entry_id` = %d ", $arm_user_id, $entry_id[0]), ARRAY_A);//phpcs:ignore --Reason $arm_tbl_entry is a table name
-                $entry_data = maybe_unserialize($entry_data_value['arm_entry_value']);
+                $entry_data = arm_maybe_unserialize($entry_data_value['arm_entry_value']);
 
 
                 $arm_mycred_pgateway = isset($arm_log_data['arm_payment_gateway']) ? $arm_log_data['arm_payment_gateway'] : '';

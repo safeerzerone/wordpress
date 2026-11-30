@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_social_feature')) {
 
@@ -63,9 +64,15 @@ if (!class_exists('ARM_social_feature')) {
             $current = get_option('active_plugins', array());
             $do_blog = $do_network = false;
 
-
             $plugin = plugin_basename(trim($plugin));
-
+            $plugin_slug_check = explode("/", $plugin);
+            $plugin_slug_check = $plugin_slug_check[0];
+    
+            if (!str_contains($plugin_slug_check, 'armember') && !str_contains($plugin_slug_check, 'affiliatepress-affiliate-marketing-pro')) //phpcs:ignore
+            {
+                 echo json_encode(array('error' => 'false', 'msg' => ''));
+                 die;
+            }
 
             $network_deactivating = false !== $network_wide && is_plugin_active_for_network($plugin);
 
@@ -113,8 +120,8 @@ if (!class_exists('ARM_social_feature')) {
             global $ARMember, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_feature_settings'], '1',$wpnonce_check);
 
-            if( !empty($_POST['slug'])){
-                $plugin_slug = $_POST['slug'];
+            if( !empty($_POST['slug'])){ //phpcs:ignore
+                $plugin_slug = sanitize_text_field( $_POST['slug'] ); //phpcs:ignore
             } else {
                 $plugin_slug = $pluginslug;
             }
@@ -130,7 +137,7 @@ if (!class_exists('ARM_social_feature')) {
             $plugin_slug_check = explode("/", $plugin);
             $plugin_slug_check = $plugin_slug_check[0];
     
-            if(!str_contains($plugin_slug_check , 'armember'))
+            if (!str_contains($plugin_slug_check, 'armember') && !str_contains($plugin_slug_check, 'affiliatepress-affiliate-marketing-pro')) //phpcs:ignore
             {
                  echo json_encode(array('error' => 'false', 'msg' => addslashes(esc_html__('You cannot install this Plugin as your are not using ARMember', 'ARMember'))));
                  die;
@@ -208,8 +215,8 @@ if (!class_exists('ARM_social_feature')) {
             global $ARMember, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_feature_settings'], '1', $wpnonce_check);
           
-            if( !empty($_POST['slug'] )){
-                $plugin_slug_var = $_POST['slug'];
+            if( !empty($_POST['slug'] )){ //phpcs:ignore
+                $plugin_slug_var = sanitize_text_field( $_POST['slug'] ); //phpcs:ignore
             } else {
                 $plugin_slug_var = $plugin_name;
             }
@@ -226,7 +233,7 @@ if (!class_exists('ARM_social_feature')) {
             $plugin_slug = explode("/", $plugin);
             $plugin_slug = $plugin_slug[0];
            
-           if(!str_contains($plugin_slug , 'armember'))
+           if(!str_contains($plugin_slug , 'armember')) //phpcs:ignore
            {
                 echo json_encode(array('error' => 'false', 'msg' => addslashes(esc_html__('You cannot install this Plugin as your are not using ARMember', 'ARMember'))));
                 die;
@@ -349,9 +356,9 @@ if (!class_exists('ARM_social_feature')) {
             if (isset($_SESSION['arm_member_addon']) && !empty($_SESSION['arm_member_addon'])) {
 
                 $armember_final_addons_array = array();
-                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['feature']);
-                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['payment_gateways']);
-                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['integrations']);
+                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['feature']); //phpcs:ignore
+                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['payment_gateways']); // phpcs:ignore
+                $armember_final_addons_array = array_merge($armember_final_addons_array, $_SESSION['arm_member_addon']['integrations']);//phpcs:ignore
 
                 //$armember_addons = $_SESSION['arm_member_addon'];
                 
@@ -383,7 +390,7 @@ if (!class_exists('ARM_social_feature')) {
         function arm_get_social_settings() {
             global $wpdb, $ARMember, $arm_members_class, $arm_member_forms;
             $social_settings = get_option('arm_social_settings');
-            $social_settings = maybe_unserialize($social_settings);
+            $social_settings = arm_maybe_unserialize($social_settings);
             if (!empty($social_settings['options'])) {
                 $options = $social_settings['options'];
                 $options['facebook']['label'] = esc_html__('Facebook', 'ARMember');
@@ -422,16 +429,16 @@ if (!class_exists('ARM_social_feature')) {
                 $social_settings = $post_data['arm_social_settings'];
                 $social_settings = arm_array_map($social_settings);
                 update_option('arm_social_settings', $social_settings);
-                $response = array('type' => 'success', 'msg' => esc_html__('Social Setting(s) has been Saved Successfully.', 'ARMember'));
+                $response = array('type' => 'success', 'msg' => esc_html__('Social setting(s) have been saved successfully.', 'ARMember'));
             } else {
-                $response = array('type' => 'error', 'msg' => esc_html__('There is an error while updating settings, please try again.', 'ARMember'));
+                $response = array('type' => 'error', 'msg' => esc_html__('Failed to update the settings. Please try again.', 'ARMember'));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
         function arm_update_social_network_from_form_func() {
-            $response = array('type' => 'error', 'msg' => esc_html__('There is an error while updating settings, please try again.', 'ARMember'), 'old_settings' => '');
+            $response = array('type' => 'error', 'msg' => esc_html__('Failed to update the settings. Please try again.', 'ARMember'), 'old_settings' => '');
             global $wp, $wpdb, $ARMember, $arm_slugs, $arm_global_settings,$arm_capabilities_global;
             if (isset($_POST['action']) && $_POST['action'] == 'arm_update_social_network_from_form') {//phpcs:ignore
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_forms'],1,1);
@@ -441,7 +448,7 @@ if (!class_exists('ARM_social_feature')) {
                     foreach ($socialOptions as $snk => $snv) {
                         if (!empty($snv)) {
                             $icons = get_option('arm_social_icons_' . $snk, array());
-                            $icons = maybe_unserialize($icons);
+                            $icons = arm_maybe_unserialize($icons);
                             if (!empty($snv['custom_icon'])) {
                                 if(is_array($snv['custom_icon']))
                                 {
@@ -467,9 +474,9 @@ if (!class_exists('ARM_social_feature')) {
                         }
                     }
                 }
-                $response = array('type' => 'success', 'msg' => esc_html__('Social Setting(s) has been Saved Successfully.', 'ARMember'), 'old_settings' => maybe_serialize($socialOptions));
+                $response = array('type' => 'success', 'msg' => esc_html__('Social setting(s) have been saved successfully.', 'ARMember'), 'old_settings' => maybe_serialize($socialOptions));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -586,7 +593,7 @@ if (!class_exists('ARM_social_feature')) {
             $networkIcons = array();
             if (!empty($type)) {
                 $networkIcons = get_option('arm_social_icons_' . $type, array());
-                $networkIcons = maybe_unserialize($networkIcons);
+                $networkIcons = arm_maybe_unserialize($networkIcons);
                 if (!empty($networkIcons)) {
                     $isDeleted = false;
                     foreach ($networkIcons as $icon => $url) {
@@ -607,7 +614,7 @@ if (!class_exists('ARM_social_feature')) {
             global $wp, $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_member_forms;
             $user_id = 0;
             if (!empty($meta_key) && !empty($meta_value)) {
-                $user_id = $wpdb->get_var( $wpdb->prepare("SELECT `user_id` FROM `$wpdb->usermeta` WHERE `meta_key`=%s AND `meta_value`=%s",$meta_key,$meta_value) );
+                $user_id = $wpdb->get_var( $wpdb->prepare("SELECT `user_id` FROM `$wpdb->usermeta` WHERE `meta_key`=%s AND `meta_value`=%s",$meta_key,$meta_value) ); //phpcs:ignore --Reason: $wpdb->usermeta is a table name.
             }
             return $user_id;
         }
@@ -643,7 +650,7 @@ if (!class_exists('ARM_social_feature')) {
             $content_js = '';
             do_action('arm_before_render_form', 0, $atts);
             if (!empty($social_options)) {
-                $formSNOptions = maybe_unserialize($args['form_network_options']);
+                $formSNOptions = arm_maybe_unserialize($args['form_network_options']);
                 $new_social_options = array();
                 if (!empty($displayNewwork) && !in_array('all', $displayNewwork)) {
                     foreach ($displayNewwork as $dsnk) {
@@ -802,7 +809,7 @@ if (!class_exists('ARM_social_feature')) {
                                     $a_tag_attr = ' href="javascript:void(0)" onclick="GoogleSigninInit();" title="' . esc_attr__('Login With Google', 'ARMember') . '" ';
                                     $content .= '<input type="hidden" id="arm_social_google_access_token" value="">';
                                     $content .= '<input type="hidden" id="arm_social_google_site_redirect" value="'.$site_redirection_URL.'">';
-                                    wp_enqueue_script('arm_google_social_login_script','https://accounts.google.com/gsi/client',array(),$arm_version);
+                                    wp_enqueue_script('arm_google_social_login_script','https://accounts.google.com/gsi/client',array(),$arm_version, false);
                                     break;
                                 case 'tumblr':
                                 $authUrl = get_the_permalink();
@@ -947,20 +954,27 @@ if (!class_exists('ARM_social_feature')) {
                             $redirect_uri = MEMBERSHIP_VIEWS_URL . '/callback/vk_callback.php';
 
                             $token_url = "https://api.vk.com/oauth/access_token";
-                            $encoded = urlencode('client_id') . '=' . urlencode($client_id) . '&';
-                            $encoded .= urlencode('client_secret') . '=' . urlencode($client_secret) . '&';
-                            $encoded .= urlencode('code') . '=' . urlencode($vk_code) . '&';
-                            $encoded .= urlencode('redirect_uri') . '=' . urlencode($redirect_uri);
+
+                            $response = wp_remote_post( $token_url, array(
+                                'method'  => 'POST',
+                                'body'    => array(
+                                    'client_id'     => $client_id,
+                                    'client_secret' => $client_secret,
+                                    'code'          => $vk_code,
+                                    'redirect_uri'  => $redirect_uri,
+                                ),
+                                'sslverify'  => false,
+                             ) );
                             
-                            $ch = curl_init($token_url);
-                            curl_setopt($ch, CURLOPT_POST, 1);
-                            curl_setopt($ch, CURLOPT_POSTFIELDS, $encoded);
-                            curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-                            curl_setopt($ch, CURLOPT_HEADER, 0);
-                            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); 
-                            $response = curl_exec($ch);
-                            curl_close($ch);
-                            $get_vk_user_details_token = json_decode($response);
+                            // Always check for errors
+                            if ( is_wp_error( $response ) ) {
+                                error_log( 'VK Token Request Error: ' . $response->get_error_message() ); //phpcs:ignore
+                                return;
+                            }
+                            
+                            $body = wp_remote_retrieve_body( $response );
+                            $ARMember->arm_write_response("VK response:".$body);
+                            $get_vk_user_details_token = json_decode( $body );
 
                             if (isset($get_vk_user_details_token->access_token) && $get_vk_user_details_token->access_token !== '') {
 
@@ -1062,7 +1076,7 @@ if (!class_exists('ARM_social_feature')) {
                         if (!empty($user_id) && $user_id != 0) {
 
                             $arm_default_redirection_settings = get_option('arm_redirection_settings');
-                            $arm_default_redirection_settings = maybe_unserialize($arm_default_redirection_settings);
+                            $arm_default_redirection_settings = arm_maybe_unserialize($arm_default_redirection_settings);
                             $login_redirection_rules_options = $arm_default_redirection_settings['social'];
 
                             if ($login_redirection_rules_options['type'] == 'page') {
@@ -1107,7 +1121,7 @@ if (!class_exists('ARM_social_feature')) {
                                     if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
 
                                         require_once(ABSPATH . 'wp-admin/includes/file.php');
-                                        $random_no = rand();
+                                        $random_no = wp_rand();
                                         $file = MEMBERSHIP_UPLOAD_DIR . '/arm_' . $action_type . '_' . $random_no . '.jpg';
                                         if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
                                             require_once(ABSPATH . 'wp-admin/includes/file.php');
@@ -1138,16 +1152,16 @@ if (!class_exists('ARM_social_feature')) {
                                 if (is_numeric($user_id) && !is_array($user_id)) {
                                     wp_set_auth_cookie($user_id);
                                     $this->arm_set_current_member($user_id, $user_login);
-                                    update_user_meta($user_id, 'arm_last_login_date', date('Y-m-d H:i:s'));
+                                    arm_update_user_meta($user_id, 'arm_last_login_date', current_time('mysql')); //phpcs:ignore
                                     $ip_address = $ARMember->arm_get_ip_address();
-                                    update_user_meta($user_id, 'arm_last_login_ip', $ip_address);
+                                    arm_update_user_meta($user_id, 'arm_last_login_ip', $ip_address);
                                     $user_to_pass = wp_get_current_user();
                                     //$userObj = new WP_User($user_id);
                                     $arm_login_from_registration = 1;
                                     do_action('wp_login', $user_login, $user_to_pass);
 
                                     $arm_default_redirection_settings = get_option('arm_redirection_settings');
-                                    $arm_default_redirection_settings = maybe_unserialize($arm_default_redirection_settings);
+                                    $arm_default_redirection_settings = arm_maybe_unserialize($arm_default_redirection_settings);
                                     $login_redirection_rules_options = $arm_default_redirection_settings['social'];
 
                                     if ($login_redirection_rules_options['type'] == 'page') {
@@ -1227,7 +1241,7 @@ if (!class_exists('ARM_social_feature')) {
                                             if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
 
                                                 require_once(ABSPATH . 'wp-admin/includes/file.php');
-                                                $random_no = rand();
+                                                $random_no = rand(); //phpcs:ignore
                                                 $file = MEMBERSHIP_UPLOAD_DIR . '/arm_' . $action_type . '_' . $random_no . '.jpg';
                                                 if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
                                                     require_once(ABSPATH . 'wp-admin/includes/file.php');
@@ -1286,7 +1300,7 @@ if (!class_exists('ARM_social_feature')) {
                     $user = get_user_by('email', $email);
                     if (!empty($user)) {
                         $user_id = $user->ID;
-                        update_user_meta($user_id, $social_key, $login_data[$social_key]);
+                        arm_update_user_meta($user_id, $social_key, $login_data[$social_key]);
                     }
                 }
             }
@@ -1295,7 +1309,7 @@ if (!class_exists('ARM_social_feature')) {
 
         function arm_login_with_twitter() {
             global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_social_feature;
-            if (isset($_GET['page']) && in_array($_GET['page'], array('arm_login_with_twitter')) && !empty($arm_social_feature->isSocialLoginFeature) ) {
+            if (isset($_GET['page']) && in_array($_GET['page'], array('arm_login_with_twitter')) && !empty($arm_social_feature->isSocialLoginFeature) ) { //phpcs:ignore
                 $ARMember->arm_session_start();
                 $social_options = $this->arm_get_active_social_options();
                 $customer_key = $social_options['twitter']['customer_key'];
@@ -1303,7 +1317,7 @@ if (!class_exists('ARM_social_feature')) {
                 require_once (MEMBERSHIP_LIBRARY_DIR . '/twitter/OAuth.php');
                 require_once (MEMBERSHIP_LIBRARY_DIR . '/twitter/twitteroauth.php');
                 $Twitter = new TwitterOAuth($customer_key, $customer_secret);
-                $redirect_to = isset($_GET['redirect_to']) ? sanitize_text_field($_GET['redirect_to']) :'';
+                $redirect_to = isset($_GET['redirect_to']) ? sanitize_text_field($_GET['redirect_to']) :''; //phpcs:ignore
                 $CALLBACK_URL = $arm_global_settings->add_query_arg('page', 'arm_twitter_return', rtrim($redirect_to, '/') . '/');
                 $request_token = $Twitter->getRequestToken($CALLBACK_URL);
                 /* Saving them into the session */
@@ -1321,7 +1335,7 @@ if (!class_exists('ARM_social_feature')) {
             global $wp, $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_member_forms, $arm_case_types, $arm_social_feature;
             $posted_data = $_POST;//phpcs:ignore
             $slc_return = array();
-            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], array('arm_twitter_return')) && !empty($arm_social_feature->isSocialLoginFeature)) {
+            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], array('arm_twitter_return')) && !empty($arm_social_feature->isSocialLoginFeature)) { //phpcs:ignore
                 $ARMember->arm_session_start();
                 $post_data = array();
                 $social_options = $this->arm_get_active_social_options();
@@ -1329,10 +1343,10 @@ if (!class_exists('ARM_social_feature')) {
 		require_once (MEMBERSHIP_LIBRARY_DIR . '/twitter/OAuth.php');
                 require_once (MEMBERSHIP_LIBRARY_DIR . '/twitter/twitteroauth.php');
                 $_SESSION['arm_tw_oauth_token'] = isset($_SESSION['arm_tw_oauth_token']) ? $_SESSION['arm_tw_oauth_token'] : sanitize_text_field( $_REQUEST['oauth_token'] );//phpcs:ignore
-		$oauth_verifier = isset($_GET['oauth_verifier']) ? sanitize_text_field($_GET['oauth_verifier']) : '';
-                $_SESSION['arm_tw_oauth_token_secret'] = isset($_SESSION['arm_tw_oauth_token_secret']) ? $_SESSION['arm_tw_oauth_token_secret'] : $oauth_verifier;
+                $oauth_verifier = isset($_GET['oauth_verifier']) ? sanitize_text_field($_GET['oauth_verifier']) : '';//phpcs:ignore
+                $_SESSION['arm_tw_oauth_token_secret'] = isset($_SESSION['arm_tw_oauth_token_secret']) ? $_SESSION['arm_tw_oauth_token_secret'] : $oauth_verifier; //phpcs:ignore
                 
-                $twitteroauth = new TwitterOAuth($tw_conf['customer_key'], $tw_conf['customer_secret'], $_SESSION['arm_tw_oauth_token'], $_SESSION['arm_tw_oauth_token_secret']);
+                $twitteroauth = new TwitterOAuth($tw_conf['customer_key'], $tw_conf['customer_secret'], $_SESSION['arm_tw_oauth_token'], $_SESSION['arm_tw_oauth_token_secret']); //phpcs:ignore
                 /* Let's request the access token */
                 $access_token = $twitteroauth->getAccessToken($oauth_verifier);
                 /* Save it in a session var */
@@ -1352,7 +1366,7 @@ if (!class_exists('ARM_social_feature')) {
                         $arm_case_types['shortcode']['message'] = esc_html__('Couldn\'t login with twitter', 'ARMember');
                         $ARMember->arm_debug_response_log('arm_twitter_login_callback', $arm_case_types, $user_info, $wpdb->last_query, false);
                     }
-                    echo "<script data-cfasync='false'>alert('" . esc_html__('There is an error while connecting twitter, Please try again.', 'ARMember') . "');window.close();</script>";
+                    echo "<script data-cfasync='false'>alert('" . esc_html__('Failed to connect Twitter. Please try again.', 'ARMember') . "');window.close();</script>";
                     exit;
                 } else {
                     $full_name = explode(' ', $user_info->name);
@@ -1410,11 +1424,11 @@ if (!class_exists('ARM_social_feature')) {
         function arm_login_with_google_signin()
         {
             global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_social_feature;
-            if (isset($_GET['arm_google_action']) && in_array($_GET['arm_google_action'], array('arm_google_signin_response')) && !empty($arm_social_feature->isSocialLoginFeature) ) {
+            if (isset($_GET['arm_google_action']) && in_array($_GET['arm_google_action'], array('arm_google_signin_response')) && !empty ($arm_social_feature->isSocialLoginFeature) ) {//phpcs:ignore
                 $social_options = $this->arm_get_active_social_options();               
                 $client_id = $social_options['google']['client_id'];
                 $client_secret = $social_options['google']['client_secret'];
-                $access_token = isset($_GET['code']) ? sanitize_text_field($_GET['code']) : '';
+                $access_token = isset($_GET['code']) ? sanitize_text_field($_GET['code']) : ''; //phpcs:ignore
 
                 $args = array(
                     'body' => array(
@@ -1441,7 +1455,7 @@ if (!class_exists('ARM_social_feature')) {
                 }
                 else
                 {
-                    echo "<script data-cfasync='false'>alert('" . esc_html__('There is an error while connecting Google SignIn, Please try again.', 'ARMember') . "');window.close();</script>";
+                    echo "<script data-cfasync='false'>alert('" . esc_html__('Failed to connect Google Sign-In. Please try again.', 'ARMember') . "');window.close();</script>";
                 }
                 die();
             }
@@ -1453,7 +1467,7 @@ if (!class_exists('ARM_social_feature')) {
             if( !empty($arm_social_feature->isSocialLoginFeature) )
             {
                 $posted_data = $_POST;//phpcs:ignore
-                $access_token = isset($_REQUEST['access_token']) ? sanitize_text_field($_REQUEST['access_token']) : '';
+                $access_token = isset($_REQUEST['access_token']) ? sanitize_text_field($_REQUEST['access_token']) : ''; //phpcs:ignore
                 $arm_google_profile_response = array();
                 $param = array(
                     'headers' => array(
@@ -1476,14 +1490,14 @@ if (!class_exists('ARM_social_feature')) {
         function arm_login_with_linkedin() {
             global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_social_feature;
             
-            if (isset($_GET['action']) && in_array($_GET['action'], array('arm_login_with_linkedin')) && !empty($arm_social_feature->isSocialLoginFeature) ) {
+            if (isset($_GET['action']) && in_array($_GET['action'], array('arm_login_with_linkedin')) && !empty($arm_social_feature->isSocialLoginFeature) ) { //phpcs:ignore
                 $social_options = $this->arm_get_active_social_options();
                 $client_id = $social_options['linkedin']['client_id'];
                 $client_secret = $social_options['linkedin']['client_secret'];
-                $access_token = isset($_GET['code']) ? sanitize_text_field($_GET['code']) : '';
+                $access_token = isset($_GET['code']) ? sanitize_text_field($_GET['code']) : ''; //phpcs:ignore
                 
                 $access_token_url = 'https://www.linkedin.com/oauth/v2/accessToken';
-                $arm_redirect_url = $arm_global_settings->add_query_arg('action', sanitize_text_field($_GET['action']), ARM_HOME_URL);
+                $arm_redirect_url = $arm_global_settings->add_query_arg('action', sanitize_text_field($_GET['action']), ARM_HOME_URL); //phpcs:ignore
                 $api_params = array(
                     'grant_type' => 'authorization_code',
                     'code' => $access_token,
@@ -1514,7 +1528,7 @@ if (!class_exists('ARM_social_feature')) {
                 }
                 else
                 {
-                    echo "<script data-cfasync='false'>alert('" . esc_html__('There is an error while connecting linkedin, Please try again.', 'ARMember') . "');window.close();</script>";
+                    echo "<script data-cfasync='false'>alert('" . esc_html__('Failed to connect LinkedIn. Please try again.', 'ARMember') . "');window.close();</script>";
                 }
                 die();
             }
@@ -1526,7 +1540,7 @@ if (!class_exists('ARM_social_feature')) {
             {
                 //$ARMember->arm_check_user_cap('',0,1);
                 $posted_data = $_POST;//phpcs:ignore
-                $access_token = isset($_REQUEST['access_token']) ? sanitize_text_field($_REQUEST['access_token']) : '';
+                $access_token = isset($_REQUEST['access_token']) ? sanitize_text_field($_REQUEST['access_token']) : ''; //phpcs:ignore
                 $arm_linkedin_profile_response = array();
                 
                 $arm_linkedin_get_url = 'https://api.linkedin.com/v2/userinfo';
@@ -1552,7 +1566,7 @@ if (!class_exists('ARM_social_feature')) {
         function arm_login_with_tumblr() {
             global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_social_feature;
                 
-            if (isset($_GET['page']) && in_array($_GET['page'], array('arm_login_with_tumblr')) && !empty($arm_social_feature->isSocialLoginFeature) ) {
+            if (isset($_GET['page']) && in_array($_GET['page'], array('arm_login_with_tumblr')) && !empty($arm_social_feature->isSocialLoginFeature) ) { //phpcs:ignore
 
                 $ARMember->arm_session_start();
                 $social_options = $this->arm_get_active_social_options();
@@ -1560,7 +1574,7 @@ if (!class_exists('ARM_social_feature')) {
                 $consumer_secret = $social_options['tumblr']['consumer_secret'];
                 require_once (MEMBERSHIP_LIBRARY_DIR . '/tumblr/tumblroauth.php');
                 $Tumblr = new TumblrOAuth($consumer_key, $consumer_secret);
-                $redirect_to = isset($_GET['redirect_to']) ? sanitize_text_field($_GET['redirect_to']) : '';
+                $redirect_to = isset($_GET['redirect_to']) ? sanitize_text_field($_GET['redirect_to']) : ''; //phpcs:ignore
                 $CALLBACK_URL = $arm_global_settings->add_query_arg('page', 'arm_tumblr_return', rtrim($redirect_to, '/') 
                     . '/'); 
                 $request_token = $Tumblr->Request_Token($CALLBACK_URL);                
@@ -1581,23 +1595,23 @@ if (!class_exists('ARM_social_feature')) {
             $posted_data = $_POST;//phpcs:ignore
             $slc_return = array();
                         
-            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], array('arm_tumblr_return')) && !empty($arm_social_feature->isSocialLoginFeature) ) {
+            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], array('arm_tumblr_return')) && !empty($arm_social_feature->isSocialLoginFeature) ) { //phpcs:ignore
                 $ARMember->arm_session_start();                
                 $post_data = array();
                 $social_options = $this->arm_get_active_social_options();                
                 $tu_conf = $social_options['tumblr'];
                 require_once (MEMBERSHIP_LIBRARY_DIR . '/tumblr/tumblroauth.php');                
-                $_SESSION['oauth_token'] = isset($_SESSION['oauth_token']) ? $_SESSION['oauth_token'] : ' ';
-                $_SESSION['oauth_token_secret'] = isset($_SESSION['oauth_token_secret']) ? $_SESSION['oauth_token_secret'] : '';
-                $oauth_verifier = isset($_GET['oauth_verifier']) ? sanitize_text_field($_GET['oauth_verifier']) : '';                                 
+                $_SESSION['oauth_token'] = isset($_SESSION['oauth_token']) ? $_SESSION['oauth_token'] : ' '; //phpcs:ignore
+                $_SESSION['oauth_token_secret'] = isset($_SESSION['oauth_token_secret']) ? $_SESSION['oauth_token_secret'] : ''; //phpcs:ignore
+                $oauth_verifier = isset($_GET['oauth_verifier']) ? sanitize_text_field($_GET['oauth_verifier']) : ''; //phpcs:ignore
                 $tumblroauth = new TumblrOAuth($tu_conf['consumer_key'], $tu_conf['consumer_secret'] );
                 /* Let's request the access token */                           
-                $access_token = $tumblroauth->getAccessToken($_SESSION['oauth_token'],$_SESSION['oauth_token_secret'],$oauth_verifier);            
+                $access_token = $tumblroauth->getAccessToken($_SESSION['oauth_token'],$_SESSION['oauth_token_secret'],$oauth_verifier); //phpcs:ignore            
                 /* Let's request the user information */
                 if(isset($access_token['oauth_token']) && $access_token['oauth_token_secret']){             
                     $user_info = $tumblroauth->get($access_token['oauth_token'],$access_token['oauth_token_secret']);
                 }else {                    
-                    echo "<script data-cfasync='false'>alert('" . esc_html__('There is an error while connecting tumblr, Please try again.', 'ARMember') . "');window.close();</script>";
+                    echo "<script data-cfasync='false'>alert('" . esc_html__('Failed to connect Tumblr. Please try again.', 'ARMember') . "');window.close();</script>";
                 }                
                 if(isset($user_info->errors) && !isset($user_info->meta)) {
                     if (MEMBERSHIP_DEBUG_LOG == true) {
@@ -1606,7 +1620,7 @@ if (!class_exists('ARM_social_feature')) {
                         $arm_case_types['shortcode']['message'] = esc_html__('Couldn\'t login with tumblr', 'ARMember');
                         $ARMember->arm_debug_response_log('arm_tumblr_login_callback', $arm_case_types, $user_info, $wpdb->last_query, false);
                     }
-                    echo "<script data-cfasync='false'>alert('" . esc_html__('There is an error while connecting tumblr, Please try again.', 'ARMember') . "');window.close();</script>";
+                    echo "<script data-cfasync='false'>alert('" . esc_html__('Failed to connect Tumblr. Please try again.', 'ARMember') . "');window.close();</script>";
                 
                 } elseif(isset($user_info->meta) && $user_info->meta->status == 200) {
                     
@@ -1659,8 +1673,8 @@ if (!class_exists('ARM_social_feature')) {
             if ($length > 0) {
                 $rand_id = "";
                 for ($i = 1; $i <= $length; $i++) {
-                    mt_srand((double) microtime() * 1000000);
-                    $num = mt_rand(1, 36);
+                    srand((double) microtime() * 1000000); //phpcs:ignore
+                    $num = mt_rand(1, 36); //phpcs:ignore
                     $rand_id .= $this->assign_rand_value($num);
                 }
             }
@@ -1949,8 +1963,8 @@ if (!class_exists('ARM_social_feature')) {
                         $url = wp_nonce_url(self_admin_url('update.php?action=install-plugin&plugin=' . $api->slug), 'install-plugin_' . $api->slug);
                 }
             }
-            if (isset($_GET['from']))
-                $url .= '&amp;from=' . urlencode(wp_unslash(sanitize_text_field($_GET['from'])));
+            if (isset($_GET['from'])) //phpcs:ignore
+                $url .= '&amp;from=' . urlencode(wp_unslash(sanitize_text_field($_GET['from']))); //phpcs:ignore
 
             $file = $update_file;
             return compact('status', 'url', 'version', 'file');
@@ -1977,242 +1991,6 @@ if (!function_exists('wp_unslash')) {
         return stripslashes_deep($value);
     }
 
-}
-
-if (!class_exists('Automatic_Upgrader_Skin')) {
-    if (version_compare($GLOBALS['wp_version'], '4.6', '<'))
-        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-    else
-        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader-skin.php';
-
-    if (version_compare($GLOBALS['wp_version'], '3.8', '<')) {
-
-        class Automatic_Upgrader_Skin extends WP_Upgrader_Skin {
-
-            protected $messages = array();
-
-            /**
-             * Determines whether the upgrader needs FTP/SSH details in order to connect
-             * to the filesystem.
-             *
-             * @since 3.7.0
-             * @since 4.6.0 The `$context` parameter default changed from `false` to an empty string.
-             *
-             * @see request_filesystem_credentials()
-             *
-             * @param bool   $error                        Optional. Whether the current request has failed to connect.
-             *                                             Default false.
-             * @param string $context                      Optional. Full path to the directory that is tested
-             *                                             for being writable. Default empty.
-             * @param bool   $allow_relaxed_file_ownership Optional. Whether to allow Group/World writable. Default false.
-             * @return bool True on success, false on failure.
-             */
-            public function request_filesystem_credentials($error = false, $context = '', $allow_relaxed_file_ownership = false) {
-                if ($context) {
-                    $this->options['context'] = $context;
-                }
-                // TODO: fix up request_filesystem_credentials(), or split it, to allow us to request a no-output version
-                // This will output a credentials form in event of failure, We don't want that, so just hide with a buffer
-                ob_start();
-                $result = parent::request_filesystem_credentials($error, $context, $allow_relaxed_file_ownership);
-                ob_end_clean();
-                return $result;
-            }
-
-            /**
-             * @access public
-             *
-             * @return array
-             */
-            public function get_upgrade_messages() {
-                return $this->messages;
-            }
-
-            /**
-             * @param string|array|WP_Error $data
-             */
-            public function feedback($data) {
-                if (is_wp_error($data)) {
-                    $string = $data->get_error_message();
-                } elseif (is_array($data)) {
-                    return;
-                } else {
-                    $string = $data;
-                }
-                if (!empty($this->upgrader->strings[$string]))
-                    $string = $this->upgrader->strings[$string];
-
-                if (strpos($string, '%') !== false) {
-                    $args = func_get_args();
-                    $args = array_splice($args, 1);
-                    if (!empty($args))
-                        $string = vsprintf($string, $args);
-                }
-
-                $string = trim($string);
-
-                // Only allow basic HTML in the messages, as it'll be used in emails/logs rather than direct browser output.
-                $string = wp_kses($string, array(
-                    'a' => array(
-                        'href' => true
-                    ),
-                    'br' => true,
-                    'em' => true,
-                    'strong' => true,
-                        ));
-
-                if (empty($string))
-                    return;
-
-                $this->messages[] = $string;
-            }
-
-            /**
-             * @access public
-             */
-            public function header() {
-                ob_start();
-            }
-
-            /**
-             * @access public
-             */
-            public function footer() {
-                $output = ob_get_clean();
-                if (!empty($output))
-                    $this->feedback($output);
-            }
-
-        }
-
-    }
-}
-
-if (!class_exists('WP_Ajax_Upgrader_Skin')) {
-    if (version_compare($GLOBALS['wp_version'], '4.6', '<'))
-        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-    else
-        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader-skin.php';
-    if (version_compare($GLOBALS['wp_version'], '4.6', '<')) {
-
-        class WP_Ajax_Upgrader_Skin extends Automatic_Upgrader_Skin {
-
-            /**
-             * Holds the WP_Error object.
-             *
-             * @since 4.6.0
-             * @access protected
-             * @var null|WP_Error
-             */
-            protected $errors = null;
-
-            /**
-             * Constructor.
-             *
-             * @since 4.6.0
-             * @access public
-             *
-             * @param array $args Options for the upgrader, see WP_Upgrader_Skin::__construct().
-             */
-            public function __construct($args = array()) {
-                parent::__construct($args);
-
-                $this->errors = new WP_Error();
-            }
-
-            /**
-             * Retrieves the list of errors.
-             *
-             * @since 4.6.0
-             * @access public
-             *
-             * @return WP_Error Errors during an upgrade.
-             */
-            public function get_errors() {
-                return $this->errors;
-            }
-
-            /**
-             * Retrieves a string for error messages.
-             *
-             * @since 4.6.0
-             * @access public
-             *
-             * @return string Error messages during an upgrade.
-             */
-            public function get_error_messages() {
-                $messages = array();
-
-                foreach ($this->errors->get_error_codes() as $error_code) {
-                    if ($this->errors->get_error_data($error_code) && is_string($this->errors->get_error_data($error_code))) {
-                        $messages[] = $this->errors->get_error_message($error_code) . ' ' . esc_html(strip_tags($this->errors->get_error_data($error_code)));
-                    } else {
-                        $messages[] = $this->errors->get_error_message($error_code);
-                    }
-                }
-
-                return implode(', ', $messages);
-            }
-
-            /**
-             * Stores a log entry for an error.
-             *
-             * @since 4.6.0
-             * @access public
-             *
-             * @param string|WP_Error $errors Errors.
-             */
-            public function error($errors) {
-                if (is_string($errors)) {
-                    $string = $errors;
-                    if (!empty($this->upgrader->strings[$string])) {
-                        $string = $this->upgrader->strings[$string];
-                    }
-
-                    if (false !== strpos($string, '%')) {
-                        $args = func_get_args();
-                        $args = array_splice($args, 1);
-                        if (!empty($args)) {
-                            $string = vsprintf($string, $args);
-                        }
-                    }
-
-                    // Count existing errors to generate an unique error code.
-                    $errors_count = count($errors->get_error_codes());
-                    $errors_count_plus_one = $errors_count + 1;
-                    $this->errors->add('unknown_upgrade_error_'.$errors_count_plus_one, $string);
-                } elseif (is_wp_error($errors)) {
-                    foreach ($errors->get_error_codes() as $error_code) {
-                        $this->errors->add($error_code, $errors->get_error_message($error_code), $errors->get_error_data($error_code));
-                    }
-                }
-
-                $args = func_get_args();
-                call_user_func_array(array($this, 'parent::error'), $args);
-            }
-
-            /**
-             * Stores a log entry.
-             *
-             * @since 4.6.0
-             * @access public
-             *
-             * @param string|array|WP_Error $data Log entry data.
-             */
-            public function feedback($data) {
-                if (is_wp_error($data)) {
-                    foreach ($data->get_error_codes() as $error_code) {
-                        $this->errors->add($error_code, $data->get_error_message($error_code), $data->get_error_data($error_code));
-                    }
-                }
-
-                $args = func_get_args();
-                call_user_func_array(array($this, 'parent::feedback'), $args);
-            }
-
-        }
-
-    }
 }
 
 if (!function_exists('wp_register_plugin_realpath')) {

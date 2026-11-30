@@ -1,4 +1,7 @@
-<?php
+<?php 
+
+if(! defined('ABSPATH')) exit;
+
 global $wp, $arm_access_rules, $arm_global_settings, $arm_crons, $wpdb, $wp_roles, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_member_forms, $arm_subscription_plans, $arm_payment_gateways, $arm_social_feature, $arm_transaction, $arm_members_badges, $arm_members_activity,$arm_pay_per_post_feature,$arm_common_lite;
 
 $allRoles = $arm_global_settings->arm_get_all_roles();
@@ -6,7 +9,7 @@ $dbFormFields = $arm_member_forms->arm_get_db_form_fields(true);
 $return_type = "return";
 $edit_link = "javascript:void(0)";
 $target="";
-if ( !empty($_REQUEST['id']) && empty($user_id) ) {
+if ( !empty($_REQUEST['id']) && empty($user_id) ) { //phpcs:ignore
 	$user_id = abs(intval($_REQUEST['id'])); //phpcs:ignore
 	$edit_link = admin_url('admin.php?page=' . $arm_slugs->manage_members . '&action=edit_member&id=' . $user_id);
 	$target="target='_blank'";
@@ -33,7 +36,7 @@ if(!empty($user_id))
 		}
 	}
 
-	$user_metas = get_user_meta($user_id);
+	$user_metas = arm_get_user_meta($user_id);
 	//$edit_link = admin_url('admin.php?page=' . $arm_slugs->manage_members . '&action=edit_member&id=' . $user->ID);
 	$userRegForm = array();
 	$armform = '';
@@ -69,17 +72,17 @@ if(!empty($user_id))
 		$backToListingIcon = MEMBERSHIPLITE_IMAGES_URL . '/back_to_listing_arrow_right.png';
 	}
 	$arm_hide_edit_profile_status = 0;
-	if(!empty($_REQUEST['arm_hide_edit_action']) && empty($_REQUEST['arm_hide_edit_btn_action']))
+	if(!empty($_REQUEST['arm_hide_edit_action']) && empty($_REQUEST['arm_hide_edit_btn_action'])) //phpcs:ignore
 	{
 		$arm_hide_edit_profile_status = 1;
 	}
-	if(empty($_REQUEST['arm_hide_edit_action']) && !empty($_REQUEST['arm_hide_edit_btn_action']))
+	if(empty($_REQUEST['arm_hide_edit_action']) && !empty($_REQUEST['arm_hide_edit_btn_action'])) //phpcs:ignore
 	{
 		$arm_hide_edit_profile_status = 1;
 	}
 
 	$arm_hide_personal_additional_info = 0;
-	if (isset($_REQUEST['arm_hide_personal_info']) &&$_REQUEST['arm_hide_personal_info'] === '1') {
+	if (isset($_REQUEST['arm_hide_personal_info']) &&$_REQUEST['arm_hide_personal_info'] === '1') {  //phpcs:ignore
 		$arm_hide_personal_additional_info = 1;
 	}
 
@@ -177,7 +180,7 @@ if(!empty($user_id))
                             );
                             if (!empty($dbFormFields)) {
                                 foreach ($dbFormFields as $meta_key => $field) {
-                                    $field_options = maybe_unserialize($field);
+                                    $field_options = arm_maybe_unserialize($field);
                                     $field_options = apply_filters('arm_change_field_options', $field_options);
                                     $meta_key = isset($field_options['meta_key']) ? $field_options['meta_key'] : $field_options['id'];
                                     $field_id = $meta_key . arm_generate_random_code();
@@ -214,7 +217,7 @@ if(!empty($user_id))
 															}
 														}
                                                     } 
-                                                } else if (in_array($field_options['type'], array('radio', 'checkbox', 'select'))) {
+                                                } else if (in_array($field_options['type'], array('radio', 'select'))) {
                                                     $user_meta_detail = $user->$meta_key;
                                                     $main_array = array();
                                                     $options = $field_options['options'];
@@ -239,7 +242,7 @@ if(!empty($user_id))
                                                                 }
                                                             }
                                                             $user_meta_detail = @implode(', ', $main_array);
-                                                            $popup_content .= esc_html($user_meta_detail);
+                                                            $popup_content .= esc_html(wp_unslash($user_meta_detail));
                                                         } else {
                                                             $exp_val = array();
                                                             /*if (strpos($user_meta_detail, ",") != false) {
@@ -252,12 +255,12 @@ if(!empty($user_id))
                                                                     }
                                                                 }
                                                                 $user_meta_detail = @implode(', ', $main_array);
-                                                                $popup_content .= esc_html($user_meta_detail);
+                                                                $popup_content .= esc_html(wp_unslash($user_meta_detail));
                                                             } else {
                                                                 if (in_array($user_meta_detail, $value_array)) {
-                                                                    $popup_content .= array_search($user_meta_detail,$value_array); //phpcs:ignore
+                                                                    $popup_content .= wp_unslash(array_search($user_meta_detail,$value_array)); //phpcs:ignore
                                                                 } else {
-                                                                    $popup_content .= esc_html($user_meta_detail);
+                                                                    $popup_content .= esc_html(wp_unslash($user_meta_detail));
                                                                 }
                                                             }
                                                         }
@@ -265,12 +268,67 @@ if(!empty($user_id))
                                                         if (is_array($user_meta_detail)) {
 															$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
 															$user_meta_detail = @implode(', ', $user_meta_detail);
-															$popup_content .= esc_html($user_meta_detail);
+															$popup_content .= esc_html(wp_unslash($user_meta_detail));
 														} else {
-															$popup_content .= esc_html($user_meta_detail);
+															$popup_content .= esc_html(wp_unslash($user_meta_detail));
 														}
 													}
-												} else {
+												}
+												else if($field_options['type'] == 'checkbox'){
+													$user_meta_detail = $user->$meta_key;
+                                                    $main_array = array();
+                                                    $options = $field_options['options'];
+                                                    $value_array = array();
+                                                    foreach ($options as $arm_key => $arm_val) {
+                                                        if (strpos($arm_val, ":") != false) {
+															$exp_val = explode(":", $arm_val);
+															$exp_val1 = $exp_val[1];
+															$value_array[$exp_val[0]] = wp_unslash($exp_val[1]);
+														} else {
+															$value_array[$arm_val] = wp_unslash($arm_val);
+														}
+													}
+                                                    $user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
+                                                    if (!empty($value_array)) {
+                                                        if (is_array($user_meta_detail)) {
+                                                            foreach ($user_meta_detail as $u) {
+																foreach ($value_array as $arm_key => $arm_val) {
+                                                                    if ($u == $arm_val) {
+                                                                        array_push($main_array,$arm_key);
+                                                                    }
+                                                                }
+                                                            }
+                                                            $user_meta_detail = @implode(', ', $main_array);
+                                                            $popup_content .= esc_html(wp_unslash($user_meta_detail));
+                                                        } else {
+                                                            $exp_val = array();
+                                                            if (!empty($exp_val)) {
+                                                                foreach ($exp_val as $u) {
+                                                                    if (in_array($u, $value_array)) {
+                                                                        array_push($main_array,array_search($u,$value_array));
+                                                                    }
+                                                                }
+                                                                $user_meta_detail = @implode(', ', $main_array);
+                                                                $popup_content .= esc_html(wp_unslash($user_meta_detail));
+                                                            } else {
+                                                                if (in_array($user_meta_detail, $value_array)) {
+                                                                    $popup_content .= wp_unslash(array_search($user_meta_detail,$value_array)); //phpcs:ignore
+                                                                } else {
+                                                                    $popup_content .= esc_html(wp_unslash($user_meta_detail));
+                                                                }
+                                                            }
+                                                        }
+                                                    } else {
+                                                        if (is_array($user_meta_detail)) {
+															$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
+															$user_meta_detail = @implode(', ', $user_meta_detail);
+															$popup_content .= esc_html(wp_unslash($user_meta_detail));
+														} else {
+															$popup_content .= esc_html(wp_unslash($user_meta_detail));
+														}
+													}	
+												}
+												 else {
 													$user_meta_detail = $user->$meta_key;
 													/*
 													$pattern = '/^(date\_(.*))/';
@@ -282,9 +340,9 @@ if(!empty($user_id))
 													if (is_array($user_meta_detail)) {
 														$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
 														$user_meta_detail = @implode(', ', $user_meta_detail);
-														$popup_content .= esc_html($user_meta_detail);
+														$popup_content .= esc_html(wp_unslash($user_meta_detail));
 													} else {
-														$popup_content .= esc_html($user_meta_detail);
+														$popup_content .= esc_html(wp_unslash($user_meta_detail));
 													}
 												}
 											} else {
@@ -330,17 +388,17 @@ if(!empty($user_id))
 									date_i18n($date_format, strtotime($user->user_registered)).'</td>
 							</tr>
 							<tr class="form-field">
-								<th class="arm-form-table-label">'.esc_html__('Registered/Edited Profile From', 'armember-membership').'</th>
+								<th class="arm-form-table-label">'.esc_html__('Registered/Edited Profile Form', 'armember-membership').'</th>
 								<td class="arm-form-table-content">'; 
 								if (!empty($user_arm_form_id) && $user_arm_form_id != 0) {
 									if (!empty($userRegForm)) {
-										$popup_content .= strip_tags(stripslashes($userRegForm['arm_form_label'])) . "<em> (Form ID: <b>$user_arm_form_id</b>)</em>"; //phpcs:ignore
+										$popup_content .= strip_tags(wp_unslash($userRegForm['arm_form_label'])) . "<em> (Form ID: <b>$user_arm_form_id</b>)</em>"; //phpcs:ignore
 									} else {
 										$popup_content .= "--";
 									}
 								}
 								else {
-									$arm_is_user_import = get_user_meta($user->ID, 'arm_user_import');
+									$arm_is_user_import = arm_get_user_meta($user->ID, 'arm_user_import');
 									if($arm_is_user_import){
 										$popup_content .= esc_html__('ARMember Admin (Import)', 'armember-membership'); 
 									} else {
@@ -350,7 +408,7 @@ if(!empty($user_id))
 	                                    {
 	                                        $popup_content .= esc_html__('ARMember Admin', 'armember-membership');
 	                                    } else {
-											$popup_content .= esc_html__('Wordpress default', 'armember-membership');
+											$popup_content .= esc_html__('WordPress default', 'armember-membership');
 	                                    }
 	                                }
 								}
@@ -371,7 +429,7 @@ if(!empty($user_id))
 							<table class="form-table">';
 								if (!empty($dbFormFields)) {
 									foreach ($dbFormFields as $meta_key => $field) {
-										$field_options = maybe_unserialize($field);
+										$field_options = arm_maybe_unserialize($field);
 										$field_options = apply_filters('arm_change_field_options', $field_options);
 										$meta_key = isset($field_options['meta_key']) ? $field_options['meta_key'] : $field_options['id'];
 										$field_id = $meta_key . arm_generate_random_code();
@@ -399,7 +457,7 @@ if(!empty($user_id))
 															}
 															$popup_content .= '<a href="'. esc_url($user->$meta_key).'" target="__blank"> <img src="'. esc_url($thumbUrl).'" class="arm_max_width_100"style="height: auto;"></a>';
 														} 
-													} else if (in_array($field_options['type'], array('radio', 'checkbox', 'select'))) {
+													} else if (in_array($field_options['type'], array('radio', 'select'))) {
 														$user_meta_detail = $user->$meta_key;
 														$main_array = array();
 														$options = $field_options['options'];
@@ -424,7 +482,7 @@ if(!empty($user_id))
 																	}
 																}
 																$user_meta_detail = @implode(', ', $main_array);
-																$popup_content .= esc_html($user_meta_detail); 
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
 															} else {
 																$exp_val = array();
 																/*if (strpos($user_meta_detail, ",") != false) {
@@ -437,12 +495,12 @@ if(!empty($user_id))
 																		}
 																	}
 																	$user_meta_detail = @implode(', ', $main_array);
-																	$popup_content .= esc_html($user_meta_detail);
+																	$popup_content .= esc_html(wp_unslash($user_meta_detail));
 																} else {
 																	if (in_array($user_meta_detail, $value_array)) {
-																		$popup_content .= array_search($user_meta_detail,$value_array); //phpcs:ignore
+																		$popup_content .= wp_unslash(array_search($user_meta_detail,$value_array)); //phpcs:ignore
 																	} else {
-																		$popup_content .= esc_html($user_meta_detail);
+																		$popup_content .= esc_html(wp_unslash($user_meta_detail));
 																	}
 																}
 															}
@@ -450,9 +508,63 @@ if(!empty($user_id))
 															if (is_array($user_meta_detail)) {
 																$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
 																$user_meta_detail = @implode(', ', $user_meta_detail);
-																$popup_content .= esc_html($user_meta_detail);
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
 															} else {
-																$popup_content .= esc_html($user_meta_detail);
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
+															}
+														}
+													}
+													else if($field_options['type'] == 'checkbox'){
+														$user_meta_detail = $user->$meta_key;
+														$main_array = array();
+														$options = $field_options['options'];
+														$value_array = array();
+														foreach ($options as $arm_key => $arm_val) {
+															if (strpos($arm_val, ":") != false) {
+																$exp_val = explode(":", $arm_val);
+																$exp_val1 = $exp_val[1];
+																$value_array[$exp_val[0]] = wp_unslash($exp_val[1]);
+															} else {
+																$value_array[$arm_val] = wp_unslash($arm_val);
+															}
+														}
+														$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
+														if (!empty($value_array)) {
+															if (is_array($user_meta_detail)) {
+																foreach ($user_meta_detail as $u) {
+																	foreach ($value_array as $arm_key => $arm_val) {
+																		if ($u == $arm_val) {
+																			array_push($main_array,$arm_key);
+																		}
+																	}
+																}
+																$user_meta_detail = @implode(', ', $main_array);
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
+															} else {
+																$exp_val = array();
+																if (!empty($exp_val)) {
+																	foreach ($exp_val as $u) {
+																		if (in_array($u, $value_array)) {
+																			array_push($main_array,array_search($u,$value_array));
+																		}
+																	}
+																	$user_meta_detail = @implode(', ', $main_array);
+																	$popup_content .= esc_html(wp_unslash($user_meta_detail));
+																} else {
+																	if (in_array($user_meta_detail, $value_array)) {
+																		$popup_content .= wp_unslash(array_search($user_meta_detail,$value_array)); //phpcs:ignore
+																	} else {
+																		$popup_content .= esc_html(wp_unslash($user_meta_detail));
+																	}
+																}
+															}
+														} else {
+															if (is_array($user_meta_detail)) {
+																$user_meta_detail = $ARMemberLite->arm_array_trim($user_meta_detail);
+																$user_meta_detail = @implode(', ', $user_meta_detail);
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
+															} else {
+																$popup_content .= esc_html(wp_unslash($user_meta_detail));
 															}
 														}
 													} else {
@@ -473,12 +585,12 @@ if(!empty($user_id))
 										}
 									}
 								}
-								$form_settings = (isset($armform->settings)) ? maybe_unserialize($armform->settings) : array();
+								$form_settings = (isset($armform->settings)) ? arm_maybe_unserialize($armform->settings) : array();
 								if ($armform->exists() && isset($form_settings['is_hidden_fields']) && $form_settings['is_hidden_fields'] == '1') {
 									if (isset($form_settings['hidden_fields']) && !empty($form_settings['hidden_fields'])) {
 										foreach ($form_settings['hidden_fields'] as $hiddenF) {
 											$hiddenMetaKey = (isset($hiddenF['meta_key']) && !empty($hiddenF['meta_key'])) ? $hiddenF['meta_key'] : sanitize_title('arm_hidden_'.$hiddenF['title']);
-											$hiddenValue = get_user_meta($user_id, $hiddenMetaKey, true);
+											$hiddenValue = arm_get_user_meta($user_id, $hiddenMetaKey, true);
 											$popup_content .= '<tr class="form-field">
 												<th class="arm-form-table-label">'. esc_html($hiddenF['title']).'</th>
 												<td class="arm-form-table-content">'. esc_html($hiddenValue).'</td>
@@ -496,8 +608,10 @@ if(!empty($user_id))
                     
 					$membership_history = $arm_subscription_plans->arm_get_user_membership_history($user_id, 1, 5, $plan_id_name_array);
 					if(!empty($membership_history)){
+						$arm_membership_plan_section_lbl = esc_html__('Membership History', 'armember-membership');
+						$arm_membership_plan_section_lbl = apply_filters('arm_view_member_membership_history_section_label', $arm_membership_plan_section_lbl); //phpcs:ignore
 						$popup_content .= '
-						<div class="arm_view_member_sub_title arm_padding_0 arm_padding_top_48">'.esc_html__('Membership History', 'armember-membership').'</div>
+						<div class="arm_view_member_sub_title arm_padding_0 arm_padding_top_48">'.$arm_membership_plan_section_lbl.'</div>
 						<div class="arm_view_member_left_box arm_no_border">
 							<div class="arm_view_member_sub_content arm_membership_history_list armPageContainer arm_padding_0">
 								'. $membership_history.'

@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings,$arm_members_badges,$arm_email_settings,$arm_manage_coupons, $arm_subscription_plans,$arm_common_lite;
 
 $badges_and_achievements_list = $arm_members_badges->arm_get_all_achievements();
@@ -13,8 +14,8 @@ $badge_height = !empty($global_settings['badge_height']) ? $global_settings['bad
 $badgeIconStyle = "width:" . $badge_width . "px; height:" . $badge_height . "px;";
 $aid = 0;
 $achieve_type = 'posts';
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
-$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
+$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : ''; //phpcs:ignore
 ?>
 <style type="text/css" title="currentStyle">
 	.paginate_page a{display:none;}
@@ -58,14 +59,14 @@ function show_grid_loader() {
 }
 
 function arm_load_achievements_list_grid() {
-    var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('Achievements','ARMember')); //phpcs:ignore?>';
+    var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('Achievements','ARMember')); //phpcs:ignore ?>';
     var __ARM_to = '-';
-    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-    var __ARM_RECORDS = '<?php echo addslashes(esc_html__('Achievements','ARMember')); //phpcs:ignore?>';
-    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No any achievement found.','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore?>';
+    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+    var __ARM_RECORDS = '<?php echo addslashes(esc_html__('Achievements','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No achievements found.','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore ?>';
     var ajax_url = '<?php echo admin_url('admin-ajax.php?'); //phpcs:ignore ?>';
     var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
     var sSearch = jQuery('#armmanageachievement_new').val();
@@ -199,7 +200,7 @@ function arm_load_achievements_list_grid() {
             <input type="hidden" name="page" value="<?php echo esc_attr($get_page); ?>" />
             <input type="hidden" name="armaction" value="list" />
             <div id="armmainformnewlist">
-                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
                 <table cellpadding="0" cellspacing="0" border="0" class="display arm_hide_datatable arm_achievements_list_grid" id="armember_datatable">
                     <thead>
                         <tr>
@@ -219,7 +220,7 @@ function arm_load_achievements_list_grid() {
                 <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to', 'ARMember'); ?>"/>
                 <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of', 'ARMember'); ?>"/>
                 <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching records found.', 'ARMember'); ?>"/>
-                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No any achievement found.', 'ARMember'); ?>"/>
+                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No achievements found.', 'ARMember'); ?>"/>
                 <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from', 'ARMember'); ?>"/>
                 <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total', 'ARMember'); ?>"/>
                 <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -273,7 +274,7 @@ function arm_load_achievements_list_grid() {
                                     </dd>
                                 </dl>
                                 <?php else: ?>
-                                    <?php esc_html_e('There is no any role availabel.', 'ARMember');?>
+                                    <?php esc_html_e('No roles available.', 'ARMember');?>
                                 <?php endif;?>
                             </td>
                         </tr>
@@ -287,13 +288,13 @@ function arm_load_achievements_list_grid() {
                                     <dd>
                                         <ul data-id="arm_add_achieve_plans" data-placeholder="<?php esc_html_e('Select Plans', 'ARMember');?>">
                                             <?php foreach ($all_plans as $plan): ?>
-                                            <li data-label="<?php echo stripslashes(esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore?></li>
+                                            <li data-label="<?php echo wp_unslash(esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?></li>
                                             <?php endforeach;?>
                                         </ul>
                                     </dd>
                                 </dl>
                                 <?php else: ?>
-                                    <?php esc_html_e('There is no any plan configured yet.', 'ARMember');?>, <a href="<?php echo esc_url( admin_url('admin.php?page='.$arm_slugs->manage_plans.'&action=new') );?>"><?php esc_html_e('Please add new plan.', 'ARMember');?></a>
+                                    <?php esc_html_e('No plans have been configured yet.', 'ARMember');?>, <a href="<?php echo esc_url( admin_url('admin.php?page='.$arm_slugs->manage_plans.'&action=new') );?>"><?php esc_html_e('Please add new plan.', 'ARMember');?></a>
                                 <?php endif;?>
                             </td>
                         </tr>
@@ -413,7 +414,7 @@ function arm_load_achievements_list_grid() {
 				<td class="popup_content_btn popup_footer arm_padding_top_0" style="border-top : none">
 					<div class="popup_content_btn_wrapper arm_margin_top_0 arm_margin_bottom_20">
                         <input type="hidden" name="b_action" value="add"/>
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;" width="20" height="20" />
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;" width="20" height="20" />
 						<button class="arm_cancel_btn add_new_achievements_close_btn  arm_margin_top_0" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 						<button class="arm_save_btn arm_button_manage_achievements arm_margin_right_0  arm_margin_top_0" type="submit" data-type="add"><?php esc_html_e('Save', 'ARMember') ?></button>
 					</div>
@@ -433,7 +434,7 @@ function arm_load_achievements_list_grid() {
 				<td class="add_edit_achievements_close_btn arm_popup_close_btn"></td>
 				<td class="popup_header"><?php esc_html_e('Edit Achievement','ARMember');?></td>
 				<td class="popup_content_text">
-                    <div style="width: 100%;position:absolute;top:50%;left:0;text-align:center;display:none;" class="arm_loading_popup"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/arm_loader.gif"></div>
+                    <div style="width: 100%;position:absolute;top:50%;left:0;text-align:center;display:none;" class="arm_loading_popup"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif"></div>
 					<table class="arm_table_label_on_top arm_padding_0 arm_achievement_content arm_display_inline_block">
                         <tr>
                             <th class="arm_padding_left_0 arm_padding_top_0"><?php esc_html_e('How user will get this badge?','ARMember'); ?></th>
@@ -469,7 +470,7 @@ function arm_load_achievements_list_grid() {
                                     </dd>
                                 </dl>
                                 <?php else: ?>
-                                    <?php esc_html_e('There is no any role availabel.', 'ARMember');?>
+                                    <?php esc_html_e('No roles available.', 'ARMember');?>
                                 <?php endif;?>
                             </td>
                         </tr>
@@ -483,13 +484,13 @@ function arm_load_achievements_list_grid() {
                                     <dd>
                                         <ul data-id="arm_edit_achieve_plans" data-placeholder="<?php esc_html_e('Select Plans', 'ARMember');?>">
                                             <?php foreach ($all_plans as $plan): ?>
-                                            <li data-label="<?php echo stripslashes(esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?></li>
+                                            <li data-label="<?php echo wp_unslash(esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']); ?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?></li>
                                             <?php endforeach;?>
                                         </ul>
                                     </dd>
                                 </dl>
                                 <?php else: ?>
-                                    <?php esc_html_e('There is no any plan configured yet.', 'ARMember');?>, <a href="<?php echo esc_url(admin_url('admin.php?page='.$arm_slugs->manage_plans.'&action=new'));?>"><?php esc_html_e('Please add new plan.', 'ARMember');?></a>
+                                    <?php esc_html_e('No plans have been configured yet.', 'ARMember');?>, <a href="<?php echo esc_url(admin_url('admin.php?page='.$arm_slugs->manage_plans.'&action=new'));?>"><?php esc_html_e('Please add new plan.', 'ARMember');?></a>
                                 <?php endif;?>
                             </td>
                         </tr>
@@ -526,7 +527,7 @@ function arm_load_achievements_list_grid() {
                         <input type="hidden" name="b_action" value="update"/>
                         <input type="hidden" id="arm_parent_badge_id" name="arm_badges_id" value="0"/>
                         <input type="hidden" id="arm_edit_badge_id" name="edit_badge_id" value="0"/>
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 10px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>; right: 10px" width="20" height="20" />
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 10px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>; right: 10px" width="20" height="20" />
 						<button class="arm_cancel_btn add_edit_achievements_close_btn arm_margin_0 arm_margin_right_8" type="button"><?php esc_html_e('Cancel','ARMember');?></button>
 						<button class="arm_save_btn arm_button_manage_achievements arm_margin_right_0 arm_margin_top_0" type="submit" data-type="edit"><?php esc_html_e('Save', 'ARMember') ?></button>
 					</div>

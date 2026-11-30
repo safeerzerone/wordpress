@@ -129,7 +129,7 @@ class arm_conditional_redirect_plans_shortcode extends Widget_Base
 		if($settings['arm_redirect_url'] !='')
 		{
 			echo '<h5 class="title">';
-			echo $settings['title']; //phpcs:ignore
+			echo esc_html($settings['title']); //phpcs:ignore
 			echo '</h5>';
 			echo '<div class="arm_select">';					
 			echo '[arm_conditional_redirection_role condition="'.$settings['arm_shortcode_select'].'" redirect_to="'.$settings['arm_redirect_url'].'" plans="'.$str.'"]'; //phpcs:ignore

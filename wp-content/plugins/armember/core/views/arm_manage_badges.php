@@ -1,12 +1,13 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings,$arm_members_badges,$arm_email_settings,$arm_manage_coupons,$arm_common_lite;
 $badges_list = $arm_members_badges->arm_get_all_badges();
 $bid = 0;
 $achievementsList = '';
 $ARMember->arm_session_start(true);
 $_SESSION['arm_file_upload_arr']['arm_badges_icon'] = "-";
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
-$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
+$filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['sSearch'] ) : ''; //phpcs:ignore
 ?>
 <style type="text/css" title="currentStyle">
 	.paginate_page a{display:none;}
@@ -16,7 +17,7 @@ $filter_search = !empty($_REQUEST['sSearch']) ? sanitize_text_field( $_REQUEST['
 	.ColVis_Button{ display: none !important;}
 </style>
 <script type="text/javascript" charset="utf-8">
-var ARM_IMAGE_URL = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore?>";
+var ARM_IMAGE_URL = "<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>";
 // <![CDATA[
 jQuery(document).ready( function () {
     jQuery('#armember_datatable').dataTable().fnDestroy();
@@ -51,14 +52,14 @@ function arm_badges_grid_filter_grid(){
 }
 
 function arm_load_badge_list_grid() {
-    var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('badges','ARMember')); //phpcs:ignore?>';
+    var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('badges','ARMember')); //phpcs:ignore ?>';
     var __ARM_to = '-';
-    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-    var __ARM_RECORDS = '<?php echo addslashes(esc_html__('Badges','ARMember')); //phpcs:ignore?>';
-    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No any badge found.','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore?>';
+    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+    var __ARM_RECORDS = '<?php echo addslashes(esc_html__('Badges','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No badges found.','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching records found.','ARMember')); //phpcs:ignore ?>';
     var ajax_url = '<?php echo admin_url('admin-ajax.php?'); //phpcs:ignore ?>';
     var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
     var sSearch = jQuery('#armmanagebadge_new').val();
@@ -193,7 +194,7 @@ function arm_load_badge_list_grid() {
             <input type="hidden" name="page" value="<?php echo esc_attr($get_page); ?>" />
             <input type="hidden" name="armaction" value="list" />
             <div id="armmainformnewlist">		
-                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>						
+                <div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
                 <table cellpadding="0" cellspacing="0" border="0" class="display arm_hide_datatable" id="armember_datatable">
                     <thead>
                         <tr>
@@ -212,7 +213,7 @@ function arm_load_badge_list_grid() {
                 <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to', 'ARMember'); ?>"/>
                 <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of', 'ARMember'); ?>"/>
                 <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching records found.', 'ARMember'); ?>"/>
-                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No any badge found.', 'ARMember'); ?>"/>
+                <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No badges found.', 'ARMember'); ?>"/>
                 <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from', 'ARMember'); ?>"/>
                 <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total', 'ARMember'); ?>"/>
                 <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -231,12 +232,12 @@ function arm_load_badge_list_grid() {
 				<td class="add_new_badges_close_btn arm_popup_close_btn" style="right : 32px"></td>
 				<td class="popup_header arm_font_size_20 arm_font_weight_500"><?php esc_html_e('Add New Badge','ARMember');?></td>
 				<td class="popup_content_text arm_padding_32 arm_padding_top_10">
-                    <div style="width: 100%;position:absolute;top:50%;left:0;text-align:center;display:none;" class="arm_loading_popup"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL;?>/arm_loader.gif"></div>
+                    <div style="width: 100%;position:absolute;top:50%;left:0;text-align:center;display:none;" class="arm_loading_popup"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif"></div>
 					<table class="arm_table_label_on_top arm_padding_0 arm_badge_popup_content">	
 						<tr>
 							<th class="arm_padding_0"><?php esc_html_e('Badge Title', 'ARMember');?></th>
 							<td class="arm_required_wrapper arm_padding_0 arm_margin_top_12">
-								<input type="text" id="arm_badges_name" class="arm_width_100_pct" name="arm_badges_name" data-msg-required="<?php esc_html_e('Title can not be left blank.', 'ARMember');?>" value="" >
+								<input type="text" id="arm_badges_name" class="arm_width_100_pct" name="arm_badges_name" data-msg-required="<?php esc_html_e('Title cannot be left blank.', 'ARMember');?>" value="" >
 							</td>
 						</tr>
 						<tr>
@@ -253,11 +254,11 @@ function arm_load_badge_list_grid() {
 				</td>
 				<td class="popup_content_btn popup_footer arm_padding_top_0 arm_padding_bottom_0 " style="border-top: none;">
 					<div class="popup_content_btn_wrapper add_new_badges_btn_wrapper arm_margin_bottom_32">
-						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif'; //phpcs:ignore?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;<?php echo (is_rtl()) ? 'right:60%' : 'left:60%';?>" width="20" height="20" />
+						<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif'; //phpcs:ignore ?>" id="arm_loader_img" class="arm_loader_img arm_submit_btn_loader" style="top: 15px;display: none;float: <?php echo (is_rtl()) ? 'right' : 'left';?>;<?php echo (is_rtl()) ? 'right:60%' : 'left:60%';?>" width="20" height="20" />
 						<input type="hidden" id="arm_badges_id_box" name="edit_id" value="<?php echo esc_attr($bid);?>" />
-						<input type="hidden" id="arm_membership_url" name="arm_membership_url" value="<?php echo MEMBERSHIP_URL; //phpcs:ignore?>" />
-						<input type="hidden" id="arm_membership_view_url" name="arm_membership_view_url" value="<?php echo MEMBERSHIP_VIEWS_URL; //phpcs:ignore?>" />						
-						<?php  $browser_info = $ARMember->getBrowser($_SERVER['HTTP_USER_AGENT']); //phpcs:ignore?>
+						<input type="hidden" id="arm_membership_url" name="arm_membership_url" value="<?php echo MEMBERSHIP_URL; //phpcs:ignore ?>" />
+						<input type="hidden" id="arm_membership_view_url" name="arm_membership_view_url" value="<?php echo MEMBERSHIP_VIEWS_URL; //phpcs:ignore ?>" />						
+						<?php  $browser_info = $ARMember->getBrowser($_SERVER['HTTP_USER_AGENT']); //phpcs:ignore ?>
 						<input type="hidden" id="arm_badge_icon_browser_name" name="arm_badge_icon_browser_name" value="<?php echo esc_attr($browser_info['name']);?>" />
 						<input type="hidden" id="arm_badge_icon_browser_version" name="arm_badge_icon_browser_version" value="<?php echo esc_attr($browser_info['version']);?>" />
 					
@@ -279,8 +280,8 @@ function arm_load_badge_list_grid() {
     __ARM_REMOVE = '<?php echo esc_html__('Remove','ARMember'); ?>';
     __ARM_SELECTFILE = '<?php echo esc_html__('Please select file','ARMember'); ?>';
     __ARM_INVALIDEFILE = '<?php echo esc_html__('Invalid file selected','ARMember'); ?>';
-    var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-    var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+    var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+    var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>
 
 <div class="arm_preview_badge_details_popup_wrapper popup_wrapper">

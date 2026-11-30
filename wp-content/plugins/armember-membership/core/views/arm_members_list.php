@@ -1,4 +1,7 @@
-<?php global $wpdb, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans,$arm_pay_per_post_feature; ?>
+<?php 
+if(! defined('ABSPATH')) exit;
+
+global $wpdb, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans,$arm_pay_per_post_feature; ?>
 <div class="wrap arm_page arm_manage_members_main_wrapper">
 	<div class="content_wrapper" id="content_wrapper">
 		<div class="page_title">
@@ -75,18 +78,18 @@
 </style>
 <script type="text/javascript" charset="utf-8">
 // <![CDATA[
-var arm_other_file_image = '<?php echo MEMBERSHIPLITE_IMAGES_URL . '/file_icon.svg';?>';
+var arm_other_file_image = '<?php echo MEMBERSHIPLITE_IMAGES_URL . '/file_icon.svg'; //phpcs:ignore ?>';
 var ARM_IMAGE_URL = "<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>";
 var ARM_DELETE_MEMBER_LBL = "<?php echo esc_html__('Delete Member', 'armember-membership'); //phpcs:ignore ?>";
 var ARM_CHANGE_PLAN_LBL = "<?php echo esc_html__('Change Plan', 'armember-membership'); //phpcs:ignore ?>";
 var ARM_CHANGE_STATUS_LBL = "<?php echo esc_html__('Change Status', 'armember-membership'); //phpcs:ignore ?>";
-<?php if(isset($_GET['action']) && $_GET['action'] == 'edit_member' && !empty($_GET['id'])){
-	$user_id = $_GET['id'];
+<?php if(isset($_GET['action']) && $_GET['action'] == 'edit_member' && !empty($_GET['id'])){ //phpcs:ignore
+	$user_id = intval($_GET['id']); //phpcs:ignore
 	?>
 	jQuery(window).on("load", function(){	
 		var arm_form_uri = window.location.toString();
 		if( arm_form_uri.indexOf("&action=edit_member") > 0 && typeof arm_open_edit_member_form == 'function') {
-			arm_open_edit_member_form(<?php echo $user_id?>);
+			arm_open_edit_member_form(<?php echo $user_id; //phpcs:ignore ?>);
 			var arm_frm_clean_uri = arm_form_uri.substring(0, arm_form_uri.indexOf("&"));
 			window.history.replaceState({}, document.title, arm_frm_clean_uri);
 		}
@@ -143,7 +146,7 @@ function ChangeID(id) {
 if($ARMemberLite->is_arm_pro_active && $arm_pay_per_post_feature->isPayPerPostFeature)
 {
 	$arm_paid_post_popup_wrapper_filter = '';
-	echo apply_filters('arm_paid_post_wrapper_popup_filter',$arm_paid_post_popup_wrapper_filter);
+	echo apply_filters('arm_paid_post_wrapper_popup_filter',$arm_paid_post_popup_wrapper_filter); //phpcs:ignore
 }
 
 if(!$ARMemberLite->is_arm_pro_active)
@@ -167,14 +170,14 @@ if(!$ARMemberLite->is_arm_pro_active)
 				armBpopup('arm_black_friday_bpopup');
 			});
 			jQuery(document).on('click','.popup_wrapper.arm_black_friday_bpopup .popup_content_text',function(){
-				window.location.replace("https://www.armemberplugin.com/pricing/?utm_source=blackfriday_liteversionpopup&utm_medium=liteversion&utm_campaign=balckfriday");
+				window.open('https://www.armemberplugin.com/pricing/?utm_source=liteversion&utm_medium=plugin&utm_campaign=bf-popup', '_blank');
 			});
 		</script>
 	<?php
 	}
 	else if(!empty($_REQUEST['arm_upgrade_action']) && 'arm_upgrade_to_premium' == $_REQUEST['arm_upgrade_action'])	//phpcs:ignore
 	{
-		wp_redirect('https://www.armemberplugin.com/pricing/?utm_source=newsletter&utm_medium=email&utm_campaign=Armember_blackfriday_2025&utm_id=armember_1');
+		wp_redirect('https://www.armemberplugin.com/pricing/?utm_source=newsletter&utm_medium=email&utm_campaign=Armember_springsale_2026&utm_id=armember_1');
 		exit;
 	}
 	}

@@ -3,9 +3,9 @@ Contributors: reputeinfosystems, membershippro
 Tags: content restriction,user registration ,membership, member, user profile
 Donate link: https://www.armemberplugin.com/product.php?rdt=t16
 Requires at least: 4.0
-Tested up to: 6.9.1
+Tested up to: 7.1.5
 Requires PHP: 5.6
-Stable tag: 5.2
+Stable tag: 6.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -398,6 +398,74 @@ Please follow the steps for installation:
 11. Signup Form
 
 == Changelog ==
+
+= 6.4 =
+* Added: AI integration support through the WordPress Abilities API.
+* Added: Sorting of Member Directory by Custom Fields (First Name, Last Name, Email, etc.).
+* Added: Manage Members filter to list members without a membership plan.
+* Minor bug fixes and improvements.
+
+= 6.3.1 =
+* Minor bug fixes.
+
+= 6.3 =
+* Added: One-click option to reset test data, including members, transactions, and logs, without affecting existing settings.
+* Minor bug fixes and improvements.
+
+= 6.2 =
+* Improved Database structure for better performance.
+* Minor Bug Fixes.
+
+= 6.1 =
+* Added: Ability to enter Transaction ID and Subscription ID when adding a manual payment from the Admin Panel.
+* Improved: Spam protection mechanism for better security and reliability.
+* Bug Fixes & Improvements.
+
+= 6.0.2 =
+* Fixed a security issue related to the Avatar field.
+* Fixed minor bugs.
+
+= 6.0.1 =
+* Minor bug fixes.
+
+= 6.0 =
+* Performance & Speed Improvements.
+* Minor bug fixes.
+
+= 5.9 =
+* Enhanced existing Member Directory template with an improved design and user experience.
+* Minor bug fixes and improvements.
+
+= 5.8 =
+* Updated: Oxygen builder integration support.
+* Fixed: Added compatibility with Wordfence reCAPTCHA for login security.
+* Fixed: Minor design issue of WP Editor and Password field hide/show icon.
+* Other minor bug fixes.
+
+= 5.7 =
+* Improved: Compatibility with WordPress 7.0
+* Other minor bug fixes.
+
+= 5.6 =
+* Added "Back" link in the Member Panel when renewing Membership Plan.
+* Fixed: Member Panel display data issue.
+* Other minor bug fixes.
+
+= 5.5 =
+* Minor bug fixes.
+
+= 5.4 =
+* Improved: front-end Member Panel.
+* Fixed: RTL issues for Member Panel.
+* Other minor bug fixes.
+
+= 5.3 =
+* Added a New 'Member Panel' for the members.
+* Added New Facility to Color Customization for Front-end Appearance.
+* Improved: Setup wizard for new installation.
+* Improved: Content Access Rule page loader.
+* Other minor bug fixes.
+
 = 5.2 =
 * Added a Facility to manage and sort columns on the Admin Panel Manage Members page.
 * Fix: Single checkbox field not saving properly for Add/Edit Member page.

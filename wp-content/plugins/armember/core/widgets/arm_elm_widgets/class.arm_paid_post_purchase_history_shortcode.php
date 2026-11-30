@@ -285,7 +285,7 @@ class arm_paid_post_transaction_shortcode extends Widget_Base
 				'label' => esc_html__( 'No Records Message', 'ARMember' ),
 				'type' => Controls_Manager::TEXT,
 				'label_block' => true,
-                'default'=>'There is no any Transactions found.',
+                'default'=>'No transactions found.',
 			]
 		);
 
@@ -306,7 +306,7 @@ class arm_paid_post_transaction_shortcode extends Widget_Base
         }
 		echo '<div class="arm_select">';
 			$arm_shortcode='';
-            echo do_shortcode('[arm_paid_post_member_transaction display_invoice_button="'.$settings['arm_invoice_btn'].'" view_invoice_text="'.$settings['arm_invoice_txt'].'" view_invoice_css="'.$settings['arm_button_css'].'" view_invoice_hover_css="'.$settings['arm_button_hover_css'].'" title="'.$settings['title'].'" per_page="'.$settings['arm_records_per_page'].'" message_no_record="'.$settings['arm_records_message'].'"  label="'.$str_label.'"  value="'.$str.'"]');
+            echo do_shortcode('[arm_paid_post_member_transaction display_invoice_button="'.esc_attr($settings['arm_invoice_btn']).'" view_invoice_text="'.esc_attr($settings['arm_invoice_txt']).'" view_invoice_css="'.esc_attr($settings['arm_button_css']).'" view_invoice_hover_css="'.esc_attr($settings['arm_button_hover_css']).'" title="'.esc_attr($settings['title']).'" per_page="'.esc_attr($settings['arm_records_per_page']).'" message_no_record="'.esc_attr($settings['arm_records_message']).'"  label="'.esc_attr($str_label).'"  value="'.esc_attr($str).'"]');
            
 		echo '</div>';
 	}

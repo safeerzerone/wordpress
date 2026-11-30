@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember;
 
 $form_mode = esc_html__("Add Userwise Private Content", 'ARMember');
@@ -42,7 +44,7 @@ $get_all_armembers = $wpdb->get_results("SELECT arm_member_id,arm_user_id,arm_us
 						<table class="form-table arm_user_private_content_row">
 							<tr class="form-field form-required arm_width_50_pct">
 								<th class="arm_padding_0">
-									<label for="user_name"><?php echo sprintf(esc_html__('Select User%ss%s', 'ARMember'), "(",")"); //phpcs:ignore?></label>
+									<label for="user_name"><?php echo sprintf(esc_html__('Select User%ss%s', 'ARMember'), "(",")"); //phpcs:ignore ?></label>
 								</th>
 								<td class="arm_required_member_wrapper">                  	
 									<div class="arm_edit_private_content_section hidden_section">
@@ -53,7 +55,7 @@ $get_all_armembers = $wpdb->get_results("SELECT arm_member_id,arm_user_id,arm_us
 									<div class="arm_add_private_content_section">
 										<input type="hidden" id="arm_member_item_type" class="arm_rule_item_type_input" name="arm_member_input_hidden" data-type="" value=""/>
 		
-										<input id="arm_member_items_input" type="text" value="" placeholder="<?php esc_html_e('Search by username or email...', 'ARMember');?>" data-msg-required="<?php esc_html_e('Please select atleast one member.', 'ARMember');?>" class="arm_width_100_pct arm_max_width_100_pct">
+										<input id="arm_member_items_input" type="text" value="" placeholder="<?php esc_html_e('Search by username or email...', 'ARMember');?>" data-msg-required="<?php esc_html_e('Please select at least one member.', 'ARMember');?>" class="arm_width_100_pct arm_max_width_100_pct">
 										<div class="arm_private_content_items arm_required_wrapper arm_display_block" id="arm_private_content_items" style="display: none;"></div>
 		
 									</div>
@@ -87,7 +89,7 @@ $get_all_armembers = $wpdb->get_results("SELECT arm_member_id,arm_user_id,arm_us
 		
 		
 						<div class="arm_submit_btn_container">
-							<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_add_member_plan_loader" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" style="position:absolute;top:20px;left:79%"/>
+							<img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_add_member_plan_loader" class="arm_loader_img arm_submit_btn_loader"  style=" display: none;" width="20" height="20" style="position:absolute;top:20px;left:79%"/>
 							<a class="arm_cancel_btn arm_upc_cancel_btn" href="javascript:void(0)"><?php esc_html_e('Close', 'ARMember'); ?></a>
 							<button class="arm_save_btn arm_upc_save_btn" type="submit"><?php esc_html_e('Save', 'ARMember') ?></button>
 						</div>
@@ -144,12 +146,15 @@ $get_all_armembers = $wpdb->get_results("SELECT arm_member_id,arm_user_id,arm_us
 						} else {
 							var itemHtml = '<div class="arm_private_content_itembox arm_private_content_itembox_'+itemData.id+'">';
 							itemHtml += '<input type="hidden" name="arm_member_input_hidden['+itemData.id+']" value="'+itemData.id+'"/>';
-							itemHtml += '<label>'+itemData.label+'<span class="arm_remove_selected_itembox"><img src="<?php echo MEMBERSHIP_IMAGES_URL; //pgpcs:ignore?>/cancel_icon_white.png"></span></label>';
+							itemHtml += '<label>'+itemData.label+'<span class="arm_remove_selected_itembox"><img src="<?php echo MEMBERSHIP_IMAGES_URL; //phpcs:ignore ?>/cancel_icon_white.png"></span></label>';
 							itemHtml += '</div>';
 							jQuery("#arm_private_content_items").append(itemHtml);
 							jQuery('#arm_member_items_input').removeAttr('required');
 							if(jQuery("#arm_private_content_items_input_error").length > 0){
 								jQuery("#arm_private_content_items_input_error").remove();
+							}
+							if(jQuery("#arm_member_items_input").length > 0){
+								jQuery("#arm_member_items_input").removeClass('arm_required');;
 							}
 						}
 						jQuery('#arm_private_content_items').show();

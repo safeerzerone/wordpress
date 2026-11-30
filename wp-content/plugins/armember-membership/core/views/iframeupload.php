@@ -1,3 +1,7 @@
+<?php 
+if(! defined('ABSPATH')) exit;
+// This file is intentionally left mostly HTML
+?>
 <html>
 	<head></head>
 	<body>

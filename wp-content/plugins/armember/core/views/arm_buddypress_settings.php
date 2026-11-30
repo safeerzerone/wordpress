@@ -1,6 +1,8 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans, $arm_buddypress_feature;
-$totalUsersToSync = $wpdb->get_var('SELECT COUNT(*) FROM `'.$wpdb->prefix.'users`');
+$totalUsersToSync = $wpdb->get_var('SELECT COUNT(*) FROM `'.$wpdb->prefix.'users`'); //phpcs:ignore --Reason $wpdb->prefix . 'users` is a table name
 $check_buddyp_buddyb = $arm_buddypress_feature->arm_check_buddypress_buddyboss();
 ?>
 <div class="arm_global_settings_main_wrapper">
@@ -32,7 +34,7 @@ $check_buddyp_buddyb = $arm_buddypress_feature->arm_check_buddypress_buddyboss()
                                     $arm_form_field_id = $arm_get_form_field->arm_form_field_id;
                                     $arm_form_field_form_id = $arm_get_form_field->arm_form_field_form_id;
                                     $arm_form_field_slug = $arm_get_form_field->arm_form_field_slug;
-                                    $arm_form_field_option= maybe_unserialize($arm_get_form_field->arm_form_field_option);
+                                    $arm_form_field_option= arm_maybe_unserialize($arm_get_form_field->arm_form_field_option);
                                     $arm_from_field_bp_field_id = $arm_get_form_field->arm_form_field_bp_field_id;
 
                                     $arm_form_field_type = $arm_form_field_option['type'];
@@ -69,7 +71,7 @@ $check_buddyp_buddyb = $arm_buddypress_feature->arm_check_buddypress_buddyboss()
                                                 ?>
                                                     
                                                         <div class="arm_form_field_block">
-                                                            <div class="arm-form-table-label"><?php echo !empty($arm_form_field_label) ? stripslashes_deep( esc_html($arm_form_field_label)) : '&nbsp;'; //phpcs:ignore?></div>
+                                                            <div class="arm-form-table-label"><?php echo !empty($arm_form_field_label) ? stripslashes_deep( esc_html($arm_form_field_label)) : '&nbsp;'; //phpcs:ignore ?></div>
                                                             <div class="arm_width_100_pct">
                                                                 <input type='hidden' id="arm_map_buddypress_field_<?php echo esc_attr($i); ?>"  value="<?php echo esc_attr($arm_from_field_bp_field_id); ?>" name="arm_buddypress_field_id[<?php echo esc_attr($arm_form_field_id); ?>]" />
                                                                 <dl class="arm_selectbox column_level_dd arm_width_100_pct arm_margin_top_12">
@@ -168,7 +170,7 @@ $check_buddyp_buddyb = $arm_buddypress_feature->arm_check_buddypress_buddyboss()
                 </div>
                     
                     <div class="arm_submit_btn_container arm_apply_changes_btn_container arm_buddypress_submit_btn">
-                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_buddypress_settings_btn" type="submit" id="arm_buddypress_settings_btn" name="arm_buddypress_settings_btn"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
+                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_buddypress_settings_btn" type="submit" id="arm_buddypress_settings_btn" name="arm_buddypress_settings_btn"><?php esc_html_e('Apply Changes', 'ARMember') ?></button>
                     </div>
                     <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
                     <input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>
@@ -196,7 +198,7 @@ $check_buddyp_buddyb = $arm_buddypress_feature->arm_check_buddypress_buddyboss()
                                 </div>
                                 
                                 <div class="arm_submit_btn_container arm_buddypress_sync_btn_div arm_padding_0" style="display: inline-block;width: 100%; border-top : 0">
-                                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>" id="arm_loader_img_sync" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_buddypress_sync_btn arm_margin_right_0" data-total-users="<?php echo esc_attr($totalUsersToSync); ?>" type="button" id="arm_buddypress_sync_btn" name="arm_buddypress_sync_btn"><?php esc_html_e('Sync', 'ARMember') ?></button>
+                                    <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>" id="arm_loader_img_sync" class="arm_submit_btn_loader" style="display:none;" width="24" height="24" />&nbsp;<button class="arm_save_btn arm_buddypress_sync_btn arm_margin_right_0" data-total-users="<?php echo esc_attr($totalUsersToSync); ?>" type="button" id="arm_buddypress_sync_btn" name="arm_buddypress_sync_btn"><?php esc_html_e('Sync', 'ARMember') ?></button>
                                     <div class="armclear"></div>
                                 </div>
                             </div>

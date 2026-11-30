@@ -1,4 +1,6 @@
 <?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 
 	class ARM_crons_Lite {
@@ -36,6 +38,26 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 				$arm_delete_start_date           = date( 'Y-m-d', strtotime( '-30 days' ) ); //phpcs:ignore
 				$arm_delete_faild_login_log_data = $wpdb->query( $wpdb->prepare( "DELETE FROM `{$arm_tbl_arm_failed_login_logs}` WHERE `arm_fail_attempts_datetime` <= %s", $arm_delete_start_date . '' ) );//phpcs:ignore --Reason $arm_tbl_arm_failed_login_logs is a table name
 			}
+
+			//remove password and repeat passwrod from 30 days older entries data 
+
+            $arm_delete_start_date = date('Y-m-d 00:00:00', strtotime('-30 days', current_time('timestamp'))); //phpcs:ignore
+            $arm_older_entries_data = $wpdb->get_results($wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_value` FROM $ARMemberLite->tbl_arm_entries WHERE `arm_created_date` <= %s AND ( arm_entry_value LIKE %s OR arm_entry_value LIKE %s)",$arm_delete_start_date,'%user_pass%','%repeat_pass%'),ARRAY_A);
+            if(!empty($arm_older_entries_data))
+            {
+                foreach($arm_older_entries_data as $key => $entries_data){
+                    $arm_entry_id = intval($entries_data['arm_entry_id']);
+                    $arm_entry_val = arm_maybe_unserialize($entries_data['arm_entry_value']);
+                    if(!empty($arm_entry_val['user_pass']) || !empty($arm_entry_val['repeat_pass']))
+                    {
+                        unset($arm_entry_val['user_pass']);
+                        unset($arm_entry_val['repeat_pass']);
+                    }
+                    $arm_entry_detail = maybe_serialize($arm_entry_val);
+                    $wpdb->update($ARMemberLite->tbl_arm_entries,array('arm_entry_value' => $arm_entry_detail),array('arm_entry_id' => $arm_entry_id));
+                }
+            }
+
 		}
 
 		function arm_add_cron_schedules( $schedules ) {
@@ -83,7 +105,7 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 		}
 
 		function arm_handle_expire_subscription_func() {
-						global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_manage_communication, $arm_members_class;
+			global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_manage_communication, $arm_members_class;
 
 			set_time_limit( 0 ); //phpcs:ignore --Reason Preventing timeout issue
 			$now        = current_time( 'timestamp' );
@@ -113,11 +135,11 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $expireUsers ) ) {
 				foreach ( $expireUsers as $usr ) {
 					$user_id  = $usr->ID;
-					$plan_ids = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 					$plan_ids = ! empty( $plan_ids ) ? $plan_ids : array();
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
 							if ( ! empty( $planData ) ) {
 								$expireTime        = isset( $planData['arm_expire_plan'] ) ? $planData['arm_expire_plan'] : '';
 								$is_plan_cancelled = $planData['arm_cencelled_plan'];
@@ -211,11 +233,11 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $expireUsers ) ) {
 				foreach ( $expireUsers as $usr ) {
 					$user_id  = $usr->ID;
-					$plan_ids = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 					$plan_ids = ! empty( $plan_ids ) ? $plan_ids : array();
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
 							if ( ! empty( $planData ) ) {
 								$expireTime        = $planData['arm_next_due_payment'];
 								$is_plan_cancelled = $planData['arm_cencelled_plan'];
@@ -308,10 +330,10 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $expireUsers ) ) {
 				foreach ( $expireUsers as $usr ) {
 					$user_id  = $usr->ID;
-					$plan_ids = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $plan_id, true );
 							$is_plan_cancelled = isset( $planData['arm_cencelled_plan'] ) ? $planData['arm_cencelled_plan'] : 0;
 							if ( ! empty( $planData ) && empty($is_plan_cancelled) ) {
 
@@ -401,11 +423,11 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $expireUsers ) ) {
 				foreach ( $expireUsers as $usr ) {
 
-					$plan_ids        = get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
+					$plan_ids        = arm_get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
 					$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$userPlanDatameta = get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
+							$userPlanDatameta = arm_get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
 							$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 							$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 							$is_plan_cancelled = isset( $planData['arm_cencelled_plan'] ) ? $planData['arm_cencelled_plan'] : 0;
@@ -439,7 +461,7 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 											$arm_next_due_date = strtotime( '+28 Hours', $actual_arm_next_due_date );
 											if ( $now > $arm_next_due_date ) {
 
-												$suspended_plan_ids = get_user_meta( $usr->ID, 'arm_user_suspended_plan_ids', true );
+												$suspended_plan_ids = arm_get_user_meta( $usr->ID, 'arm_user_suspended_plan_ids', true );
 												$suspended_plan_id  = ( isset( $suspended_plan_ids ) && ! empty( $suspended_plan_ids ) ) ? $suspended_plan_ids : array();
 
 												if ( ! in_array( $plan_id, $suspended_plan_id ) ) {
@@ -495,10 +517,10 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $users ) ) {
 				foreach ( $users as $usr ) {
 					$user_id  = $usr->ID;
-					$plan_ids = get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
 							if ( ! empty( $planData ) && is_array( $plan_ids ) ) {
 								$arm_subscription_effective = $planData['arm_subscr_effective'];
 								$new_plan                   = $planData['arm_change_plan_to'];
@@ -532,12 +554,12 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $users ) ) {
 				foreach ( $users as $usr ) {
 					$user_id          = $usr->ID;
-					$plan_ids         = get_user_meta( $usr->ID, 'arm_user_future_plan_ids', true );
-					$current_plan_ids = get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
+					$plan_ids         = arm_get_user_meta( $usr->ID, 'arm_user_future_plan_ids', true );
+					$current_plan_ids = arm_get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
 					$current_plan_ids = ! empty( $current_plan_ids ) ? $current_plan_ids : array();
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
 							if ( ! empty( $planData ) && is_array( $plan_ids ) ) {
 								$arm_subscription_effective = $planData['arm_start_plan'];
 								if ( $now >= $arm_subscription_effective ) {
@@ -552,16 +574,16 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 										unset( $plan_ids[ array_search( $plan_id, $plan_ids ) ] );
 
 										$current_plan_ids[] = $plan_id;
-										update_user_meta( $usr->ID, 'arm_user_last_plan', $plan_id );
+										arm_update_user_meta( $usr->ID, 'arm_user_last_plan', $plan_id );
                                         do_action('arm_general_log_entry', 'cron', 'user membership future plan changed', 'armember', 
                                             'user_id='.$user_id.', plan='.$plan_id.', subscription effective='.$arm_subscription_effective);
 									}
 								}
 							}
 						}
-						update_user_meta( $usr->ID, 'arm_user_future_plan_ids', array_values( $plan_ids ) );
+						arm_update_user_meta( $usr->ID, 'arm_user_future_plan_ids', array_values( $plan_ids ) );
 
-						update_user_meta( $usr->ID, 'arm_user_plan_ids', array_values( $current_plan_ids ) );
+						arm_update_user_meta( $usr->ID, 'arm_user_plan_ids', array_values( $current_plan_ids ) );
 					}
 				}
 			}
@@ -570,155 +592,6 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 				do_action( 'arm_cron_change_user_plan', $cron_msgs );
 			}
 		}
-		/*
-		function arm_handle_before_expire_subscription_func() {
-			global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_manage_communication;
-			set_time_limit(0); // Preventing timeout issue.
-			$now = current_time('timestamp');
-			$cron_msgs = array();
-			$notifications = $arm_manage_communication->arm_get_communication_messages_by('message_type', 'before_expire');
-			if (!empty($notifications)) {
-				foreach ($notifications as $message) {
-					$period_unit = $message->arm_message_period_unit;
-					$period_type = $message->arm_message_period_type;
-					$endtime = strtotime("+$period_unit Days", $now);
-					switch (strtolower($period_type)) {
-						case 'd':
-						case 'day':
-						case 'days':
-							$endtime = strtotime("+$period_unit Days", $now);
-							break;
-						case 'w':
-						case 'week':
-						case 'weeks':
-							$endtime = strtotime("+$period_unit Weeks", $now);
-							break;
-						case 'm':
-						case 'month':
-						case 'months':
-							$endtime = strtotime("+$period_unit Months", $now);
-							break;
-						case 'y':
-						case 'year':
-						case 'years':
-							$endtime = strtotime("+$period_unit Years", $now);
-							break;
-						default:
-							break;
-					}
-					$endtime_start = strtotime(date('Y-m-d 00:00:00', $endtime));
-					$endtime_end = strtotime(date('Y-m-d 23:59:59', $endtime));
-					$message_plans = (!empty($message->arm_message_subscription)) ? explode(',', $message->arm_message_subscription) : array();
-					$planArray = array();
-					if (empty($message_plans)) {
-						$table = $ARMemberLite->tbl_arm_subscription_plans;
-						$all_plans = $wpdb->get_results($wpdb->prepare("SELECT `arm_subscription_plan_id` FROM `{$table}` WHERE `arm_subscription_plan_type` != %s AND `arm_subscription_plan_type` != %s ", 'free', 'paid_infinite'));
-
-						if (!empty($all_plans)) {
-							foreach ($all_plans as $plan) {
-								$planId = $plan->arm_subscription_plan_id;
-								$planArray[] = $planId;
-							}
-						}
-					} else {
-						$planArray = $message_plans;
-					}
-
-					if (!empty($planArray)) {
-						foreach ($planArray as $plan_id) {
-							$plan_name = $arm_subscription_plans->arm_get_plan_name_by_id($plan_id);
-							$args = array(
-								'meta_query' => array(
-									'relation' => 'AND',
-									array(
-										'key' => 'arm_user_plan_ids',
-										'value' => '',
-										'compare' => '!='
-									),
-									array(
-										'key' => 'arm_user_plan_ids',
-										'value' => 'a:0:{}',
-										'compare' => '!='
-									),
-								)
-							);
-							$users = get_users($args);
-							if (empty($users)) {
-								continue;
-							}
-							foreach ($users as $usr) {
-								$user_plan_ids = get_user_meta($usr->ID, 'arm_user_plan_ids', true);
-								if (!empty($user_plan_ids) && is_array($user_plan_ids)) {
-									if (in_array($plan_id, $user_plan_ids)) {
-										$planData = get_user_meta($usr->ID, 'arm_user_plan_' . $plan_id, true);
-										if (!empty($planData)) {
-											$expireTime = $planData['arm_expire_plan'];
-											if (!empty($expireTime)) {
-												if ($expireTime > $now && $expireTime <= $endtime_end) {
-													$memberStatus = arm_get_member_status($usr->ID);
-													$payment_mode = $planData['arm_payment_mode'];
-													$alreadysentmsgs = $planData['arm_sent_msgs'];
-													$alreadysentmsgs = (!empty($alreadysentmsgs)) ? $alreadysentmsgs : array();
-
-													if (!in_array('before_expire_' . $message->arm_message_id, $alreadysentmsgs)) {
-														$subject = $arm_manage_communication->arm_filter_communication_content($message->arm_message_subject, $usr->ID, $plan_id);
-														$mailcontent = $arm_manage_communication->arm_filter_communication_content($message->arm_message_content, $usr->ID, $plan_id);
-														$send_one_copy_to_admin = $message->arm_message_send_copy_to_admin;
-														$send_diff_copy_to_admin = $message->arm_message_send_diff_msg_to_admin;
-														if ($message->arm_message_admin_message != '') {
-															$admin_content_description = $arm_manage_communication->arm_filter_communication_content($message->arm_message_admin_message, $usr->ID, $plan_id);
-														} else {
-															$admin_content_description = '';
-														}
-
-														$notify = $arm_global_settings->arm_wp_mail('', $usr->data->user_email, $subject, $mailcontent);
-														$send_mail = 0;
-														if ($send_one_copy_to_admin == 1) {
-															if ($send_diff_copy_to_admin == 1) {
-																$send_mail = $arm_global_settings->arm_send_message_to_armember_admin_users('', $subject, $admin_content_description);
-															} else {
-																$send_mail = $arm_global_settings->arm_send_message_to_armember_admin_users('', $subject, $mailcontent);
-															}
-														}
-
-
-														if ($notify) {
-															// Update User meta for notification type
-															$alreadysentmsgs[$now] = 'before_expire_' . $message->arm_message_id;
-															$planData['arm_sent_msgs'] = $alreadysentmsgs;
-															update_user_meta($usr->ID, 'arm_user_plan_' . $plan_id, $planData);
-															$cron_msgs[$usr->ID] = esc_html__("Mail successfully sent to", 'armember-membership') . " " . $usr->ID . " " . esc_html__("for before expire membership.", 'armember-membership') . "({$plan_name})";
-														} else {
-															$cron_msgs[$usr->ID] = esc_html__("There is an error in sending mail to", 'armember-membership') . " " . $usr->ID . " " . esc_html__("for before expire membership.", 'armember-membership') . "({$plan_name})";
-														}
-
-														if ($send_mail) {
-															$cron_msgs['admin_mail_for_' . $usr->ID] = esc_html__("Mail successfully sent to admin for", 'armember-membership') . " " . $usr->ID . " " . esc_html__("for before expire membership.", 'armember-membership') . "({$plan_name})";
-														} else {
-															$cron_msgs['admin_mail_for_' . $usr->ID] = esc_html__("There is an error in sending mail to admin for", 'armember-membership') . " " . $usr->ID . " " . esc_html__("for before expire membership.", 'armember-membership') . "({$plan_name})";
-														}
-                                                        do_action('arm_general_log_entry', 'cron', 'expire subscription check plan', 'armember', 'user_id='.$usr->ID.', plan='.$plan_id.', expireTime='.$expireTime.', notify='.$notify.', message_id='.$message->arm_message_id);
-													} else {
-														$cron_msgs[$usr->ID] = esc_html__("Mail successfully sent to", 'armember-membership') . " " . $usr->ID . " " . esc_html__("for before expire membership.", 'armember-membership') . "({$plan_name})";
-													}
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				} // End Foreach Loop `($notifications as $message)`
-			} //End `(!empty($notifications))`
-			if (!empty($cron_msgs)) {
-				do_action('arm_cron_before_expire_subscription', $cron_msgs);
-			}
-		}
-
-		*/
-
-
 		/**
 		 * For Trial Period Finished on Today Process
 		 */
@@ -747,10 +620,10 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 			if ( ! empty( $trialUsers ) ) {
 				foreach ( $trialUsers as $usr ) {
 					$memberStatus = arm_get_member_status( $usr->ID );
-					$plan_ids     = get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
+					$plan_ids     = arm_get_user_meta( $usr->ID, 'arm_user_plan_ids', true );
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						foreach ( $plan_ids as $plan_id ) {
-							$planData = get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
+							$planData = arm_get_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, true );
 							if ( ! empty( $planData ) && is_array( $planData ) ) {
 								$is_plan_trial = $planData['arm_is_trial_plan'];
 								$expireTime    = $planData['arm_trial_end'];
@@ -763,12 +636,12 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 									if ( ! in_array( 'trial_finished', $alreadysentmsgs ) ) {
 
 										$planData['arm_is_trial_plan'] = 0;
-										update_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, $planData );
+										arm_update_user_meta( $usr->ID, 'arm_user_plan_' . $plan_id, $planData );
 
 									} else {
-										$cron_msgs[ $usr->ID ] = esc_html__( 'Mail successfully sent to', 'armember-membership' ) . ' ' . $usr->ID . ' ' . esc_html__( 'for trial period finished.', 'armember-membership' ) . "({$plan_name})";
+										$cron_msgs[ $usr->ID ] = esc_html__( 'Email sent successfully to', 'armember-membership' ) . ' ' . $usr->ID . ' ' . esc_html__( 'for the trial period has finished', 'armember-membership' ) . "({$plan_name})";
 									}
-									do_action('arm_general_log_entry', 'cron', 'trial finished email check email', 'armember', 'user_id='.$usr->ID.', plan='.$plan_id.', expireTime='.$expireTime.', msg='.$cron_msgs[$usr->ID]);
+									do_action('arm_general_log_entry', 'cron', 'trial finished email check email', 'armember', 'user_id='.$usr->ID.', plan='.$plan_id.', expireTime='.$expireTime.', msg='.( isset( $cron_msgs[ $usr->ID ] ) ? $cron_msgs[ $usr->ID ] : '' ));
 								}
 							}
 						}
@@ -861,7 +734,7 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
                     $resp = explode("|^^|", $armember_addons);
                     if ($resp[0] == 1) {
                         $myplugarr = array();
-                        $myplugarr = unserialize(base64_decode($resp[1]));
+                        $myplugarr = arm_maybe_unserialize(base64_decode($resp[1]));
                         $is_active = 0;
                     }
                 }
@@ -896,7 +769,7 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
                 }
 
                 $presetFormFields = get_option('arm_preset_form_fields', '');
-                $dbFormFields = maybe_unserialize($presetFormFields);
+                $dbFormFields = arm_maybe_unserialize($presetFormFields);
                 $armember_total_register_custom_fields = isset($dbFormFields['other']) ? count($dbFormFields['other']) : 0;
                 
                 $total_wp_users =  count_users();
@@ -935,177 +808,13 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
                 $response = wp_remote_post(
                     $url,
                     array(
-                    'timeout' => 500,
+                    'timeout' => 30,
                     'body'    => array( 'arm_anonymous_data' =>  wp_json_encode($armember_anonymous_data)),
                     )
                 );
             }
             
         }
-		/*
-		function arm_handle_renewal_reminder_of_subscription_func() {
-			global $wp, $wpdb, $ARMemberLite, $arm_global_settings, $arm_subscription_plans, $arm_manage_communication;
-			set_time_limit(0);
-			$now = current_time('timestamp');
-			$cron_msgs = array();
-			$notifications = $arm_manage_communication->arm_get_communication_messages_by('message_type', 'manual_subscription_reminder');
-			if (!empty($notifications)) {
-				foreach ($notifications as $message) {
-					$period_unit = $message->arm_message_period_unit;
-					$period_type = $message->arm_message_period_type;
-					$endtime = strtotime("+$period_unit Days", $now);
-					switch (strtolower($period_type)) {
-						case 'd':
-						case 'day':
-						case 'days':
-							$endtime = strtotime("+$period_unit Days", $now);
-							break;
-						case 'w':
-						case 'week':
-						case 'weeks':
-							$endtime = strtotime("+$period_unit Weeks", $now);
-							break;
-						case 'm':
-						case 'month':
-						case 'months':
-							$endtime = strtotime("+$period_unit Months", $now);
-							break;
-						case 'y':
-						case 'year':
-						case 'years':
-							$endtime = strtotime("+$period_unit Years", $now);
-							break;
-						default:
-							break;
-					}
-					$endtime_start = strtotime(date('Y-m-d 00:00:00', $endtime));
-					$endtime_end = strtotime(date('Y-m-d 23:59:59', $endtime));
-					$message_plans = (!empty($message->arm_message_subscription)) ? explode(',', $message->arm_message_subscription) : array();
-					$planArray = array();
-
-					if (empty($message_plans)) {
-						$table = $ARMemberLite->tbl_arm_subscription_plans;
-						$all_plans = $wpdb->get_results($wpdb->prepare("SELECT `arm_subscription_plan_id` FROM `{$table}` WHERE `arm_subscription_plan_type` != %s AND `arm_subscription_plan_type` != %s", 'free', 'paid_infinite'));
-						if (!empty($all_plans)) {
-							foreach ($all_plans as $plan) {
-								$plan_id = $plan->arm_subscription_plan_id;
-								$planArray[] = $plan_id;
-							}
-						}
-					} else {
-						$planArray = $message_plans;
-					}
-
-					if (!empty($planArray)) {
-						foreach ($planArray as $plan_id) {
-							$planObj = new ARM_Plan_Lite($plan_id);
-							if (!$planObj->is_recurring()) {
-								continue;
-							}
-							$this->arm_send_mail_for_subsciption_expire_reminder($message, $plan_id, $endtime_start, $endtime_end, $now);
-						}
-					}
-				}
-			}
-			if (!empty($cron_msgs)) {
-				do_action('arm_cron_before_send_renew_subscption', $cron_msgs);
-			}
-		}
-
-
-		function arm_send_mail_for_subsciption_expire_reminder($message, $plan_id, $endtime_start, $endtime_end, $now) {
-			global $wp, $wpdb, $ARMemberLite, $arm_manage_communication, $arm_global_settings, $arm_subscription_plans;
-			$plan_name = $arm_subscription_plans->arm_get_plan_name_by_id($plan_id);
-			$args = array(
-				'meta_query' => array(
-					'relation' => 'AND',
-					array(
-						'key' => 'arm_user_plan_ids',
-						'value' => '',
-						'compare' => '!='
-					),
-					array(
-						'key' => 'arm_user_plan_ids',
-						'value' => 'a:0:{}',
-						'compare' => '!='
-					),
-				)
-			);
-			$users = get_users($args);
-
-			if (!empty($users)) {
-				foreach ($users as $user) {
-					$memberStatus = arm_get_member_status($user->ID);
-					$plan_ids = get_user_meta($user->ID, 'arm_user_plan_ids', true);
-					if (!empty($plan_ids) && is_array($plan_ids)) {
-						foreach ($plan_ids as $plan_id) {
-							$planData = get_user_meta($user->ID, 'arm_user_plan_' . $plan_id, true);
-							if (!empty($planData)) {
-								$arm_next_due_payment = $planData['arm_next_due_payment'];
-								$payment_mode = $planData['arm_payment_mode'];
-								if ($payment_mode == 'auto_debit_subscription') {
-									continue;
-								}
-								if (!empty($arm_next_due_payment)) {
-									if ($arm_next_due_payment > $now && $arm_next_due_payment <= $endtime_end) {
-										$alreadysentmsgs = $planData['arm_sent_msgs'];
-										$alreadysentmsgs = (!empty($alreadysentmsgs)) ? $alreadysentmsgs : array();
-
-										$arm_user_complete_recurring_meta = $planData['arm_completed_recurring'];
-										$arm_user_complete_recurring = isset($arm_user_complete_recurring_meta) ? $arm_user_complete_recurring_meta : 0;
-
-										if (!in_array('manual_subscription_reminder_' . $message->arm_message_id . '_' . $arm_user_complete_recurring, $alreadysentmsgs)) {
-											$subject = $arm_manage_communication->arm_filter_communication_content($message->arm_message_subject, $user->ID, $plan_id);
-											$mailcontent = $arm_manage_communication->arm_filter_communication_content($message->arm_message_content, $user->ID, $plan_id);
-											$send_one_copy_to_admin = $arm_manage_communication->arm_filter_communication_content($message->arm_message_send_copy_to_admin, $user->ID, $plan_id);
-
-											$send_diff_copy_to_admin = $message->arm_message_send_diff_msg_to_admin;
-
-											if ($message->arm_message_admin_message != '') {
-												$admin_content_description = $arm_manage_communication->arm_filter_communication_content($message->arm_message_admin_message, $user->ID, $plan_id);
-											} else {
-												$admin_content_description = '';
-											}
-
-											$notify = $arm_global_settings->arm_wp_mail('', $user->data->user_email, $subject, $mailcontent);
-											$send_mail = 0;
-											if ($send_one_copy_to_admin == 1) {
-												if ($send_diff_copy_to_admin == 1) {
-													$send_mail = $arm_global_settings->arm_send_message_to_armember_admin_users('', $subject, $admin_content_description);
-												} else {
-													$send_mail = $arm_global_settings->arm_send_message_to_armember_admin_users('', $subject, $mailcontent);
-												}
-											}
-
-											if ($notify) {
-												// Update User meta for notification type
-												$alreadysentmsgs[$now] = 'manual_subscription_reminder_' . $message->arm_message_id . '_' . $arm_user_complete_recurring;
-												$planData['arm_sent_msgs'] = $alreadysentmsgs;
-												update_user_meta($user->ID, 'arm_user_plan_' . $plan_id, $planData);
-												$cron_msgs[$user->ID] = esc_html__("Mail successfully sent to", 'armember-membership') . " " . $user->ID . " " . esc_html__("for semi autoomatic subscription reminder.", 'armember-membership') . "({$plan_name})";
-											} else {
-												$cron_msgs[$user->ID] = esc_html__("There is an error in sending mail to", 'armember-membership') . " " . $user->ID . " " . esc_html__("for semi autoomatic subscription reminder.", 'armember-membership') . "({$plan_name})";
-											}
-
-											if ($send_mail) {
-												$cron_msgs['admin_mail_for_' . $user->ID] = esc_html__("Mail successfully sent to admin", 'armember-membership') . " for " . $user->ID . " " . esc_html__("for semi autoomatic subscription reminder.", 'armember-membership') . "({$plan_name})";
-											} else {
-												$cron_msgs['admin_mail_for_' . $user->ID] = esc_html__("There is an error in sending mail to admin", 'armember-membership') . " for " . $user->ID . " " . esc_html__("for semi autoomatic subscription reminder.", 'armember-membership') . "({$plan_name})";
-											}
-										} else {
-											$cron_msgs[$user->ID] = esc_html__("Mail successfully sent to", 'armember-membership') . " " . $user->ID . " " . esc_html__("for semi autoomatic subscription reminder.", 'armember-membership') . "({$plan_name})";
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-		*/
-
-
 
 		function arm_clear_cron( $name = '' ) {
 			global $ARMemberLite;
@@ -1125,7 +834,7 @@ if ( ! class_exists( 'ARM_crons_Lite' ) ) {
 				'arm_handle_trial_finished',
 				'arm_handle_failed_login_log_data_delete',
 			);
-			$cron_array[] = 'armember_lite_send_anonymous_data_cron_func';
+			$cron_array[] = 'armember_lite_send_anonymous_data_cron';
 
 			$cron_array = apply_filters( 'arm_filter_cron_hook_name_outside', $cron_array );
 

@@ -1,11 +1,11 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-global $arm_global_settings,$arm_member_forms,$wp,$wpdb,$ARMember;
+global $arm_global_settings,$arm_member_forms,$wp,$wpdb,$ARMember, $arm_members_activity;
 $all_global_settings = $arm_global_settings->arm_get_all_global_settings();
 $is_permalink = $arm_global_settings->is_permalink();
 $general_settings = $all_global_settings['general_settings'];
 $arm_html_content = '';
-
 if($section=='wp-admin'){
 
     $is_disabled = "";
@@ -53,7 +53,7 @@ if($section=='wp-admin'){
                 <br/>
                 <div class="arm_info_text_style arm_padding_0 arm_margin_top_12 arm_margin_0">('. esc_html__('EXPERIMENTAL', 'ARMember').') Change "/wp-admin" (e.g. panel, cp).</div>
                
-                <span class="arm_warning_text  arm_info_text arm-note-message --notice arm_margin_top_30 arm_margin_0 arm_font_size_13" style="color:#000000B2;" >'. esc_html__('Do Not change permalink structure to default in order to work this option. if you set permalink structure to default, You will need to DELETE or comment (//) line which start with', 'ARMember').': <code>define("ADMIN_COOKIE_PATH","...</code>   </span>';
+                <span class="arm_warning_text  arm_info_text arm-note-message --notice arm_margin_top_30 arm_margin_0 arm_font_size_13" style="color:#000000B2;" >'. esc_html__('Do not change the permalink structure to default in order for this option to work. If you set the permalink structure to default, you will need to DELETE or comment (//) the line which starts with', 'ARMember').': <code>define("ADMIN_COOKIE_PATH","...</code>   </span>';
 
                 $arm_get_hide_wp_admin_option = get_option('arm_hide_wp_amin_disable');
             if (!empty($arm_get_hide_wp_admin_option)) {
@@ -73,23 +73,78 @@ if($section=='wp-admin'){
 	$arm_html_content .= '</div>';
 }
 
-if($section == 'armember_styling'){
-    $is_arm_styling_disabled = ($general_settings['disable_wp_login_style'] == '1') ? 'checked' : '';
-    $arm_html_content = '<div class="arm_setting_content_spacing"></div> <div class=" form-field">
-    <div class="arm_setting_main_content">
-        <div class="arm_row_wrapper">
-            <div class="left_content">
-                <div class="arm_form_header_label arm-setting-hadding-label">'. esc_html__('Disable ARMember styling on wp-login page', 'ARMember').'</div>
-            </div>
-        <div class="arm-form-table-content">
-            <div class="armswitch arm_global_setting_switch arm_margin_0">
-                <input type="checkbox" id="disable_wp_login_style" '. $is_arm_styling_disabled .' value="1" class="armswitch_input" name="arm_general_settings[disable_wp_login_style]"/>
-                <label for="disable_wp_login_style" class="armswitch_label"></label>
-            </div>
-        </div>
-    </div>
-    </div>
-</div>';
+if ( $section == 'armember_styling' ) {
+	$is_arm_styling_disabled = ( $general_settings['disable_wp_login_style'] == '1' ) ? 'checked' : '';
+	$arm_custom_style_section      = ( $general_settings['disable_wp_login_style'] == '1' ) ? '' : 'hidden_section';
+    $wplogin_icon = ! empty( $general_settings['wplogin_icon'] ) ? $general_settings['wplogin_icon'] : MEMBERSHIPLITE_IMAGES_URL . '/login_img/logo.png';
+    $wplogin_icon_name = ! empty( $wplogin_icon ) ? basename( wp_parse_url( $wplogin_icon, PHP_URL_PATH ) ) : '';
+    $wplogin_color_theme = ! empty( $general_settings['wplogin_color_theme'] ) ? $general_settings['wplogin_color_theme'] : '#0077FF';
+    $wplogin_icon_meta_key = "avatar";
+    $arm_members_activity->session_for_file_handle($wplogin_icon_meta_key,$wplogin_icon);
+
+	$arm_html_content = '<div class="arm_setting_content_spacing"></div>
+		<div class="form-field">
+			<div class="arm_setting_main_content">
+				<div class="arm_row_wrapper">
+					<div class="left_content">
+						<div class="arm_form_header_label arm-setting-hadding-label">' . esc_html__( 'Enable ARMember styling on wp-login page', 'ARMember' ) . '</div>
+					</div>
+					<div class="arm-form-table-content">
+						<div class="armswitch arm_global_setting_switch arm_margin_0">
+							<input type="checkbox" id="disable_wp_login_style" ' . $is_arm_styling_disabled . ' value="1" class="armswitch_input" name="arm_general_settings[disable_wp_login_style]"/>
+							<label for="disable_wp_login_style" class="armswitch_label"></label>
+						</div>
+					</div>
+				</div>
+		<div class="arm_form_field_block arm_wp_login_custom_style_section ' . $arm_custom_style_section . '">
+			<div class="arm_content_border arm_margin_top_24"></div>
+			<div class="arm_row_wrapper">
+				<div class="left_content">
+					<div class="arm_form_header_label arm-setting-hadding-label arm_margin_top_24 arm_margin_bottom_20">
+						' . esc_html__( 'WordPress Login Page Customization', 'ARMember' ) . '
+					</div>
+				</div>
+			</div>
+			<div class="arm_wp_login_page_customization_section">
+				<div>
+					<label class="arm-form-table-label">' . esc_html__( 'Login Form Logo', 'ARMember' ) .'<i class="arm_helptip_icon armfa armfa-question-circle" title="'. esc_attr__("Recommended Logo Size 215X70 px", 'ARMember').'"></i></label>
+					<div>
+						<div class="arm_wplogin_icon_containe arm_margin_top_12">
+							<div class="arm_wplogin_popup_icon_wrapper ' . ( ! empty( $wplogin_icon ) ? 'hidden_section' : '' ) . '">
+								<span>' . esc_html__( 'Drop file here or click to select.', 'ARMember' ) . '</span>
+								<input type="file" class="arm_wplogin_icon" id="arm_wplogin_icon_input" data-arm_clicked="not" data-avatar-type="wplogin" data-arm_wplogin_popup_icon="wplogin" accept=".jpg,.jpeg,.png,.bmp">
+							</div>
+							<div class="arm_status_loader_img" id="arm_wplogin_icon_upload"></div>
+							<script type="text/javascript">
+								var ARM_WPLOGIN_LOGO_ERROR_MSG = "Invalid File";
+							</script>
+							<input type="hidden" class="arm_wplogin_icon_file_url" name="arm_general_settings[wplogin_icon]" value="' . esc_attr( $wplogin_icon ) . '">
+							<div class="arm_wplogin_icon_selected_img ' . ( empty( $wplogin_icon ) ? 'hidden_section' : '' ) . '">
+								<img src="' . esc_url( $wplogin_icon ) . '" class="' . ( empty( $wplogin_icon ) ? 'hidden_section' : '' ) . '">
+								<span class="arm_wplogin_file_name">' . esc_html( $wplogin_icon_name ) . '</span>
+							</div>
+							<div class="arm_remove_default_cover_photo_wrapper arm_wplogin_icon_remove ' . ( empty( $wplogin_icon ) ? 'hidden_section' : '' ) . '">
+								<img src="' . esc_url( MEMBERSHIPLITE_IMAGES_URL . '/delete.svg' ) . '" onmouseover="this.src=\'' . esc_url( MEMBERSHIPLITE_IMAGES_URL . '/delete_hover.svg' ) . '\'" onmouseout="this.src=\'' . esc_url( MEMBERSHIPLITE_IMAGES_URL . '/delete.svg' ) . '\'">
+							</div>
+						</div>
+					</div>
+				</div>
+					<div>
+						<label class="arm-form-table-label">' . esc_html__( 'Base Color', 'ARMember' ) . '</label>
+						<div>
+							<div class="arm_form_field_block arm_display_flex arm_wp_login_color_selector_container arm_margin_top_12">
+								<div class="arm_wp_login_color_selector_wrapperr arm_margin_right_0">
+									<label class="arm_colorpicker_label" style="background-color: ' . esc_attr( $wplogin_color_theme ) . '">
+										<input type="text" autocomplete="off" readonly id="arm_wp_login_color" name="arm_general_settings[wplogin_color_theme]" class="arm_colorpicker" value="' . esc_attr( $wplogin_color_theme ) . '">
+									</label>
+								</div>
+							</div>
+					</div>
+				</div>
+			</div>
+			</div>
+		</div>
+        </div>';
 }
 
 if($section == 'currency_decimal'){
@@ -188,7 +243,7 @@ if($section == 'gmail_section'){
                             <div class="arm_email_settings_content_text">';
                                 $arm_google_client_secret = (isset($all_email_settings['arm_google_client_secret'])) ? esc_attr($all_email_settings['arm_google_client_secret']) : '';
                                 $arm_html_content .= '<input type="text" id="arm_google_client_secret" class="arm_width_100_pct  arm_max_width_100_pct arm_margin_top_12" name="arm_google_client_secret" value="'.$arm_google_client_secret.'" />
-                                <span class="error arm_invalid" id="arm_google_client_secret_error" style="display: none;">'. esc_html__('Client Secret can not be left blank.', 'ARMember').'</span>
+                                <span class="error arm_invalid" id="arm_google_client_secret_error" style="display: none;">'. esc_html__('Client Secret cannot be left blank.', 'ARMember').'</span>
                             </div>
                         </div>
                     </div>
@@ -197,7 +252,7 @@ if($section == 'gmail_section'){
                             <div class="arm_email_settings_content_label">'. esc_html__('Authorized redirect URI','ARMember').'*</div>
                             <div class="arm_email_settings_content_text">';
                                 $arm_html_content .= '<input type="text" id="arm_google_auth_url" class="arm_width_100_pct  arm_max_width_100_pct arm_margin_top_12 " value="'. get_home_url().'?page=arm_gmailapi" name="arm_google_auth_url" readonly/>
-                                <span class="error arm_invalid" id="arm_google_auth_url_error" style="display: none;">'. esc_html__('Authorized redirect URL can not be left blank.', 'ARMember').'</span>
+                                <span class="error arm_invalid" id="arm_google_auth_url_error" style="display: none;">'. esc_html__('Authorized redirect URL cannot be left blank.', 'ARMember').'</span>
                             </div>
                         </div>
                         <div class="arm_form_field_block arm_mail_authentication_fields arm_min_width_550">
@@ -205,7 +260,7 @@ if($section == 'gmail_section'){
                             <div class="arm_email_settings_content_text">';
                                 $arm_google_auth_token = (isset($all_email_settings['arm_google_auth_token'])) ? esc_attr($all_email_settings['arm_google_auth_token']) : '';
                                 $arm_html_content .= '<input type="text" id="arm_google_auth_token" class="arm_width_100_pct  arm_max_width_100_pct arm_margin_top_12" value="'.$arm_google_auth_token.'" name="arm_google_auth_token" readonly/>
-                                <span class="error arm_invalid" id="arm_google_auth_token_error" style="display: none;">'. esc_html__('Authorized redirect URL can not be left blank.', 'ARMember').'</span>
+                                <span class="error arm_invalid" id="arm_google_auth_token_error" style="display: none;">'. esc_html__('Authorized redirect URL cannot be left blank.', 'ARMember').'</span>
                             </div>
                         </div>
                     </div>
@@ -242,8 +297,8 @@ if($section=='invoices_tax'){
         $tax_amount = isset($general_settings['tax_amount']) ? $general_settings['tax_amount'] : 0;
         $country_tax_default_val = isset($general_settings['arm_country_tax_default_val']) ? $general_settings['arm_country_tax_default_val'] : 0;
         $country_tax_field = isset($general_settings['country_tax_field']) ? $general_settings['country_tax_field'] : '';
-        $country_tax_selected_opts = (isset($general_settings['arm_tax_country_name']) && $country_tax_field != '') ? maybe_unserialize($general_settings['arm_tax_country_name']) : array('');
-        $country_tax_val_arr = (isset($general_settings['arm_country_tax_val']) && $country_tax_field != '') ? maybe_unserialize($general_settings['arm_country_tax_val']) : array('0');
+        $country_tax_selected_opts = (isset($general_settings['arm_tax_country_name']) && $country_tax_field != '') ? arm_maybe_unserialize($general_settings['arm_tax_country_name']) : array('');
+        $country_tax_val_arr = (isset($general_settings['arm_country_tax_val']) && $country_tax_field != '') ? arm_maybe_unserialize($general_settings['arm_country_tax_val']) : array('0');
         $total_selected_country = ($country_tax_field != '') ? count($country_tax_selected_opts) : 1;
         $country_tax_field_li = "<li data-label='".esc_html__('Select Country Field','ARMember')."' data-value=''>".esc_html__('Select Country Field', 'ARMember')."</li>";
         $country_tax_selected_field_opt_li = "<li data-label='".esc_html__('Select Country','ARMember')."' data-value=''>".esc_html__('Select Country', 'ARMember')."</li>";
@@ -267,7 +322,7 @@ if($section=='invoices_tax'){
                 if(!empty($form_field_arr)) {
                     $form_field_arr = array_column($form_field_arr, "arm_form_field_option");
                     foreach ($form_field_arr as $key => $value) {
-                        $arm_unsrlz_opts = maybe_unserialize($value);
+                        $arm_unsrlz_opts = arm_maybe_unserialize($value);
                         $country_tax_field_li .= "<li data-label='".$arm_unsrlz_opts['label']."' data-value='".$arm_unsrlz_opts['meta_key']."'>".$arm_unsrlz_opts['label']."</li>";
                         if($country_tax_field != '' && $country_tax_field == $arm_unsrlz_opts['meta_key'] && !empty($arm_unsrlz_opts['options'])) {
                             $country_tax_selected_field_opt_li = '';
@@ -297,7 +352,7 @@ if($section=='invoices_tax'){
             $country_tax_selected_opts = array('');
         }
         $is_tax_option_enabled = ($enable_tax == '1') ? 'checked' : '';
-        $arm_html_content = '<div id="sales_tax_sec" style="display:none;" class="arm_settings_section">
+        $arm_html_content = '<div id="sales_tax_sec">
         <div class="page_sub_title arm_margin_bottom_0">'. esc_html__('Sales Tax Settings','ARMember').'</div>
          <table class="form-table ">
         <div class="form-field arm_setting_main_content arm_margin_top_32">
@@ -463,7 +518,7 @@ if($section=='invoices_tax'){
 }
 if($section=='google_recaptcha'){
     $arm_html_content = '
-    <div id="google_recaptcha_sec" style="display:none;" class="arm_settings_section">
+    <div id="google_recaptcha_sec">
     <div class="page_sub_title arm_margin_bottom_0">'. esc_html__('Google reCAPTCHA Configuration', 'ARMember');
     $arm_recaptcha_tooltip = esc_html__("reCAPTCHA requires an API key, consisting of a 'site' and a 'private' key. You can sign up for a", 'ARMember').' <a href="https://www.google.com/recaptcha/admin" target="_blank">'.esc_html__('free reCAPTCHA key.', 'ARMember').'</a>';
         $arm_html_content .= '<i class="arm_helptip_icon armfa armfa-question-circle" title="'. htmlentities( $arm_recaptcha_tooltip ) .'" ></i>
@@ -594,22 +649,19 @@ if($section=='google_recaptcha'){
 
 if($section=='custom_css'){
     $arm_html_content .= '
-    <div class="page_sub_title arm_margin_bottom_0">'. esc_html__('Global CSS','ARMember').'
-    <i class="arm_helptip_icon armfa armfa-question-circle arm_fix_toltip" title="'. esc_html__("The css you have entered here, will be applied to all the frontend pages which contains ARMember short code.", 'ARMember').'"></i>
-    </div>
-     <div class="arm_setting_main_content arm_padding_0 arm_margin_top_32">
-    <table class="form-table arm_margin_bottom_32">
-        <div class="form-field">
+     <div class="arm_setting_main_content arm_padding_0 arm_margin_top_32 arm_margin_bottom_32">
+        <div class="form-field arm_width_100_pct">
             <div class="arm_row_wrapper arm_row_wrapper_padding_before">
                 <div class="left_content">
-                    <div class="arm-form-table-label arm_form_header_label arm-setting-hadding-label arm_margin_bottom_0 arm_width_100_pct">'. esc_html__('Custom CSS','ARMember').'</div>
+                    <div class="arm-form-table-label arm_form_header_label arm-setting-hadding-label arm_margin_bottom_0 arm_width_100_pct">'. esc_html__('Custom CSS(Global)','ARMember').'</div>
                 </div>
             </div>
             <div class="arm_content_border"></div>
-            <div class="arm-form-table-content arm_row_wrapper arm_row_wrapper_padding_after  arm_display_block ">
-                <div class="arm_custom_css">';
+            <div class="arm-form-table-content arm_row_wrapper arm_row_wrapper_padding_after arm_display_block">
+                    <label class="arm-form-table-label arm_margin_bottom_12">Custom CSS</label>    
+                    <div class="arm_custom_css_wrapper">';
                     $general_settings['global_custom_css'] = isset($general_settings['global_custom_css']) ? $general_settings['global_custom_css'] : '';
-                    $arm_html_content .= '<label class="arm-form-table-label arm_margin_bottom_12">Custom Css</label>
+                    $arm_html_content .= '
                     <textarea class="arm_codemirror_field" name="arm_general_settings[global_custom_css]" rows="9" cols="40">'. stripslashes_deep( esc_attr($general_settings['global_custom_css']) ).'</textarea>
                     <div class="arm-form-table-content arm_margin_top_12">
                         <span class="arm_global_setting_custom_css_eg">(e.g.)&nbsp;&nbsp; .arm_form_field_submit_button{color:#000000;}</span>
@@ -620,7 +672,7 @@ if($section=='custom_css'){
                 </div>
             </div>
         </div>
-    </table> </div>';
+</div>';
     $nonce = wp_create_nonce( 'arm_wp_nonce' );
     $arm_html_content .= '<input type="hidden" name="arm_wp_nonce" value = "'.$nonce.'"/>';
 }

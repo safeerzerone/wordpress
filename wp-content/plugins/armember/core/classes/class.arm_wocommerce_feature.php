@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_wocommerce_feature')) {
 
     class ARM_wocommerce_feature {
@@ -35,7 +37,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 add_action('woocommerce_process_product_meta', array($this, 'arm_woocommerce_process_armember_plan_tab_meta')); //3.0.2
 
                 /* To make cart empty when add To cart button clicked in Front-end */
-                add_filter('woocommerce_add_cart_item_data', array($this, 'arm_woocommerce_empty_then_add_to_cart'), 10, 3); //3.0.2 - 3.0.6
+                // add_filter('woocommerce_add_cart_item_data', array($this, 'arm_woocommerce_empty_then_add_to_cart'), 10, 3); //3.0.2 - 3.0.6
 
                 /* To remove Quantity change option in cart in Front-end */
                 add_filter('woocommerce_is_sold_individually', array($this, 'arm_woocommerce_remove_all_quantity_fields'), 10, 2); //3.0.2
@@ -93,17 +95,17 @@ if (!class_exists('ARM_wocommerce_feature')) {
             {
                 if(!empty($posted_data['first_name']) && !isset($posted_data['billing_first_name']) )
                 {
-                    update_user_meta($user_id,'billing_first_name',$posted_data['first_name']);
+                    arm_update_user_meta($user_id,'billing_first_name',$posted_data['first_name']);
                 }
 
                 if(!empty($posted_data['last_name']) && !isset($posted_data['billing_last_name']) )
                 {
-                    update_user_meta($user_id,'billing_last_name',$posted_data['last_name']);
+                    arm_update_user_meta($user_id,'billing_last_name',$posted_data['last_name']);
                 }
 
                 if(!empty($posted_data['user_email']) && !isset($posted_data['billing_email']) )
                 {
-                    update_user_meta($user_id,'billing_email',$posted_data['user_email']);
+                    arm_update_user_meta($user_id,'billing_email',$posted_data['user_email']);
                 }
             }
         }
@@ -129,31 +131,31 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         if(!empty($arm_plan_id)){
                             $arm_paid_post_meta_value[] = $arm_plan_id;
                             //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-                            $order->update_meta_data('arm_mapped_order_product_post', maybe_serialize($arm_paid_post_meta_value));
+                            $order->update_meta_data('arm_mapped_order_product_post', $arm_paid_post_meta_value);
 			    
-			    update_post_meta($order_id, 'arm_mapped_order_product_post', maybe_serialize($arm_paid_post_meta_value));
+                            update_post_meta($order_id, 'arm_mapped_order_product_post', $arm_paid_post_meta_value);
                         }
-                        $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                        $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                         $arm_selected_plan_cycle = $arm_entry_value['arm_selected_payment_cycle'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
                         $order->update_meta_data( 'arm_woo_payment_post_selected_cycle', $arm_selected_plan_cycle);
 			
-			update_post_meta($order_id, 'arm_woo_payment_post_selected_cycle', $arm_selected_plan_cycle);
+                        update_post_meta($order_id, 'arm_woo_payment_post_selected_cycle', $arm_selected_plan_cycle);
                     }
                     else
                     {
                         $arm_plan_id[] = $arm_entry_data['arm_plan_id'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-                        $order->update_meta_data('arm_mapped_order_product_plans', maybe_serialize($arm_plan_id));
+                        $order->update_meta_data('arm_mapped_order_product_plans', $arm_plan_id);
 			
-			update_post_meta($order_id, 'arm_mapped_order_product_plans', maybe_serialize($arm_plan_id));
+                        update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_plan_id);
 			
-                        $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                        $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                         $arm_selected_plan_cycle = $arm_entry_value['arm_selected_payment_cycle'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
                         $order->update_meta_data('arm_woo_payment_selected_cycle', $arm_selected_plan_cycle);
 			
-			update_post_meta($order_id, 'arm_woo_payment_selected_cycle', $arm_selected_plan_cycle);
+                        update_post_meta($order_id, 'arm_woo_payment_selected_cycle', $arm_selected_plan_cycle);
                     }
                     $order->save_meta_data();
                 }
@@ -174,7 +176,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 $arm_entry_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_value` LIKE %s ORDER BY arm_entry_id DESC",'%'.$arm_woocommerce_cart_key.'%'), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
                 if(!empty($arm_entry_data)){
 
-                    $arm_entry_values = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                    $arm_entry_values = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                     do_action('arm_woocommerce_add_woocommerce_meta_from_outside', $arm_entry_data, $order_id, $order, $arm_entry_values);
                     $order = wc_get_order($order_id);
                     if($arm_entry_data['arm_is_post_entry'] == 1 && !empty($arm_entry_data['arm_paid_post_id']))
@@ -185,11 +187,11 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         if(!empty($arm_plan_id)){
                             $arm_paid_post_meta_value[] = $arm_plan_id;
                             //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-                            $order->update_meta_data('arm_mapped_order_product_post', maybe_serialize($arm_paid_post_meta_value));
+                            $order->update_meta_data('arm_mapped_order_product_post', $arm_paid_post_meta_value);
                             
-                            update_post_meta($order_id, 'arm_mapped_order_product_post', maybe_serialize($arm_paid_post_meta_value));
+                            update_post_meta($order_id, 'arm_mapped_order_product_post', $arm_paid_post_meta_value);
                         }
-                        $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                        $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                         $arm_selected_plan_cycle = $arm_entry_value['arm_selected_payment_cycle'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
                         $order->update_meta_data( 'arm_woo_payment_post_selected_cycle', $arm_selected_plan_cycle);
@@ -200,11 +202,11 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     {
                         $arm_plan_id[] = $arm_entry_data['arm_plan_id'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-                        $order->update_meta_data('arm_mapped_order_product_plans', maybe_serialize($arm_plan_id));
+                        $order->update_meta_data('arm_mapped_order_product_plans', $arm_plan_id);
             
-                        update_post_meta($order_id, 'arm_mapped_order_product_plans', maybe_serialize($arm_plan_id));
+                        update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_plan_id);
 			
-                        $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                        $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                         $arm_selected_plan_cycle = $arm_entry_value['arm_selected_payment_cycle'];
                         //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
                         $order->update_meta_data('arm_woo_payment_selected_cycle', $arm_selected_plan_cycle);
@@ -227,14 +229,14 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 $arm_entry_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_value` LIKE %s ORDER BY arm_entry_id DESC",'%'.$cart_item_key.'%'), ARRAY_A);//phpcs:ignore --Reason $ARMember->tbl_arm_entries is  table name
                 if(!empty($arm_entry_data)){
                     $arm_entry_id = $arm_entry_data['arm_entry_id'];
-                    $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                    $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
                     $arm_entry_value['arm_woocommerce_gateway_cart_key'] = '';
                     unset($arm_entry_value['arm_woocommerce_gateway_cart_key']);
                     $arm_entry_value = maybe_serialize($arm_entry_value);
 
                     $arm_entry_update_data = array( 'arm_entry_value' => $arm_entry_value );
                     $arm_entry_update_where_condition = array( 'arm_entry_id' => $arm_entry_id );
-                    $arm_update_entry_data = $wpdb->update($ARMember->tbl_arm_entries, $arm_entry_update_data, $arm_entry_update_where_condition);
+                    $arm_update_entry_data = $wpdb->update($ARMember->tbl_arm_entries, $arm_entry_update_data, $arm_entry_update_where_condition); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is  table name
                 }
             }
         }
@@ -252,7 +254,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         if(!empty($arm_entry_data)){
                             $arm_entry_id = $arm_entry_data['arm_entry_id'];
                             $arm_plan_id = $arm_entry_data['arm_plan_id'];
-                            $arm_entry_value = maybe_unserialize($arm_entry_data['arm_entry_value']);
+                            $arm_entry_value = arm_maybe_unserialize($arm_entry_data['arm_entry_value']);
 
                             $arm_return_data = array();
                             $arm_return_data = apply_filters('arm_calculate_payment_gateway_submit_data', $arm_return_data, 'woocommerce', $payment_gateway_options, $arm_entry_value, $arm_entry_id);
@@ -286,7 +288,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
         function arm_setup_plans_create_product($setup_id, $db_data){
             global $wpdb, $ARMember, $woocommerce;
             if($this->isWocommerceFeature && is_plugin_active('woocommerce/woocommerce.php')){
-                $arm_setup_modules = maybe_unserialize($db_data['arm_setup_modules']);
+                $arm_setup_modules = arm_maybe_unserialize($db_data['arm_setup_modules']);
                 if(!empty($arm_setup_modules['modules']['gateways']) && in_array('woocommerce', $arm_setup_modules['modules']['gateways'])){
                     $arm_setup_plans = $arm_setup_modules['modules']['plans'];
 
@@ -367,103 +369,150 @@ if (!class_exists('ARM_wocommerce_feature')) {
         function arm2_payment_gateway_form_submit_action($payment_gateway, $payment_gateway_options, $posted_data, $entry_id = 0){
             global $wpdb, $ARMember, $woocommerce, $arm_global_settings, $arm_member_forms, $arm_payment_gateways;
             if($payment_gateway == "woocommerce" && $this->isWocommerceFeature && is_plugin_active('woocommerce/woocommerce.php')){
-                $arm_entry_id = $posted_data['arm_entry_id'];
-                $arm_plan_id = !empty($posted_data['subscription_plan']) ? $posted_data['subscription_plan'] : 0;
-                $arm_plan_obj = new ARM_Plan($arm_plan_id);
-                $arm_is_recurring = $arm_plan_obj->is_recurring();
-
-                $arm_product_id = 0;
-
-                $arm_product_id = $this->arm2_woo_product_find_product();
-
-                if(!empty($arm_product_id))
-                {
-                    $arm_post_status = get_post_status($arm_product_id);
-                    if($arm_post_status != "publish"){
-                        $arm_product_id = 0;
-                    }
-                
-                    //If user is not registered then first register and then starts session.
-                    //----------------------------------------------------
-                        $arm_user_id = 0;
-                        $arm_user_login = !empty($posted_data['user_login']) ? $posted_data['user_login'] : '';
-                        if(!empty($arm_user_login) && !username_exists($arm_user_login)){
-                            $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d",$arm_entry_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
-                            $entry_values = maybe_unserialize($entry_data['arm_entry_value']);
-                            if(!empty($entry_values['subscription_plan'])){
-                                unset($entry_values['subscription_plan']);
-                            }
-
-                            if(!empty($entry_values['_subscription_plan'])){
-                                unset($entry_values['_subscription_plan']);
-                            }
-                            $setup_id = $entry_values['setup_id'];
-                            $form_id = $entry_data['arm_form_id'];
-                            $armform = new ARM_Form('id', $form_id);
-                            if(in_array($armform->type, array('registration'))){
-                                $arm_user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform);
-                            }
-                        }else{
-                            if(is_user_logged_in()){
-                                $arm_user_id = get_current_user_id();
+                $arm_is_manual_selected = true;
+                $arm_is_manual_selected = apply_filters('arm_woo_is_manual_payment_gateway_selected', $arm_is_manual_selected, $payment_gateway, $posted_data);
+                if($arm_is_manual_selected){
+                    
+                    $arm_entry_id = $posted_data['arm_entry_id'];
+                    $arm_plan_id = !empty($posted_data['subscription_plan']) ? $posted_data['subscription_plan'] : 0;
+                    $arm_plan_obj = new ARM_Plan($arm_plan_id);
+                    $arm_is_recurring = $arm_plan_obj->is_recurring();
+    
+                    $arm_product_id = 0;
+    
+                    $arm_product_id = $this->arm2_woo_product_find_product();
+    
+                    if(!empty($arm_product_id))
+                    {
+                        $arm_post_status = get_post_status($arm_product_id);
+                        if($arm_post_status != "publish"){
+                            $arm_product_id = 0;
+                        }
+                    
+                        //If user is not registered then first register and then starts session.
+                        //----------------------------------------------------
+                            $arm_user_id = 0;
+                            $arm_user_login = !empty($posted_data['user_login']) ? $posted_data['user_login'] : '';
+                            if(!empty($arm_user_login) && !username_exists($arm_user_login)){
+                                $entry_data = $wpdb->get_row( $wpdb->prepare("SELECT `arm_entry_id`, `arm_entry_email`, `arm_entry_value`, `arm_form_id`, `arm_user_id`, `arm_plan_id` FROM `" . $ARMember->tbl_arm_entries . "` WHERE `arm_entry_id`=%d",$arm_entry_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                                $entry_values = arm_maybe_unserialize($entry_data['arm_entry_value']);
+                                if(!empty($entry_values['subscription_plan'])){
+                                    unset($entry_values['subscription_plan']);
+                                }
+    
+                                if(!empty($entry_values['_subscription_plan'])){
+                                    unset($entry_values['_subscription_plan']);
+                                }
+                                $setup_id = $entry_values['setup_id'];
+                                $form_id = $entry_data['arm_form_id'];
+                                $armform = new ARM_Form('id', $form_id);
+                                if(in_array($armform->type, array('registration'))){
+                                    $arm_hash_password_flag = 1;
+                                    $is_mail_sent = 1;
+                                    $arm_user_id = $arm_member_forms->arm_register_new_member($entry_values, $armform,'',$is_mail_sent,$arm_hash_password_flag);
+    
+                                    //remove password from entry value after registration
+    
+                                    $arm_entry_id = intval($arm_entry_id);
+                                    $arm_entry_val = arm_maybe_unserialize($entry_data['arm_entry_value']);
+                                    if(!empty($arm_entry_val['user_pass']) || !empty($arm_entry_val['repeat_pass']))
+                                    {
+                                        unset($arm_entry_val['user_pass']);
+                                        unset($arm_entry_val['repeat_pass']);
+                                    }
+                                    $arm_entry_detail = maybe_serialize($arm_entry_val);
+                                    $wpdb->update($ARMember->tbl_arm_entries,array('arm_entry_value' => $arm_entry_detail),array('arm_entry_id' => $arm_entry_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+    
+                                }
                             }else{
-                                $arm_user_obj = get_user_by('login', $arm_user_login);
-                                $arm_user_id = $arm_user_obj->ID;
+                                if(is_user_logged_in()){
+                                    $arm_user_id = get_current_user_id();
+                                }else{
+                                    $arm_user_obj = get_user_by('login', $arm_user_login);
+                                    $arm_user_id = $arm_user_obj->ID;
+                                }
+                            }
+                        //----------------------------------------------------
+    
+                        arm_update_user_meta($arm_user_id, 'arm_wooc_gateway_entry_id', $arm_entry_id);  
+    
+                        $wpdb->update($ARMember->tbl_arm_entries, array('arm_user_id' => $arm_user_id), array('arm_entry_id' => $arm_entry_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+    
+                        //If tax applied then store applied tax_amount for that entry id
+                        if(!empty($posted_data['arm_common_tax_amount'])){
+                            arm_update_user_meta($arm_user_id, 'arm_wooc_gateway_tax_'.$arm_entry_id, $posted_data['arm_common_tax_amount']);
+                        }
+    
+                        //If coupon applied then store applied coupon data for that entry id
+                        $arm_applied_coupon_code = !empty($posted_data['arm_coupon_code']) ? $posted_data['arm_coupon_code'] : '';
+                        if(!empty($arm_applied_coupon_code)){
+                            arm_update_user_meta($arm_user_id, 'arm_wooc_gateway_coupon_'.$arm_entry_id, $arm_applied_coupon_code);
+                        }
+    
+                        $arm_woo_empty_cart_flag = 1;
+                        $arm_woo_empty_cart_flag = apply_filters( 'arm_woocommerce_force_empty_cart_external', $arm_woo_empty_cart_flag);
+                        if( !empty($arm_woo_empty_cart_flag))
+                        {
+                            //After get product ID, now add product to woocommerce cart if not exist into cart
+                            $arm_woo_cart_contents = $woocommerce->cart->get_cart();
+                            if(!empty($arm_woo_cart_contents)){
+                                foreach($arm_woo_cart_contents as $arm_woo_existing_cart_key => $arm_woo_existing_cart_item){
+                                    if(!empty($arm_woo_existing_cart_item['product_id']) && intval($arm_woo_existing_cart_item['product_id']) === intval($arm_product_id)){
+                                        $woocommerce->cart->remove_cart_item($arm_woo_existing_cart_key);
+                                    }
+                                }
                             }
                         }
-                    //----------------------------------------------------
+                        $arm_woo_added_cart_key = $woocommerce->cart->add_to_cart($arm_product_id);
+                        wc_clear_notices();
+                        
+                        update_post_meta($arm_product_id, '_arm_woocommerce_membership_plan', intval($arm_plan_id));
+                        update_post_meta($arm_product_id, '_arm_woocommerce_membership_post', '');
+                        if(!empty($posted_data['arm_paid_post']))
+                        {
+                            update_post_meta($arm_product_id, '_arm_woocommerce_membership_post', esc_attr($arm_plan_id));
+                            update_post_meta($arm_product_id, '_arm_woocommerce_membership_plan', '');
+                        }
+                        if($arm_plan_obj->is_recurring()){
+                            update_post_meta($arm_product_id, '_arm_woocommerce_membership_plan_subscription_id', intval($posted_data['payment_cycle_'.$arm_plan_id]));
+                        }
 
-                    update_user_meta($arm_user_id, 'arm_wooc_gateway_entry_id', $arm_entry_id);  
-
-                    $wpdb->update($ARMember->tbl_arm_entries, array('arm_user_id' => $arm_user_id), array('arm_entry_id' => $arm_entry_id));
-
-                    //If tax applied then store applied tax_amount for that entry id
-                    if(!empty($posted_data['arm_common_tax_amount'])){
-                        update_user_meta($arm_user_id, 'arm_wooc_gateway_tax_'.$arm_entry_id, $posted_data['arm_common_tax_amount']);
+                        //Get cart Key for store into entries table.
+                        $arm_woocommerce_cart_obj = $woocommerce->cart->get_cart();
+                        $arm_woocommerce_cart_key = !empty($arm_woo_added_cart_key) ? $arm_woo_added_cart_key : '';
+                        foreach($arm_woocommerce_cart_obj as $arm_woo_key => $arm_woo_val){
+                            if(empty($arm_woo_added_cart_key))
+			    {
+			    	$arm_woocommerce_cart_key = $arm_woo_val['key'];
+			    }
+                        }
+    
+                        //Save woocommerce cart key in entry table
+                        $arm_get_entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($arm_entry_id);
+                        $arm_entry_value = arm_maybe_unserialize($arm_get_entry_data['arm_entry_value']);
+                        $arm_entry_value['arm_woocommerce_gateway_cart_key'] = $arm_woocommerce_cart_key;
+    
+                        $arm_entry_value = maybe_serialize($arm_entry_value);
+                        $arm_entry_update_data = array( 'arm_entry_value' => $arm_entry_value );
+                        $arm_entry_update_where_condition = array( 'arm_entry_id' => $arm_entry_id );
+                        $arm_update_entry_data = $wpdb->update($ARMember->tbl_arm_entries, $arm_entry_update_data, $arm_entry_update_where_condition); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+    
+                        //Get woocommerce checkout URL.
+                        $arm_woo_checkout_url = wc_get_checkout_url();
+    
+                        $arm_woo_redirect_checkout = '<script data-cfasync="false" type="text/javascript" language="javascript">window.location.href="' . $arm_woo_checkout_url . '";</script>';
+                        $return = array('status' => 'success', 'type' => 'redirect', 'message' => $arm_woo_redirect_checkout);
+                        echo json_encode($return);
+                        die;
                     }
-
-                    //If coupon applied then store applied coupon data for that entry id
-                    $arm_applied_coupon_code = !empty($posted_data['arm_coupon_code']) ? $posted_data['arm_coupon_code'] : '';
-                    if(!empty($arm_applied_coupon_code)){
-                        update_user_meta($arm_user_id, 'arm_wooc_gateway_coupon_'.$arm_entry_id, $arm_applied_coupon_code);
+                    else
+                    {
+                        $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Sorry, No Woocommerce product found for selected plan', 'ARMember');
+                        $err_msg = '<div class="arm_error_msg arm-df__fc--validation__wrap"><ul><li>' . $err_msg . '</li></ul></div>';
+                        $return = array('status' => 'error', 'type' => 'message', 'message' => $err_msg);
+                        echo json_encode($return);
+                        die;
                     }
-
-                    //After get product ID, now add product to woocommerce cart if not exist into cart
-                    $woocommerce->cart->empty_cart();
-                    $woocommerce->cart->add_to_cart($arm_product_id);
-
-                    //Get cart Key for store into entries table.
-                    $arm_woocommerce_cart_obj = $woocommerce->cart->get_cart();
-                    $arm_woocommerce_cart_key = '';
-                    foreach($arm_woocommerce_cart_obj as $arm_woo_key => $arm_woo_val){
-                        $arm_woocommerce_cart_key = $arm_woo_val['key'];
-                    }
-
-                    //Save woocommerce cart key in entry table
-                    $arm_get_entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($arm_entry_id);
-                    $arm_entry_value = maybe_unserialize($arm_get_entry_data['arm_entry_value']);
-                    $arm_entry_value['arm_woocommerce_gateway_cart_key'] = $arm_woocommerce_cart_key;
-
-                    $arm_entry_value = maybe_serialize($arm_entry_value);
-                    $arm_entry_update_data = array( 'arm_entry_value' => $arm_entry_value );
-                    $arm_entry_update_where_condition = array( 'arm_entry_id' => $arm_entry_id );
-                    $arm_update_entry_data = $wpdb->update($ARMember->tbl_arm_entries, $arm_entry_update_data, $arm_entry_update_where_condition);
-
-                    //Get woocommerce checkout URL.
-                    $arm_woo_checkout_url = wc_get_checkout_url();
-
-                    $arm_woo_redirect_checkout = '<script data-cfasync="false" type="text/javascript" language="javascript">window.location.href="' . $arm_woo_checkout_url . '";</script>';
-                    $return = array('status' => 'success', 'type' => 'redirect', 'message' => $arm_woo_redirect_checkout);
-                    echo json_encode($return);
-                    die;
-                }
-                else
-                {
-                    $err_msg = (!empty($err_msg)) ? $err_msg : esc_html__('Sorry, No Woocommerce product found for selected plan', 'ARMember');
-                    $err_msg = '<div class="arm_error_msg arm-df__fc--validation__wrap"><ul><li>' . $err_msg . '</li></ul></div>';
-                    $return = array('status' => 'error', 'type' => 'message', 'message' => $err_msg);
-                    echo json_encode($return);
-                    die;
                 }
             }
         }
@@ -472,14 +521,14 @@ if (!class_exists('ARM_wocommerce_feature')) {
             global $wp, $wpdb, $ARMember, $arm_access_rules;
 
             $arm_default_access_rules = $arm_access_rules->arm_get_default_access_rules();
-                        $arm_allow_content_listing = isset($arm_default_access_rules['arm_allow_content_listing']) ? $arm_default_access_rules['arm_allow_content_listing'] : 0;
+            $arm_allow_content_listing = isset($arm_default_access_rules['arm_allow_content_listing']) ? $arm_default_access_rules['arm_allow_content_listing'] : 0;
 
             if (!is_admin() && !current_user_can('administrator') && $arm_allow_content_listing != 1) {
                 if (is_user_logged_in()) {
                     $user_id = get_current_user_id();
-                    $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                    $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                     $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
-                    $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                    $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                     $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
                     if(!empty($current_user_plan) && is_array($current_user_plan)){
                         foreach($current_user_plan as $cp){
@@ -535,9 +584,9 @@ if (!class_exists('ARM_wocommerce_feature')) {
             if (!is_admin() && !current_user_can('administrator')) {
                 if (is_user_logged_in()) {
                     $user_id = get_current_user_id();
-                    $current_user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                    $current_user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                     $current_user_plan = !empty($current_user_plan) ? $current_user_plan : array(-2);
-                    $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                    $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                     $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids :  array(); 
                     if(!empty($current_user_plan) && is_array($current_user_plan)){
                         foreach($current_user_plan as $cp){
@@ -626,24 +675,24 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 'arm_plan_id' => $plan_id,
                 'arm_is_post_entry' => $arm_is_post_entry,
                 'arm_paid_post_id' => $arm_paid_post_id,
-                'arm_created_date' => date('Y-m-d H:i:s')
+                'arm_created_date' => current_time('mysql') //phpcs:ignore
             );
-            $new_entry_results = $wpdb->insert($ARMember->tbl_arm_entries, $new_entry);
+            $new_entry_results = $wpdb->insert($ARMember->tbl_arm_entries, $new_entry); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
         }
               
         function arm_enqueue_woocommerce_stylesheet()
         {
             global $post_type;
-            if((isset($_GET['post'])) || (isset($_GET['page']) && ($_GET['page'] == 'arm_feature_settings')) || (isset($_GET['post_type']) && $_GET['post_type'] == 'product' ))
+            if((isset($_GET['post'])) || (isset($_GET['page']) && ($_GET['page'] == 'arm_feature_settings')) || (isset($_GET['post_type']) && $_GET['post_type'] == 'product' )) //phpcs:ignore
             {
                 wp_enqueue_style('arm_woocommerce_css', MEMBERSHIP_URL . '/css/arm_woocommerce.css', array(), MEMBERSHIP_VERSION);
 
-                wp_enqueue_script('arm_woocommerce_js', MEMBERSHIP_URL . '/js/arm_woocommerce.js', array(), MEMBERSHIP_VERSION);
+                wp_enqueue_script('arm_woocommerce_js', MEMBERSHIP_URL . '/js/arm_woocommerce.js', array(), MEMBERSHIP_VERSION, false);
             }
         }
         
         function arm_woomcommerce_deactivation($plugin, $network_activation) {
-            if ($plugin == "woocommerce/woocommerce.php" && (!isset($_REQUEST['action']) || (!empty($_REQUEST['action']) && $_REQUEST['action']!='update-plugin')) ) {
+            if ($plugin == "woocommerce/woocommerce.php" && (!isset($_REQUEST['action']) || (!empty($_REQUEST['action']) && $_REQUEST['action']!='update-plugin')) ) { //phpcs:ignore
                 update_option('arm_is_woocommerce_feature', 0);
             }
         }
@@ -884,7 +933,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 }
             }
         }
-
+	/*
         function arm_woocommerce_empty_then_add_to_cart($cart_item_data, $product_id, $variation_id) {
             global $woocommerce, $is_multiple_membership_feature, $arm_pay_per_post_feature;
 
@@ -912,6 +961,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
             // Do nothing with the data and return
             return $cart_item_data;
         }
+	*/
 
         function arm_woocommerce_remove_all_quantity_fields($return, $product) {
             global $arm_pay_per_post_feature;
@@ -951,11 +1001,11 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 }
 
             }
-            $arm_mapped_product_plan_serialize = maybe_serialize($arm_mapped_product_plan);
+            
             //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-            $order->update_meta_data('arm_mapped_order_product_plans', $arm_mapped_product_plan_serialize);
+            $order->update_meta_data('arm_mapped_order_product_plans', $arm_mapped_product_plan);
 	    
-            update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_mapped_product_plan_serialize);
+            update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_mapped_product_plan);
 	    
             if($arm_pay_per_post_feature->isPayPerPostFeature)
             {
@@ -995,11 +1045,10 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 }
 
             }
-            $arm_mapped_product_plan_serialize = maybe_serialize($arm_mapped_product_plan);
             //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
-            $order->update_meta_data('arm_mapped_order_product_plans', $arm_mapped_product_plan_serialize);
+            $order->update_meta_data('arm_mapped_order_product_plans', $arm_mapped_product_plan);
 	    
-	    update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_mapped_product_plan_serialize);
+            update_post_meta($order_id, 'arm_mapped_order_product_plans', $arm_mapped_product_plan);
 	    
             if($arm_pay_per_post_feature->isPayPerPostFeature)
             {
@@ -1019,7 +1068,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 //Changed update_post_meta for order to $order->update_meta_data as per HPOS DB changes
                 $order->update_meta_data('arm_mapped_order_product_post', $arm_mapped_product_plan_serialize);
 		
-		update_post_meta($order_id, 'arm_mapped_order_product_post', $arm_mapped_product_plan_serialize);
+                update_post_meta($order_id, 'arm_mapped_order_product_post', $arm_mapped_product_plan_serialize);
             }
             $order->save_meta_data();
         }
@@ -1029,6 +1078,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
 
             $order = new WC_Order($order_id);
             $customer_id = $order->get_customer_id();
+
             if (!empty($customer_id) && sizeof($order->get_items()) > 0) {
 
                 $wc_product_amt_arr = array();
@@ -1067,7 +1117,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 {
                     $arm_mapped_product_plans_serialized = $order->get_meta('arm_mapped_order_product_plans');
                 }
-                $arm_mapped_product_plans = maybe_unserialize($arm_mapped_product_plans_serialized);
+                $arm_mapped_product_plans = arm_maybe_unserialize($arm_mapped_product_plans_serialized);
 		
                 $member_user_id = $order->get_customer_id();
                 $member_email = $order->get_billing_email();
@@ -1083,6 +1133,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 
                 if(!empty($arm_mapped_product_plans))
                 {
+                    do_action('arm_payment_log_entry', 'woocommerce', 'order'.$order_id.' Maaped product plans', 'armember', $arm_mapped_product_plans, $arm_debug_payment_log_id);
                 
                     $arm_mapped_product_plans_arr = array();
                     if(!$is_multiple_membership_feature->isMultipleMembershipFeature) {
@@ -1091,6 +1142,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         $arm_mapped_product_plans_arr = $arm_mapped_product_plans;
                     }
                     $user_id = $member_user_id;
+                    do_action('arm_payment_log_entry', 'woocommerce', 'order'.$order_id.' Maaped product plans arr', 'armember', $arm_mapped_product_plans_arr, $arm_debug_payment_log_id);
                     foreach ($arm_mapped_product_plans_arr as $arm_mapped_product_plan) 
                     {
                         
@@ -1106,7 +1158,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         }
                         
 
-                        $is_order_completed_alreay = get_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, true);
+                        $is_order_completed_alreay = arm_get_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, true);
 
                         if (isset($is_order_completed_alreay) && !empty($is_order_completed_alreay) && $is_order_completed_alreay == 'yes')
                         {
@@ -1114,13 +1166,25 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         }
                         
                         $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
+                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                         $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                         
+                        $arm_wooc_entry_id = arm_get_user_meta($user_id, 'arm_wooc_gateway_entry_id', true);
+                        if(!empty($arm_wooc_entry_id))
+                        {
+                            $arm_payment_gateways->arm_get_entry_data_by_id($arm_wooc_entry_id);
+                        }
+
                         if($new_plan->is_recurring())
                         {
-                            $userPlanData['arm_payment_mode'] = 'manual_subscription';
+                            $arm_entry_id = arm_get_user_meta($user_id, 'arm_wooc_gateway_entry_id', true);
+                            $arm_entry_values = $wpdb->prepare("SELECT arm_entry_value FROM `" . $ARMember->tbl_arm_entries . "` WHERE arm_entry_id = %d", $arm_entry_id); //phpcs:ignore --Reason $ARMember->tbl_arm_entries is a table name
+                            $arm_entry_values = $wpdb->get_var($arm_entry_values); //phpcs:ignore
+                            
+                            $arm_entry_values = arm_maybe_unserialize($arm_entry_values);
+                            $userPlanData['arm_payment_mode'] = isset($arm_entry_values['arm_selected_payment_mode']) ? $arm_entry_values['arm_selected_payment_mode'] : 'manual_subscription';
+
                             $items = $order->get_items();
                             $product_id = array();
                             foreach ($items as $item) {
@@ -1151,75 +1215,75 @@ if (!class_exists('ARM_wocommerce_feature')) {
                             $userPlanData['arm_payment_cycle'] = $woo_sel_pro_plan_cycle;
                         }
                         
-                            $is_update_plan = true;
-                            $arm_last_payment_status = $wpdb->get_var($wpdb->prepare("SELECT `arm_transaction_status` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_user_id`=%d AND `arm_plan_id`=%d AND `arm_created_date`<=%s ORDER BY `arm_log_id` DESC LIMIT 0,1", $user_id, $entry_plan, current_time('mysql'))); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
-                            
-                            if(!$is_multiple_membership_feature->isMultipleMembershipFeature){
-                                $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
-                                $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array();
-                                $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
-                                $old_plan_data = get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true); 
-                                $old_plan_data = !empty($old_plan_data) ? $old_plan_data : array();
-                                $old_plan_data = shortcode_atts($defaultPlanData, $old_plan_data);
-                                $oldPlanDetail = $old_plan_data['arm_current_plan_detail'];
-                                if (!empty($oldPlanDetail)) {
-                                    $old_plan = new ARM_Plan(0);
-                                    $old_plan->init((object) $oldPlanDetail);
-                                } else {
-                                    $old_plan = new ARM_Plan($old_plan_id);
-                                }
+                        $is_update_plan = true;
+                        $arm_last_payment_status = $wpdb->get_var($wpdb->prepare("SELECT `arm_transaction_status` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_user_id`=%d AND `arm_plan_id`=%d AND `arm_created_date`<=%s ORDER BY `arm_log_id` DESC LIMIT 0,1", $user_id, $entry_plan, current_time('mysql'))); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
+                        
+                        if(!$is_multiple_membership_feature->isMultipleMembershipFeature){
+                            $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array();
+                            $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
+                            $old_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true); 
+                            $old_plan_data = !empty($old_plan_data) ? $old_plan_data : array();
+                            $old_plan_data = shortcode_atts($defaultPlanData, $old_plan_data);
+                            $oldPlanDetail = $old_plan_data['arm_current_plan_detail'];
+                            if (!empty($oldPlanDetail)) {
+                                $old_plan = new ARM_Plan(0);
+                                $old_plan->init((object) $oldPlanDetail);
+                            } else {
+                                $old_plan = new ARM_Plan($old_plan_id);
+                            }
 
-                                if ($old_plan->exists()) {  
-                                    if ($old_plan->is_lifetime() || $old_plan->is_free() || ($old_plan->is_recurring() && $new_plan->is_recurring())) {
-                                            $is_update_plan = true;
-                                    } 
-                                    else {
-                                        $change_act = 'immediate';
-                                        if ($old_plan->enable_upgrade_downgrade_action == 1) {
-                                            if (!empty($old_plan->downgrade_plans) && in_array($new_plan->ID, $old_plan->downgrade_plans)) {
-                                                $change_act = $old_plan->downgrade_action;
-                                            }
-                                            if (!empty($old_plan->upgrade_plans) && in_array($new_plan->ID, $old_plan->upgrade_plans)) {
-                                                $change_act = $old_plan->upgrade_action;
-                                            }
-                                            $change_act = apply_filters( 'arm_update_upgrade_downgrade_action_external', $change_act  );
+                            if ($old_plan->exists()) {  
+                                if ($old_plan->is_lifetime() || $old_plan->is_free() || ($old_plan->is_recurring() && $new_plan->is_recurring())) {
+                                        $is_update_plan = true;
+                                } 
+                                else {
+                                    $change_act = 'immediate';
+                                    if ($old_plan->enable_upgrade_downgrade_action == 1) {
+                                        if (!empty($old_plan->downgrade_plans) && in_array($new_plan->ID, $old_plan->downgrade_plans)) {
+                                            $change_act = $old_plan->downgrade_action;
                                         }
-                                        $subscr_effective = $old_plan_data['arm_expire_plan'];
-                                        if ($change_act == 'on_expire' && !empty($subscr_effective)) {
-                                            $is_update_plan = false;
-                                            $old_plan_data['arm_subscr_effective'] = $subscr_effective;
-                                            $old_plan_data['arm_change_plan_to'] = $entry_plan;
-                                            update_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, $old_plan_data);
+                                        if (!empty($old_plan->upgrade_plans) && in_array($new_plan->ID, $old_plan->upgrade_plans)) {
+                                            $change_act = $old_plan->upgrade_action;
                                         }
+                                        $change_act = apply_filters( 'arm_update_upgrade_downgrade_action_external', $change_act  );
+                                    }
+                                    $subscr_effective = $old_plan_data['arm_expire_plan'];
+                                    if ($change_act == 'on_expire' && !empty($subscr_effective)) {
+                                        $is_update_plan = false;
+                                        $old_plan_data['arm_subscr_effective'] = $subscr_effective;
+                                        $old_plan_data['arm_change_plan_to'] = $entry_plan;
+                                        arm_update_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, $old_plan_data);
                                     }
                                 }
                             }
+                        }
+                        
+                        $userPlanData['arm_user_gateway'] = 'woocommerce';
+
+                        arm_update_user_meta($user_id,'arm_user_plan_'.$entry_plan, $userPlanData);
+
+                        if ($is_update_plan && (!$new_plan->isPaidPost)) {
                             
-                            $userPlanData['arm_user_gateway'] = 'woocommerce';
-
-
-                            update_user_meta($user_id,'arm_user_plan_'.$entry_plan, $userPlanData);
-                            if ($is_update_plan && (!$new_plan->isPaidPost)) {
-                                
-                                $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
-                            } else {
-                                if(!$is_multiple_membership_feature->isMultipleMembershipFeature && (!$new_plan->isPaidPost)){
-                                    $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
-                                }
-                                else{
-                                    $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'new_subscription');
-                                }
+                            $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', true, $arm_last_payment_status);
+                        } else {
+                            if(!$is_multiple_membership_feature->isMultipleMembershipFeature && (!$new_plan->isPaidPost)){
+                                $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'change_subscription');
                             }
+                            else{
+                                $arm_subscription_plans->arm_add_membership_history($user_id, $entry_plan, 'new_subscription');
+                            }
+                        }
 
                        
-                        update_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, 'yes');
+                        arm_update_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, 'yes');
                         
                         $entry_tbl = $ARMember->tbl_arm_entries;
                         $user_email = $member_email;
                         $entry_id = $wpdb->get_row( $wpdb->prepare( 'SELECT arm_entry_id FROM '.$entry_tbl.' WHERE arm_entry_email = %s and arm_name = %s and arm_form_id = %d order by arm_entry_id desc', $user_email, 'woocommerce', $order_id ), ARRAY_A ); //phpcs:ignore --Reason $entry_tbl is a table name
                         if(is_array($entry_id) && !empty($entry_id))
                         {
-                            update_user_meta($user_id, 'arm_entry_id', $entry_id['arm_entry_id']);
+                            arm_update_user_meta($user_id, 'arm_entry_id', $entry_id['arm_entry_id']);
                         }
                         
                         $arm_debug_log_data = array(
@@ -1279,13 +1343,13 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     }
                 }
 		
-		$arm_mapped_product_plans_serialized = get_post_meta($order_id, 'arm_mapped_order_product_post', true);
-		if(empty($arm_mapped_product_plans_serialized))
-		{
+                $arm_mapped_product_plans_serialized = get_post_meta($order_id, 'arm_mapped_order_product_post', true);
+                if(empty($arm_mapped_product_plans_serialized))
+                {
                 	//Changed get_post_meta for order to $order->get_meta as per HPOS DB changes
 	                $arm_mapped_product_plans_serialized = $order->get_meta('arm_mapped_order_product_post');
-		}
-                $arm_mapped_product_plans = maybe_unserialize($arm_mapped_product_plans_serialized);
+                }
+                $arm_mapped_product_plans = arm_maybe_unserialize($arm_mapped_product_plans_serialized);
                 $member_user_id = $order->get_customer_id();
                 $member_email = $order->get_billing_email();
 
@@ -1322,7 +1386,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         $plan_type = 'one_time';
                     }
                     
-                    $is_order_completed_alreay = get_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, true);
+                    $is_order_completed_alreay = arm_get_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, true);
 
                     if (isset($is_order_completed_alreay) && !empty($is_order_completed_alreay) && $is_order_completed_alreay == 'yes')
                     {
@@ -1330,7 +1394,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     }
                     
                     $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
+                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$entry_plan, true);
                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                     $userPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                     
@@ -1344,11 +1408,11 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         }
 
                         $woo_sel_pro_plan_cycle = 0;
-			$arm_get_plan_selected_cycle = get_post_meta($order_id, 'arm_woo_payment_post_selected_cycle', true);
-			if(empty($arm_get_plan_selected_cycle))
-			{
+                        $arm_get_plan_selected_cycle = get_post_meta($order_id, 'arm_woo_payment_post_selected_cycle', true);
+                        if(empty($arm_get_plan_selected_cycle))
+                        {
                         	$arm_get_plan_selected_cycle = $order->get_meta('arm_woo_payment_post_selected_cycle');
-			}
+                        }
                         if($arm_get_plan_selected_cycle != ""){
                             //If payment done with woocommerce payment gateway then get selected payment cycle from order meta for paid post.
                             $woo_sel_pro_plan_cycle = $arm_get_plan_selected_cycle;
@@ -1370,10 +1434,10 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     $is_update_plan = true;
                     $arm_last_payment_status = $wpdb->get_var($wpdb->prepare("SELECT `arm_transaction_status` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE `arm_user_id`=%d AND `arm_plan_id`=%d AND `arm_created_date`<=%s ORDER BY `arm_log_id` DESC LIMIT 0,1", $user_id, $entry_plan, current_time('mysql'))); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
 
-                    $old_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                    $old_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                     $old_plan_ids = !empty($old_plan_ids) ? $old_plan_ids : array();
                     $old_plan_id = isset($old_plan_ids[0]) ? $old_plan_ids[0] : 0;
-                    $old_plan_data = get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true); 
+                    $old_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, true); 
                     $old_plan_data = !empty($old_plan_data) ? $old_plan_data : array();
                     $old_plan_data = shortcode_atts($defaultPlanData, $old_plan_data);
                     $oldPlanDetail = $old_plan_data['arm_current_plan_detail'];
@@ -1404,14 +1468,14 @@ if (!class_exists('ARM_wocommerce_feature')) {
                                 $is_update_plan = false;
                                 $old_plan_data['arm_subscr_effective'] = $subscr_effective;
                                 $old_plan_data['arm_change_plan_to'] = $entry_plan;
-                                update_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, $old_plan_data);
+                                arm_update_user_meta($user_id, 'arm_user_plan_'.$old_plan_id, $old_plan_data);
                             }
                         }
                     }
                     
                     $userPlanData['arm_user_gateway'] = 'woocommerce';
 
-                    update_user_meta($user_id,'arm_user_plan_'.$entry_plan, $userPlanData);
+                    arm_update_user_meta($user_id,'arm_user_plan_'.$entry_plan, $userPlanData);
                     if ($is_update_plan) 
                     {    
                         $arm_subscription_plans->arm_update_user_subscription($user_id, $entry_plan, '', false, $arm_last_payment_status);
@@ -1422,13 +1486,13 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     }
 
                    
-                    update_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, 'yes');
+                    arm_update_user_meta($user_id, 'arm_order_completed_'.$entry_plan.'_' . $order_id, 'yes');
                     
                     $entry_id = '0';
                     $entry_tbl = $ARMember->tbl_arm_entries;
                     $user_email = $member_email;
                     $entry_id = $wpdb->get_row( $wpdb->prepare( 'SELECT arm_entry_id FROM '.$entry_tbl.' WHERE arm_entry_email = %s and arm_name = %s and arm_form_id = %d order by arm_entry_id desc', $user_email, 'woocommerce', $order_id ), ARRAY_A ); //phpcs:ignore --Reason $entry_tbl is a table name
-                    update_user_meta($user_id, 'arm_entry_id', $entry_id['arm_entry_id']);
+                    arm_update_user_meta($user_id, 'arm_entry_id', $entry_id['arm_entry_id']);
                     
                     $arm_debug_log_data = array(
                         'userid' => $user_id,
@@ -1457,7 +1521,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
             if (!empty($member_user_id) && sizeof($order->get_items()) > 0) 
             {
                 $arm_mapped_product_plans_serialized = get_post_meta($order_id, 'arm_mapped_order_product_plans', true);
-                $arm_mapped_product_plans = maybe_unserialize($arm_mapped_product_plans_serialized);
+                $arm_mapped_product_plans = arm_maybe_unserialize($arm_mapped_product_plans_serialized);
                 
                 $user_id = $member_user_id;
                 
@@ -1474,20 +1538,20 @@ if (!class_exists('ARM_wocommerce_feature')) {
                     {
                         $plan_id = $arm_mapped_product_plan;
                         
-                        $is_order_completed_alreay = get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, true);
+                        $is_order_completed_alreay = arm_get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, true);
                         if (!isset($is_order_completed_alreay) || empty($is_order_completed_alreay) || $is_order_completed_alreay != 'yes')
                         {
                             continue;
                         }
                         
-                        $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                        $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                         $user_plans = !empty($user_plans) ? $user_plans : array();
                         if(!in_array($plan_id, $user_plans)){
                             continue;
                         }
 
                         $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                        $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                        $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                         $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                         $PlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                         
@@ -1506,10 +1570,10 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         {    
                             $cancel_plan_action = isset($plan->options['cancel_plan_action']) ? $plan->options['cancel_plan_action'] : 'immediate';
                             $PlanData['arm_cencelled_plan'] = 'yes';
-                            update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $PlanData);
+                            arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $PlanData);
                             if (($plan->is_paid() && !$plan->is_lifetime() && $plan->is_recurring()) || ( $plan->is_paid() || $plan->is_lifetime() || $plan->is_free() )) {
                                  
-                                get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, '');
+                                arm_get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, '');
                                 if ($cancel_plan_action == 'immediate') 
                                 {
                                     //Update Last Subscriptions Log Detail
@@ -1530,7 +1594,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 if($arm_pay_per_post_feature->isPayPerPostFeature)
                 {
                     $arm_mapped_product_posts_serialized = get_post_meta($order_id, 'arm_mapped_order_product_post', true);
-                    $arm_mapped_product_posts = maybe_unserialize($arm_mapped_product_posts_serialized);
+                    $arm_mapped_product_posts = arm_maybe_unserialize($arm_mapped_product_posts_serialized);
                     
                     if(!empty($arm_mapped_product_posts)) 
                     {
@@ -1541,20 +1605,20 @@ if (!class_exists('ARM_wocommerce_feature')) {
                         {
                             $plan_id = $arm_mapped_product_plan;
                             
-                            $is_order_completed_alreay = get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, true);
+                            $is_order_completed_alreay = arm_get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, true);
                             if (!isset($is_order_completed_alreay) || empty($is_order_completed_alreay) || $is_order_completed_alreay != 'yes')
                             {
                                 continue;
                             }
                             
-                            $user_plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $user_plans = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             $user_plans = !empty($user_plans) ? $user_plans : array();
                             if(!in_array($plan_id, $user_plans)){
                                 continue;
                             }
 
                             $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                            $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                            $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                             $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                             $PlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                             
@@ -1573,10 +1637,10 @@ if (!class_exists('ARM_wocommerce_feature')) {
                             {    
                                 $cancel_plan_action = isset($plan->options['cancel_plan_action']) ? $plan->options['cancel_plan_action'] : 'immediate';
                                 $PlanData['arm_cencelled_plan'] = 'yes';
-                                update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $PlanData);
+                                arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $PlanData);
                                 if (($plan->is_paid() && !$plan->is_lifetime() && $plan->is_recurring()) || ( $plan->is_paid() || $plan->is_lifetime() || $plan->is_free() )) 
                                 {     
-                                    get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, '');
+                                    arm_get_user_meta($user_id, 'arm_order_completed_'.$plan_id.'_' . $order_id, '');
                                     if ($cancel_plan_action == 'immediate') 
                                     {
                                         //Update Last Subscriptions Log Detail
@@ -1613,13 +1677,24 @@ if (!class_exists('ARM_wocommerce_feature')) {
 
             do_action('arm_payment_log_entry', 'woocommerce', 'Woo payment data get order '.$order_id.' ', 'armember', $order, $arm_debug_payment_log_id);
 
-            $arm_entry_id = get_user_meta($user_id, 'arm_wooc_gateway_entry_id', true);
-            $arm_tax_percentage = get_user_meta($user_id, 'arm_wooc_gateway_tax_'.$arm_entry_id, true);
-            $arm_coupon_code = get_user_meta($user_id, 'arm_wooc_gateway_coupon_'.$arm_entry_id, true);
+            $arm_entry_id = arm_get_user_meta($user_id, 'arm_wooc_gateway_entry_id', true);
+            $arm_tax_percentage = arm_get_user_meta($user_id, 'arm_wooc_gateway_tax_'.$arm_entry_id, true);
+            $arm_coupon_code = arm_get_user_meta($user_id, 'arm_wooc_gateway_coupon_'.$arm_entry_id, true);
 
             $arm_extra_vars = array();
 
             if(!empty($arm_tax_percentage)){
+
+                // Old WooCommerce and New WooCommerce compatible
+                if ( function_exists('wc_get_order') ) {
+                    $order = wc_get_order($order_id); // WooCommerce 3.0+
+                } else {
+                    $order = new WC_Order($order_id); // Older WooCommerce
+                }
+
+                if ( ! $order ) {
+                    return;
+                }
                 $arm_plan = new ARM_Plan($plan_id);
                 $arm_plan_amount = $arm_plan->amount;
 
@@ -1644,7 +1719,7 @@ if (!class_exists('ARM_wocommerce_feature')) {
                 'arm_transaction_id' => $order_id,
                 'arm_transaction_payment_type' => $plan_type,
                 'arm_transaction_status' => 'success',
-                'arm_payment_date' => $order->order_date,
+                'arm_payment_date' => $order->get_date_created() ? $order->get_date_created()->date('Y-m-d H:i:s') : current_time('mysql'),
                 'arm_amount' => $product_or_order_amt,
                 'arm_currency' => $order->get_currency(),
                 'arm_coupon_code' => $arm_coupon_code,

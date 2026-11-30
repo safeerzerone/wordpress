@@ -1,7 +1,8 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 global $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings,$arm_members_badges,$arm_email_settings,$arm_manage_coupons;
 $active = 'arm_general_settings_tab_active';
-$b_action = isset($_REQUEST['action']) ? sanitize_text_field($_REQUEST['action']) : "manage_badges";
+$b_action = isset($_REQUEST['action']) ? sanitize_text_field($_REQUEST['action']) : "manage_badges"; //phpcs:ignore
 ?>
 <?php
 
@@ -18,19 +19,19 @@ $setact = $arm_members_activity->$check_sorting();
 					if($b_action == 'manage_badges') { 
 				?>
 					 	<div class="arm_add_new_item_box arm_margin_bottom_20" >			
-			            <a class="greensavebtn arm_add_new_badges_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add New Badge', 'ARMember') ?></span></a>
+			            <a class="greensavebtn arm_add_new_badges_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add New Badge', 'ARMember') ?></span></a>
 			         </div>
 	      	<?php 
 	      		} elseif ($b_action == 'manage_achievements') { 
 	      	?>
 		      		<div class="arm_add_new_item_box arm_margin_bottom_20" >            
-	            		<a class="greensavebtn arm_add_achievements_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add New Achievement', 'ARMember') ?></span></a>
+	            		<a class="greensavebtn arm_add_achievements_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add New Achievement', 'ARMember') ?></span></a>
 	        			</div>
 	      	<?php 
 	      		} elseif ($b_action == 'manage_user_achievements') { 
 	      	?>
 	      		  <div class="arm_add_new_item_box arm_margin_bottom_20" >			
-            			<a class="greensavebtn arm_add_user_badges_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add User Badges', 'ARMember');?></span></a>
+            			<a class="greensavebtn arm_add_user_badges_btn" href="javascript:void(0);" ><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add User Badges', 'ARMember');?></span></a>
         				</div>
         		<?php 
         			} 

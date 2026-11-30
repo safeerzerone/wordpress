@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_pay_per_post_feature')) {
 
@@ -16,13 +17,14 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             $is_paid_post_feature = get_option('arm_is_pay_per_post_feature', 0);
         	$this->isPayPerPostFeature = ($is_paid_post_feature == '1') ? true : false;
             $this->isPayPerPostFeatureLimit = ($arm_is_plan_limit_feature == '1') ? true : false;
-        	// add_action( 'wp_ajax_arm_install_plugin', array( $this, 'arm_plugin_install' ), 10 );
         
             if( $this->isPayPerPostFeature == true ){
 
                 add_action( 'arm_shortcode_add_other_tab_buttons',array( $this,'arm_paid_post_shortcode_add_tab_buttons' ) );
 
                 add_action( 'wp_ajax_get_paid_post_data', array( $this, 'arm_retrieve_paid_post_data' ) );
+
+                add_action( 'wp_ajax_get_paid_post_expand_grid', array( $this, 'arm_get_paid_post_expand_grid_func' ) );
 
                 add_action( 'wp_ajax_arm_get_paid_post_members_data', array( $this, 'arm_get_paid_post_members_data_func' ) );
 
@@ -79,8 +81,51 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 add_action('wp_ajax_arm_paid_post_pages_lists',array($this,'arm_paid_post_pages_lists_func'));
 		
-		add_filter('arm_paid_post_wrapper_popup_filter',array($this,'arm_paid_post_wrapper_popup_filter_func'),10,1);
+                add_filter('arm_paid_post_wrapper_popup_filter',array($this,'arm_paid_post_wrapper_popup_filter_func'),10,1);
+
+                add_filter('arm_view_member_membership_history_section_label',array($this,'arm_view_member_membership_history_section_label_func'),10,1);
+
+                add_filter('arm_front_end_panel_menu',array($this,'arm_add_paid_post_menu_in_front_end_panel'),10,1);
+
+                add_filter('arm_front_end_panel_content',array($this,'arm_paid_post_plan_list_in_member_panel'),10,1);
 	        }
+        }
+        function arm_paid_post_plan_list_in_member_panel($content){
+                $content = '<div class="arm-panel-detail-member_paid_posts arm-panel-detail" style="display:none;">
+                    <div class="arm-panel-content-header arm-panel-pading">
+                        <div class="arm-panel-tab-heading">'. esc_html__('Paid Posts','ARMember').'</div>
+                    </div>
+                    <div class="arm-panel-data-container arm-panel-table">';
+                            $content .= do_shortcode('[arm_purchased_paid_post_list title="" setup_id="2" display_renew_button="true" renew_text="'.esc_html__('Renew','ARMember').'" make_payment_text="'.esc_html__('Make Payment','ARMember').'" renew_css="" renew_hover_css="" display_cancel_button="true" cancel_text="'.esc_html__('Cancel','ARMember').'" cancel_css="" cancel_hover_css="" cancel_message="'.esc_html__('Your subscription has been cancelled.','ARMember').'" display_update_card_button="false" update_card_text="'.esc_html__('Update Card','ARMember').'" update_card_css="" update_card_hover_css="" per_page="8" message_no_record="'.esc_html__('No paid posts found.','ARMember').'"  membership_label="current_membership_is,current_membership_recurring_profile,current_membership_expired_on,current_membership_expand_on,action_button"  membership_value="'.esc_html__('Post Name','ARMember').','.esc_html__('Post Type','ARMember').','.esc_html__('Expires On','ARMember').',,'. esc_html__( 'Action Button', 'ARMember' ).'"]');
+                    $content .= '</div>
+                </div>
+                <div class="arm-panel-detail-member_paid_posts_transaction arm-panel-detail" style="display:none;">
+                    <div class="arm-panel-content-header arm-panel-pading">
+                        <div class="arm-panel-tab-heading">'. esc_html__('Paid Posts Transaction','ARMember').'</div>
+                    </div>
+                    <div class="arm-panel-data-container arm-panel-table">';
+                            $content .= do_shortcode('[arm_paid_post_member_transaction display_invoice_button="false" view_invoice_text="'.esc_html__('View Invoice','ARMember').'" view_invoice_css="" view_invoice_hover_css="" title="" per_page="8" message_no_record="'.esc_html__('No transactions found.','ARMember').'"  label="invoice_id,plan,transaction_status,arm_payment_expand"  value="'.esc_html__('Invoice ID','ARMember').','.esc_html__('Post Name','ARMember').','.esc_html__('Transaction Status','ARMember').',,"]');
+                    $content .= '</div>
+                </div>';
+            return $content;
+        }
+        function arm_add_paid_post_menu_in_front_end_panel($arm_panel_menu_item){
+            $arm_panel_menu_item = '<a href="javascript:void(0);" class="arm-menu-item" id="member_paid_posts" onClick="arm_panel_change_tab(\'member_paid_posts\',\''.esc_html__('Paid Posts','ARMember').'\');">
+                <div class="arm-panel-menu-item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M15.8596 9.47272L16.291 7.86281C16.7945 5.98359 17.0463 5.04397 16.8567 4.23083C16.707 3.58878 16.3703 3.00554 15.8891 2.55487C15.2797 1.9841 14.34 1.73233 12.4609 1.22879C10.5816 0.72525 9.64193 0.473483 8.82885 0.663083C8.18677 0.812783 7.60352 1.14952 7.15286 1.6307C6.66418 2.15246 6.40933 2.91628 6.03011 4.30465C5.96643 4.53781 5.89923 4.78858 5.82683 5.05878L5.39542 6.66883C4.89188 8.54806 4.64011 9.48764 4.82971 10.3008C4.97941 10.9429 5.31614 11.5261 5.79733 11.9768C6.40673 12.5476 7.34635 12.7993 9.2256 13.3029C10.9194 13.7567 11.8499 14.0061 12.6124 13.912C12.6959 13.9017 12.7774 13.8873 12.8576 13.8686C13.4996 13.7189 14.0829 13.3821 14.5335 12.901C15.1043 12.2916 15.3561 11.352 15.8596 9.47272Z" stroke="#2E3645" stroke-width="1.2"/><path d="M12.6125 13.9118C12.4387 14.4439 12.1332 14.9252 11.7225 15.3099C11.1131 15.8807 10.1734 16.1324 8.29422 16.636C6.41496 17.1395 5.47534 17.3913 4.66219 17.2017C4.02015 17.052 3.43691 16.7153 2.98623 16.2341C2.41547 15.6247 2.1637 14.6851 1.66016 12.8059L1.22879 11.1959C0.72525 9.31669 0.473483 8.3771 0.663083 7.56393C0.812783 6.92191 1.14952 6.33867 1.6307 5.88799C2.2401 5.31723 3.17972 5.06546 5.05895 4.56192C5.41448 4.46665 5.73637 4.3804 6.03015 4.30444" stroke="#2E3645" stroke-width="1.2"/><path d="M8.74744 7.2666L12.7721 8.34502" stroke="#2E3645" stroke-width="1.2" stroke-linecap="round"/><path d="M8.09998 9.68127L10.5148 10.3283" stroke="#2E3645" stroke-width="1.2" stroke-linecap="round"/></svg></div>
+                <div class="arm-menu-item-txt" aria-label="Paid Posts">'.esc_html__('Paid Posts','ARMember').'</div>
+            </a>
+            <a href="javascript:void(0);" class="arm-menu-item" id="member_paid_posts_transaction" onClick="arm_panel_change_tab(\'member_paid_posts_transaction\',\''.esc_html__('Paid Posts','ARMember').'\');">
+                <div class="arm-panel-menu-item-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 18 15" fill="none"><path d="M4.76672 9.76685V4.76672" stroke="#2E3645" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16.2948 4.76672H14.126C12.639 4.76672 11.4336 5.886 11.4336 7.26678C11.4336 8.64757 12.639 9.76685 14.126 9.76685H16.2948C16.3643 9.76685 16.399 9.76685 16.4283 9.7651C16.8777 9.73768 17.2357 9.40534 17.2652 8.98799C17.2671 8.96074 17.2671 8.92849 17.2671 8.86407V5.6695C17.2671 5.60508 17.2671 5.57279 17.2652 5.54558C17.2357 5.12827 16.8777 4.79586 16.4283 4.76851C16.399 4.76672 16.3643 4.76672 16.2948 4.76672Z" stroke="#2E3645" stroke-width="1.2"></path><path d="M16.4045 4.76674C16.3398 3.20646 16.1309 2.24981 15.4573 1.57631C14.4811 0.599975 12.9096 0.599976 9.76687 0.599976H7.26681C4.12403 0.599976 2.55265 0.599975 1.57631 1.57631C0.599976 2.55265 0.599976 4.12403 0.599976 7.26681C0.599976 10.4095 0.599976 11.981 1.57631 12.9573C2.55265 13.9336 4.12403 13.9336 7.26681 13.9336H9.76687C12.9096 13.9336 14.4811 13.9336 15.4573 12.9573C16.1309 12.2838 16.3398 11.3272 16.4045 9.76687" stroke="#2E3645" stroke-width="1.2"></path><path d="M13.9263 7.26697H13.9328" stroke="#2E3645" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+                <div class="arm-menu-item-txt" aria-label="Paid Posts">'.esc_html__('Paid Posts transactions','ARMember').'</div>
+            </a>
+            
+            ';
+            return $arm_panel_menu_item;
+        }
+
+        function arm_view_member_membership_history_section_label_func($arm_membership_plan_section_lbl){
+            $arm_membership_plan_section_lbl  = esc_html__('Membership & Paid Post History','ARMember');
+            return $arm_membership_plan_section_lbl;
         }
 	
 	function arm_paid_post_wrapper_popup_filter_func($arm_paid_post_popup_wrapper_filter = ''){
@@ -93,7 +138,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             <input type="hidden" id="arm_delete_paid_post_plan" value="" />
                             <input type="hidden" id="arm_add_paid_post_plan" value="" />
                         </div>
-                        <div class="popup_content_text arm_member_manage_post_detail_popup_text arm_text_align_center arm_padding_0" style="height: auto;">
+                        <div class="popup_content_text arm_member_manage_post_detail_popup_text arm_text_align_center arm_padding_0 arm_padding_bottom_32" style="height: auto;">
                             <div style="width: 100%; margin: 45px auto;">
                                 <img src="'. esc_attr(MEMBERSHIPLITE_IMAGES_URL) . '/arm_loader.gif">
                             </div>
@@ -107,9 +152,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
         function arm_paid_post_pages_lists_func(){
             global $arm_payment_gateways,$ARMember,$wpdb, $arm_global_settings,$arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_pay_per_post'], '1',1);
-            $post_type = !empty($_REQUEST['post_type']) ? $_REQUEST['post_type'] : 'page';
+            $post_type = !empty($_REQUEST['post_type']) ? $_REQUEST['post_type'] : 'page'; //phpcs:ignore
 
-            $paid_post_data = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE  p.post_type = %s AND p.post_status = %s", $post_type, 'publish' ) );
+            $paid_post_data = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE  p.post_type = %s AND p.post_status = %s", $post_type, 'publish' ) ); //phpcs:ignore --Reason $wpdb->posts is a table name
             $paid_post_html = '';
             if (!empty($paid_post_data)) {
                                                 
@@ -117,13 +162,14 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             
                     $isEnablePaidPost = get_post_meta( $postData->ID, 'arm_is_paid_post', true );
                     if( 0 == $isEnablePaidPost || empty($isEnablePaidPost) ){
-                        $paid_post_html .= '<li data-label="' . esc_attr($postData->post_title) .'" data-value="' . esc_attr($postData->ID) .'">' . esc_html($postData->post_title) .'</li>';
+                        $arm_post_title_with_id = esc_html($postData->post_title) . "&nbsp;(" . esc_html__('ID:', 'ARMember') . "&nbsp;#" . esc_html($postData->ID) . ")" ;
+                        $paid_post_html .= '<li data-label="' . esc_attr($arm_post_title_with_id) .'" data-value="' . esc_attr($postData->ID) .'">' . esc_html($arm_post_title_with_id) .'</li>';
                     }
             
                 }
             
             }
-            echo arm_pattern_json_encode( array('status' => 'success',"paid_post_html" => $paid_post_html));
+            echo arm_pattern_json_encode( array('status' => 'success',"paid_post_html" => $paid_post_html)); //phpcs:ignore
             die();
 
         }
@@ -133,20 +179,20 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             global $ARMember, $arm_capabilities_global,$wp,$wpdb;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_pay_per_post'], '1',1);
 
-            if(!empty($_REQUEST['id']) && $_REQUEST['arm_action'] == 'edit_paid_post')
+            if(!empty($_REQUEST['id']) && $_REQUEST['arm_action'] == 'edit_paid_post') //phpcs:ignore
             {
                 
-                $post_id = $_REQUEST['id'];
+                $post_id = $_REQUEST['id']; //phpcs:ignore
                 $post_obj = get_post($post_id);
                
 
-                $paid_post_plan_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_subscription_plans . "` WHERE `arm_subscription_plan_post_id` = %d", $post_id) );
+                $paid_post_plan_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_subscription_plans . "` WHERE `arm_subscription_plan_post_id` = %d", $post_id) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
 
                 $paid_post_html = $post_obj->post_title;
                 
                 $plan_type = isset( $paid_post_plan_data->arm_subscription_plan_type ) ? $paid_post_plan_data->arm_subscription_plan_type : 'paid_infinite';
 
-                $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
+                $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? arm_maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
 
                 $paid_post_amount = !empty($paid_post_plan_data->arm_subscription_plan_amount) ? $paid_post_plan_data->arm_subscription_plan_amount : 0;
 
@@ -160,10 +206,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $response['post_options'] = $plan_options;
                 $response['enable_ppost_alternate_content'] = $enable_ppost_alternate_content;
                 $response['post_alternative_content'] = $post_alternative_content;
-                $response['arm_post_id'] = $_REQUEST['id'];
+                $response['arm_post_id'] = intval($_REQUEST['id']); //phpcs:ignore
                 $response['status'] = 'success';
                 $response = apply_filters( 'arm_paid_post_field_section',$response );
-                echo arm_pattern_json_encode(array('status'=>'success','response' => $response));
+                echo arm_pattern_json_encode(array('status'=>'success','response' => $response)); //phpcs:ignore
                 die();
             }
         }
@@ -188,7 +234,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             
             if($is_allow_paid_post_purchase && !empty($arm_assign_paid_posts_ids))
             {
-                $plan_ids = get_user_meta($user_ID, 'arm_user_plan_ids', true);
+                $plan_ids = arm_get_user_meta($user_ID, 'arm_user_plan_ids', true);
                 foreach($arm_assign_paid_posts_ids as $paid_post_subscription_id)
                 {
                     if(empty($plan_ids) || (is_array($plan_ids) && !in_array($paid_post_subscription_id,$plan_ids)))
@@ -238,7 +284,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $arm_paid_post_plan_settings .= '<div id="arm_plan_price_box_content" class="arm_plan_price_box">';
                     $arm_paid_post_plan_settings .= '<div class="page_sub_content">';
                         
-                            $arm_page = isset($_REQUEST['page']) ? sanitize_text_field($_REQUEST['page']) : '';
+                            $arm_page = isset($_REQUEST['page']) ? sanitize_text_field($_REQUEST['page']) : ''; //phpcs:ignore
                             $arm_paid_post_plan_settings .= '<input type="hidden" name="page" id="page" value="'. $arm_page .'" />';
                             $arm_paid_post_plan_settings .= '<table class="form-table arm_member_plan_addon_section">';
                             $is_allowed = (!empty($arm_allow_paid_post_purchase)) ? '' : 'hidden_section';
@@ -267,7 +313,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 foreach ($get_all_paid_post as $paid_post){
                                                     if(!in_array( $paid_post['arm_subscription_plan_id'], $arm_allow_paid_post_lists) )
                                                     {
-                                                        $arm_paid_post_plan_settings .= '<label><input type="checkbox" id="arm_paid_post_plan" class="arm_paid_post_plan arm_icheckbox" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'"><span>'. stripslashes( esc_html($paid_post['arm_subscription_plan_name'])).'</span></label>';
+                                                        $arm_paid_post_plan_settings .= '<label><input type="checkbox" id="arm_paid_post_plan" class="arm_paid_post_plan arm_icheckbox" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'"><span>'. wp_unslash( esc_html($paid_post['arm_subscription_plan_name'])).'</span></label>';
                                                     }
                                                 }
                                                 $arm_paid_post_plan_settings .= '<label class="arm_empty_label hidden_section">'.esc_html__('No Paid Post Available','ARMember').'</label>';
@@ -291,7 +337,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 foreach ($get_all_paid_post as $paid_post){
                                                     if(in_array( $paid_post['arm_subscription_plan_id'], $arm_allow_paid_post_lists) )
                                                     {
-                                                        $arm_paid_post_plan_settings .= '<label><input type="checkbox" id="arm_paid_post_plan" class="arm_paid_post_plan arm_icheckbox" checked="checked" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'"><span>'. stripslashes( esc_html($paid_post['arm_subscription_plan_name'])).'</span></label>';
+                                                        $arm_paid_post_plan_settings .= '<label><input type="checkbox" id="arm_paid_post_plan" class="arm_paid_post_plan arm_icheckbox" checked="checked" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'"><span>'. wp_unslash( esc_html($paid_post['arm_subscription_plan_name'])).'</span></label>';
                                                     }
                                                 }
                                                 $arm_paid_post_plan_settings .= '<label class="arm_empty_label hidden_section">'.esc_html__('No Paid Post Available','ARMember').'</label>';
@@ -304,11 +350,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                     $arm_paid_post_plan_settings .= '</div>';
                                 $arm_paid_post_plan_settings .= '</div">';
                                 
-                                $arm_paid_post_plan_settings .= '<select id="arm_assign_paid_posts_hidden" class="arm_width_500 hidden_section arm_assign_paid_posts_hidden"  data-msg-required="'. esc_attr__('Please select atleast one or more paid post.', 'ARMember').'" name="arm_subscription_plan_options[arm_assign_paid_posts][]" data-placeholder="'. esc_attr__('Select Paid Post(s)..', 'ARMember').'" multiple="multiple" '.$is_allowed_attr.'>';
+                                $arm_paid_post_plan_settings .= '<select id="arm_assign_paid_posts_hidden" class="arm_width_500 hidden_section arm_assign_paid_posts_hidden"  data-msg-required="'. esc_attr__('Please select at least one or more paid post.', 'ARMember').'" name="arm_subscription_plan_options[arm_assign_paid_posts][]" data-placeholder="'. esc_attr__('Select Paid Post(s)..', 'ARMember').'" multiple="multiple" '.$is_allowed_attr.'>';
                                 if (!empty($get_all_paid_post)){
                                     foreach ($get_all_paid_post as $paid_post){
                                         $is_selected = ( in_array( $paid_post['arm_subscription_plan_id'], $arm_allow_paid_post_lists) ) ? ' selected="selected"' : '';
-                                        $arm_paid_post_plan_settings .= '<option class="arm_message_selectbox_op" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'" '.$is_selected.'>'. stripslashes( esc_html($paid_post['arm_subscription_plan_name'])).'</option>';
+                                        $arm_paid_post_plan_settings .= '<option class="arm_message_selectbox_op" value="'. esc_attr($paid_post['arm_subscription_plan_id']).'" '.$is_selected.'>'. wp_unslash( esc_html($paid_post['arm_subscription_plan_name'])).'</option>';
                                     }
                                 }
                                 $arm_paid_post_plan_settings .= '</select>';
@@ -332,15 +378,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 //update_post_meta( $post_id, 'arm_is_paid_post', 0 );
                 update_post_meta( $post_id, 'arm_is_enable_paid_post_before_trash', 1);
 
-                $wpdb->update(
-                    $ARMember->tbl_arm_subscription_plans,
-                    array(
-                        'arm_subscription_plan_is_delete' => 1
-                    ),
-                    array(
-                        'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id
-                    )
-                );
+                $wpdb->update( $ARMember->tbl_arm_subscription_plans, array( 'arm_subscription_plan_is_delete' => 1 ), array( 'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
             }
         }
 
@@ -357,15 +395,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     update_post_meta( $post_id, 'arm_is_paid_post', 1 );
                     delete_post_meta( $post_id, 'arm_is_enable_paid_post_before_trash' );
 
-                    $wpdb->update(
-                        $ARMember->tbl_arm_subscription_plans,
-                        array(
-                            'arm_subscription_plan_is_delete' => 0
-                        ),
-                        array(
-                            'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id
-                        )
-                    );
+                    $wpdb->update( $ARMember->tbl_arm_subscription_plans, array( 'arm_subscription_plan_is_delete' => 0 ), array( 'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                 }
 
             }
@@ -374,10 +404,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
         function arm_add_pay_per_post_script_data(){
 
             if( in_array( basename( sanitize_text_field( $_SERVER['PHP_SELF']) ), array( 'post.php', 'post-new.php' ) ) ){//phpcs:ignore
-                wp_enqueue_script( 'arm_validate', MEMBERSHIP_URL . '/js/jquery.validate.min.js', array('jquery'), MEMBERSHIP_VERSION );
+                wp_enqueue_script( 'arm_validate', MEMBERSHIPLITE_URL . '/js/jquery.validate.min.js', array('jquery'), MEMBERSHIP_VERSION, false );
             }
 
-            if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page']  && (!empty($_GET['action']))){
+            if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page']  && (!empty($_GET['action']))){ //phpcs:ignore
                 $this->arm_add_paid_post_metabox_script_data();
             }
         }
@@ -393,6 +423,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             $global_currency_sym_pos = $arm_payment_gateways->arm_currency_symbol_position($global_currency);
             $global_currency_sym_pos_pre = (!empty($global_currency_sym_pos) && $global_currency_sym_pos == 'prefix' ? '' : 'hidden_section');
             $global_currency_sym_pos_suf = (!empty($global_currency_sym_pos) && $global_currency_sym_pos == 'suffix' ? '' : 'hidden_section');
+            $arm_currency_pos_class = ($global_currency_sym_pos == 'suffix') ? 'arm_curr_sym_suff' : 'arm_curr_sym_pref';
 
             $script_data  = 'var CYCLEAMOUNT = "'.esc_html__('Amount', 'ARMember').'";
             var BILLINGCYCLE = "'.esc_html__('Billing Cycle', 'ARMember').'";
@@ -406,6 +437,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             var INFINITE = "'.esc_html__('Infinite', 'ARMember').'";
             var EMESSAGE = "'.esc_html__('You cannot remove all payment cycles.', 'ARMember').'";
             var ARMREMOVECYCLE = "'.esc_html__('Remove Cycle', 'ARMember').'";
+            var CURRENCYINPUTCLASS = "'. $arm_currency_pos_class .'";
             var CURRENCYPREF = "'.$global_currency_sym_pos_pre.'";
             var CURRENCYSUF = "'.$global_currency_sym_pos_suf.'";
             var CURRENCYSYM_LBL = "'.strtoupper($global_currency).'";
@@ -470,7 +502,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     $timestamp = '+' . $duration_d_time . ' days';
                 }
 
-                $final_expiry_time = date( 'Y-m-d', strtotime( $timestamp ) ) . ' 23:59:59';
+                $final_expiry_time = date( 'Y-m-d', strtotime( $timestamp ) ) . ' 23:59:59'; //phpcs:ignore
             }
 
             return $final_expiry_time;
@@ -495,7 +527,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     $postBlankObj = array();
                     // $form_data_html = $this->arm_add_paid_post_metabox_html( $postBlankObj, $metabox_obj, false,true );
                     // $response['form_data_html'] = $form_data_html;
-                    echo arm_pattern_json_encode($response);
+                    echo arm_pattern_json_encode($response); //phpcs:ignore
                     die;
                 } else {
                     $post_id = isset( $posted_data['arm_paid_post_items_input'] ) ? $posted_data['arm_paid_post_items_input'] : 0;
@@ -513,7 +545,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     }
                     // $form_data_html = $this->arm_add_paid_post_metabox_html( $postBlankObj, $metabox_obj, false,true );
                     // $response['form_data_html'] = $form_data_html;
-                    echo arm_pattern_json_encode($response);
+                    echo arm_pattern_json_encode($response); //phpcs:ignore
                     die;
                 }
             }
@@ -712,20 +744,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $is_post_exists = $wpdb->get_row( $wpdb->prepare( "SELECT arm_subscription_plan_id FROM `" . $ARMember->tbl_arm_subscription_plans . "` WHERE `arm_subscription_plan_post_id` = %d", $post_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
 
                 if( isset( $is_post_exists->arm_subscription_plan_id ) && '' != $is_post_exists->arm_subscription_plan_id ){
-                    $wpdb->update(
-                        $ARMember->tbl_arm_subscription_plans,
-                        $post_data_array,
-                        array(
-                            'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id
-                        )
-                    );
+                    $wpdb->update( $ARMember->tbl_arm_subscription_plans, $post_data_array, array( 'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                     $plan_id = $is_post_exists->arm_subscription_plan_id;
                 } else {
 
-                    $wpdb->insert(
-                        $ARMember->tbl_arm_subscription_plans,
-                        $post_data_array
-                    );
+                    $wpdb->insert( $ARMember->tbl_arm_subscription_plans, $post_data_array ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                     $plan_id = $wpdb->insert_id;
                 }
 
@@ -739,15 +762,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                         delete_post_meta( $post_id, 'arm_access_plan', $is_post_exists->arm_subscription_plan_id );
 
-                        $wpdb->update(
-                            $ARMember->tbl_arm_subscription_plans,
-                            array(
-                                'arm_subscription_plan_is_delete' => 1
-                            ),
-                            array(
-                                'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id
-                            )
-                        );
+                        $wpdb->update( $ARMember->tbl_arm_subscription_plans, array( 'arm_subscription_plan_is_delete' => 1 ), array( 'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                     }
                 }
             }
@@ -841,7 +856,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
             $plan_type = isset( $paid_post_plan_data->arm_subscription_plan_type ) ? $paid_post_plan_data->arm_subscription_plan_type : 'paid_infinite';
 
-            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
+            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? arm_maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
 
             if( isset( $plan_options['payment_cycles'] ) && !empty( $plan_options['payment_cycles'] ) ){
                 $payment_cycles_data = $plan_options['payment_cycles'];
@@ -863,15 +878,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 
                 if( !$paid_post_page ){
                     $arm_paid_post_action_attr=' data-arm_is_post_page="1"';
-                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_no_margin">';
+                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_no_margin arm_enable_paid_post_switch_row">';
 
-                        $paid_post_html .= '<div class="arm_paid_post_row_left arm_width_auto">' . esc_html__('Enable Pay Per Post', 'ARMember') . '</div>';
-
-                        $paid_post_html .= '<div class="arm_paid_post_row_right">';
+                        $paid_post_html .= '<div class="arm_paid_post_row_left arm_width_auto arm_enable_paid_post_switch_row_left">';
 
                             $paid_post_html .= '<input type="hidden" value="'.esc_attr($is_paid_post_enabled).'" name="arm_enable_paid_post_hidden" id="arm_enable_paid_post_hidden" />';
 
-                            $paid_post_html .= '<div class="armswitch armswitchbig">';
+                            $paid_post_html .= '<div class="armswitch armswitchbig arm_enable_paid_post_switch">';
 
                                 $enable_paid_post = checked( 1, $is_paid_post_enabled, false );
                                 
@@ -884,6 +897,8 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             $paid_post_html .= '</div>';
 
                         $paid_post_html .= '</div>';
+
+                        $paid_post_html .= '<div class="arm_paid_post_row_right arm_enable_paid_post_switch_row_right">' . esc_html__('Enable Pay Per Post', 'ARMember') . '</div>';
 
                     $paid_post_html .= '</div>';
                 }
@@ -973,7 +988,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                 $paid_post_html .= '<div class="arm_paid_post_row arm_add_paid_post_section arm_padding_bottom_40">';
 
-                                $paid_post_data = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = %s", $post_type, 'publish' ) );
+                                $paid_post_data = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = %s", $post_type, 'publish' ) ); //phpcs:ignore --Reason $wpdb->posts is a table name
 
                                 
 
@@ -997,7 +1012,8 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 
                                                         $isEnablePaidPost = get_post_meta( $postData->ID, 'arm_is_paid_post', true );
                                                         if( 0 == $isEnablePaidPost || empty($isEnablePaidPost) ){
-                                                            $paid_post_html .= '<li data-label="' . esc_attr($postData->post_title) .'" data-value="' . esc_attr($postData->ID) .'">' . esc_html($postData->post_title) .'</li>';
+                                                            $arm_post_title_with_id = esc_html($postData->post_title) . "&nbsp;(" . esc_html__('ID:', 'ARMember') . "&nbsp;#" . esc_html($postData->ID) . ")" ;
+                                                            $paid_post_html .= '<li data-label="' . esc_attr($arm_post_title_with_id) .'" data-value="' . esc_attr($postData->ID) .'">' . esc_html($arm_post_title_with_id) .'</li>';
                                                         }
                                                 
                                                     }
@@ -1020,26 +1036,28 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     }
                     $paid_post_html .= ' <div class="arm_spacing_div"></div>';
                     $paid_post_html .= '<div class="arm_form_main_content">';
-                        $paid_post_html .= '<div class="arm_setup_section_title arm_form_header_label">'. esc_html__('Post Type','ARMember').'</div>
+                        $paid_post_html .= '<div class="arm_setup_section_title arm_form_header_label arm_paid_post_metabox_header_label">'. esc_html__('Post Type','ARMember').'</div>
                         <div class="arm_paid_post_row arm_margin_bottom_0">';
 
                         $paid_post_html .= '<div class="arm_paid_post_row_left arm_padding_top_0 arm_padding_bottom_20 arm-black-350 arm_font_size_16">' . esc_html__('Setup Type', 'ARMember') . '</div>';
 
-                        $paid_post_html .= '<div class="arm_paid_post_row_right">';
+                        $paid_post_html .= '<div class="arm_paid_post_row_right arm_paid_post_sub_section_row">';
                             $free_post_checked = '';
                             if( 'free' == $plan_type ){
                                 $free_post_checked =  ' checked="checked" ';
                             }
 
-                            $paid_post_html .= '<input type="radio" '.$free_post_checked.' name="paid_post_type" id="arm_paid_free_post" value="free" class="arm_iradio" />';
+                            $paid_post_html .= '<div class="arm_paid_post_sub_section">';
 
-                            $paid_post_html .= '<label class="form_popup_type_radio arm_padding_right_0 arm_margin_right_45" for="arm_paid_free_post">';
+                                $paid_post_html .= '<input type="radio" '.$free_post_checked.' name="paid_post_type" id="arm_paid_free_post" value="free" class="arm_iradio" />';
 
-                                $paid_post_html .= '&nbsp;'.esc_html__('Free Post','ARMember');
+                                $paid_post_html .= '<label class="form_popup_type_radio arm_padding_right_0 arm_margin_right_45" for="arm_paid_free_post">';
 
-                            $paid_post_html .= '</label>';
+                                    $paid_post_html .= '&nbsp;'.esc_html__('Free Post','ARMember');
 
-                            $paid_post_html .= '&nbsp;';
+                                $paid_post_html .= '</label>';
+
+                            $paid_post_html .= '</div>';
                             
 
                             $buy_now_checked = '';
@@ -1047,15 +1065,17 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $buy_now_checked = ' checked="checked" ';
                             }
 
-                            $paid_post_html .= '<input type="radio" '.$buy_now_checked.' name="paid_post_type" id="arm_paid_post_buynow" value="buy_now" class="arm_iradio" />';
+                            $paid_post_html .= '<div class="arm_paid_post_sub_section">';
 
-                            $paid_post_html .= '<label class="form_popup_type_radio arm_margin_right_0" for="arm_paid_post_buynow">';
+                                $paid_post_html .= '<input type="radio" '.$buy_now_checked.' name="paid_post_type" id="arm_paid_post_buynow" value="buy_now" class="arm_iradio" />';
 
-                                $paid_post_html .= '&nbsp;'.esc_html__('Buy Now','ARMember');
+                                $paid_post_html .= '<label class="form_popup_type_radio arm_margin_right_0" for="arm_paid_post_buynow">';
 
-                            $paid_post_html .= '</label>';
+                                    $paid_post_html .= '&nbsp;'.esc_html__('Buy Now','ARMember');
 
-                            $paid_post_html .= '&nbsp;';
+                                $paid_post_html .= '</label>';
+
+                            $paid_post_html .= '</div>';
 
                             $subscription_checked = '';
 
@@ -1063,13 +1083,17 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $subscription_checked =  ' checked="checked" ';
                             }
 
-                            $paid_post_html .= '<input type="radio" '.$subscription_checked.' name="paid_post_type" id="arm_paid_post_subscription" value="subscription" class="arm_iradio" />';
+                            $paid_post_html .= '<div class="arm_paid_post_sub_section">';
 
-                            $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_subscription">';
+                                $paid_post_html .= '<input type="radio" '.$subscription_checked.' name="paid_post_type" id="arm_paid_post_subscription" value="subscription" class="arm_iradio" />';
 
-                                $paid_post_html .= '&nbsp;'.esc_html__('Subscription/Recurring Post','ARMember');
+                                $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_subscription">';
 
-                            $paid_post_html .= '</label>';
+                                    $paid_post_html .= '&nbsp;'.esc_html__('Subscription/Recurring Post','ARMember');
+
+                                $paid_post_html .= '</label>';
+
+                            $paid_post_html .= '</div>';
 
                         $paid_post_html .= '</div>';
 
@@ -1081,16 +1105,18 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         $show_paid_post_amount = '';
                         $show_paid_post_duration = '';
                     }
-                    $paid_post_html .='<div class="arm_post_type_sections">';
-                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_one_time_amount arm_sub_amout arm_padding_bottom_28'.$show_paid_post_amount.'">';
-                        $paid_post_html .= '<div class="arm_paid_post_row_left arm_padding_0 arm_margin_bottom_12"><label class=" arm-black-350 arm_font_size_16 arm_padding_0 arm_font_wight_500">' . esc_html__( 'Paid Post Amount', 'ARMember' ) . ' *</label></div>';
-                        $paid_post_html .= '<div class="arm_paid_post_row_right arm_display_flex">';     
+                    $paid_post_html .='<div class="arm_post_type_sections arm_paidpost_metabox_type_sections">';
+                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_one_time_amount arm_sub_amout arm_padding_bottom_28 '.$show_paid_post_amount.'">';
+                        $paid_post_html .= '<div class="arm_paid_post_row_left arm_paid_post_input_field_label"><label class=" arm-black-350 arm_font_size_16 arm_padding_0 arm_font_wight_500">' . esc_html__( 'Paid Post Amount', 'ARMember' ) . ' *</label></div>';
+                        $paid_post_html .= '<div class="arm_paid_post_row_right">';     
                         
-                            $paid_post_html .= '<span class="arm_paid_post_plan_currency_symbol arm_paid_post_plan_currency_symbol_post arm_plan_currency_symbol_prefix '.esc_attr($global_currency_sym_pos_pre).'">' . $global_currency_sym . '</span>';
+                            $arm_paid_post_plan_currency_symbol_prefix_html = '<span class="arm_paid_post_plan_currency_symbol arm_paid_post_plan_currency_symbol_post arm_plan_currency_symbol_prefix  '.esc_attr($global_currency_sym_pos_pre).'">' . $global_currency_sym . '</span>';
+                            $paid_post_html .= apply_filters('arm_admin_paid_post_plan_currency_symbol_prefix_html_modify', $arm_paid_post_plan_currency_symbol_prefix_html);
 
-                            $paid_post_html .= '<input type="text" name="arm_paid_post_plan" class="arm_paid_post_input_field arm_max_width_32_pct arm_padding_right_20 '.$arm_currency_pos_class.'" value="'. ( isset( $paid_post_plan_data->arm_subscription_plan_amount ) ? esc_attr($paid_post_plan_data->arm_subscription_plan_amount) : '' ).'"  onkeypress="javascript:return ArmNumberValidation(event, this)" data-msg-required="'. esc_attr__('Amount should not be blank.','ARMember') . '"/>';
+                            $paid_post_html .= '<input type="text" name="arm_paid_post_plan" class="arm_paid_post_input_field '.$arm_currency_pos_class.'" value="'. ( isset( $paid_post_plan_data->arm_subscription_plan_amount ) ? esc_attr($paid_post_plan_data->arm_subscription_plan_amount) : '' ).'"  onkeypress="javascript:return ArmNumberValidation(event, this)" data-msg-required="'. esc_attr__('Amount should not be blank.','ARMember') . '"/>';
 
-                            $paid_post_html .= '<span class="arm_paid_post_plan_currency_symbol arm_paid_post_plan_currency_symbol_post arm_plan_currency_symbol_suffix '.esc_attr($global_currency_sym_pos_suf).'">' . $global_currency_sym . '</span>';
+                            $arm_paid_post_plan_currency_symbol_suffix_html = '<span class="arm_paid_post_plan_currency_symbol arm_paid_post_plan_currency_symbol_post arm_plan_currency_symbol_suffix '.esc_attr($global_currency_sym_pos_suf).'">' . $global_currency_sym . '</span>';
+                            $paid_post_html .= apply_filters('arm_admin_paid_post_plan_currency_symbol_suffix_html_modify', $arm_paid_post_plan_currency_symbol_suffix_html);
 
                         $paid_post_html .= '</div>';
 
@@ -1102,38 +1128,43 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     $plan_data = (array)$paid_post_plan_data;
                     $paid_post_html .= apply_filters('arm_admin_membership_plan_html_after_amount', $arm_add_plan_amount_html_for_paid_plan, $plan_data, $arm_plan_type_paid_post, $arm_payment_cycle_num);
 
-                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_plan_one_time_duration arm_sub_amout arm_padding_top_0 arm_margin_bottom_0'.$show_paid_post_duration.' ">';
+                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_plan_one_time_duration arm_sub_amout arm_width_100_pct arm_margin_bottom_0'.$show_paid_post_duration.' ">';
 
                         $paid_post_html .= '<div class="arm_paid_post_row_left arm_margin_top_0 arm_padding_bottom_20">' . esc_html__('Duration Type','ARMember') . '</div>';
 
-                        $paid_post_html .= '<div class="arm_paid_post_row_right">';
+                        $paid_post_html .= '<div class="arm_paid_post_row_right arm_paid_post_sub_section_row">';
 
                             $checked_forever_type = '';
                             if( !isset( $plan_options['access_type'] ) || ( isset( $plan_options['access_type'] ) && 'lifetime' == $plan_options['access_type'] ) ){
                                 $checked_forever_type = ' checked="checked" ';
                             }
 
-                            $paid_post_html .= '<input type="radio" name="paid_post_duration" id="arm_paid_post_duration_lifetime" value="forever" class="arm_iradio" ' . $checked_forever_type . ' />';
+                            $paid_post_html .= '<div class="arm_paid_post_sub_section">';
 
-                            $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_duration_lifetime">';
-                                $paid_post_html .= '&nbsp;'.esc_html__('Lifetime','ARMember');
+                                $paid_post_html .= '<input type="radio" name="paid_post_duration" id="arm_paid_post_duration_lifetime" value="forever" class="arm_iradio" ' . $checked_forever_type . ' />';
 
-                            $paid_post_html .= '</label>';
+                                $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_duration_lifetime">';
+                                    $paid_post_html .= '&nbsp;'.esc_html__('Lifetime','ARMember');
 
-                            $paid_post_html .= '&nbsp;';
+                                $paid_post_html .= '</label>';
+
+                            $paid_post_html .= '</div>';
 
                             $checked_fixed_duration_type = '';
                             if( isset( $plan_options['access_type'] ) && 'finite' == $plan_options['access_type'] ){
                                 $checked_fixed_duration_type = ' checked="checked" ';
                             }
 
-                            $paid_post_html .= '<input type="radio" name="paid_post_duration" id="arm_paid_post_duration_fixed" value="fixed_duration" class="arm_iradio" ' . $checked_fixed_duration_type . ' />';
+                            $paid_post_html .= '<div class="arm_paid_post_sub_section">';
+                                $paid_post_html .= '<input type="radio" name="paid_post_duration" id="arm_paid_post_duration_fixed" value="fixed_duration" class="arm_iradio" ' . $checked_fixed_duration_type . ' />';
 
-                            $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_duration_fixed">';
+                                $paid_post_html .= '<label class="form_popup_type_radio" for="arm_paid_post_duration_fixed">';
 
-                                $paid_post_html .= '&nbsp;'.esc_html__('Fixed Duration','ARMember');
+                                    $paid_post_html .= '&nbsp;'.esc_html__('Fixed Duration','ARMember');
 
-                            $paid_post_html .= '</label>';
+                                $paid_post_html .= '</label>';
+
+                            $paid_post_html .= '</div>';
 
                         $paid_post_html .= '</div>';
 
@@ -1155,9 +1186,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $arm_show_day_duration = '';
                             }
 
-                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_d ' . $arm_show_day_duration . '">';
+                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_plan_one_time_duration_dropdown arm_paid_post_duration_d ' . $arm_show_day_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[days]" value="' . ( isset( $plan_options['eopa']['days'] ) ? $plan_options['eopa']['days'] : 1 ) . '" id="arm_paid_plan_one_time_duration_d" />';
 
@@ -1187,9 +1218,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             if( isset( $plan_options['eopa']['type'] ) && 'W' == $plan_options['eopa']['type'] ){
                                 $arm_show_week_duration = '';
                             }
-                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_w ' . $arm_show_week_duration . '">';
+                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_plan_one_time_duration_dropdown arm_paid_post_duration_w ' . $arm_show_week_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[week]" value="' . ( isset( $plan_options['eopa']['weeks'] ) ? $plan_options['eopa']['weeks'] : 1 ) . '" id="arm_paid_plan_one_time_duration_w" />';
 
@@ -1220,9 +1251,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $arm_show_month_duration = '';
                             }
 
-                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_m ' . $arm_show_month_duration . '">';
+                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_plan_one_time_duration_dropdown arm_paid_post_duration_m ' . $arm_show_month_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[month]" value="' . ( isset( $plan_options['eopa']['months'] ) ? $plan_options['eopa']['months'] : 1 ) . '" id="arm_paid_plan_one_time_duration_m" />';
 
@@ -1253,9 +1284,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $arm_show_year_duration = '';
                             }
 
-                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_y ' . $arm_show_year_duration . '">';
+                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_plan_one_time_duration_dropdown arm_paid_post_duration_y ' . $arm_show_year_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[year]" value="' . ( isset( $plan_options['eopa']['years'] ) ? $plan_options['eopa']['years'] : 1 ) . '" id="arm_paid_plan_one_time_duration_y" />';
 
@@ -1281,11 +1312,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $paid_post_html .= '</div>';
 
-                            $paid_post_html .= '&nbsp;';
+                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_type_dropdown">';
 
-                            $paid_post_html .= '<div class="arm_paid_post_duration_dropdown">';
-
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[type]" value="' . ( isset( $plan_options['eopa']['type'] )? $plan_options['eopa']['type'] : 'D' ) . '" id="arm_paid_plan_one_time_duration_type" />';
 
@@ -1358,9 +1387,12 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                         $paid_post_html .= '<div class="arm_display_grid arm_payment_cycle_grid">';
                                             $paid_post_html .= '<div class="arm_plan_payment_cycle_label">';
+
+                                                $paid_post_html .= '<label class="arm_plan_payment_cycle_label_text arm_side_sortables_label">'.esc_html__('Label', 'ARMember').'</label>';
+
                                                 $paid_post_html .= '<div class="arm_plan_payment_cycle_label_input arm_padding_top_12">';
 
-                                                    $paid_post_html .= '<input type="hidden" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_key]" value="' . ( !empty($arm_value['cycle_key']) ? esc_attr($arm_value['cycle_key']) : 'arm'.rand() ). '"/>';
+                                                    $paid_post_html .= '<input type="hidden" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_key]" value="' . ( !empty($arm_value['cycle_key']) ? esc_attr($arm_value['cycle_key']) : 'arm'.rand() ). '"/>'; //phpcs:ignore
 
                                                     $paid_post_html .= '<input type="text" class="arm_paid_post_input_field paid_subscription_options_recurring_payment_cycle_label" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_label]" data-msg-required="'.esc_attr__('Label should not be blank', 'ARMember').'" value="' . ( !empty($arm_value['cycle_label']) ? esc_attr(stripslashes_deep($arm_value['cycle_label'])) : '' ). '" />';
 
@@ -1369,6 +1401,8 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                             $paid_post_html .= '</div>';
 
                                             $paid_post_html .= '<div class="arm_plan_payment_cycle_amount">';
+
+                                                $paid_post_html .= '<label class="arm_plan_payment_cycle_amount_text arm_side_sortables_label">' . esc_html__( 'Amount', 'ARMember' ) . '</label>';
 
                                                 $paid_post_html .= '<div class="arm_plan_payment_cycle_amount_input arm_padding_top_12">';           
                                                 
@@ -1388,6 +1422,8 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                             $paid_post_html .= apply_filters('arm_admin_membership_plan_html_after_amount', $arm_add_plan_amount_html_for_plan, $plan_data, $arm_plan_type_paid_post, $arm_pc);
 
                                             $paid_post_html .= '<div class="arm_plan_payment_cycle_billing_cycle">';
+
+                                                $paid_post_html .= '<label class="arm_plan_payment_cycle_billing_text arm_side_sortables_label">' . esc_html__( 'Billing Cycle', 'ARMember' ) . '</label>';
 
                                                 $paid_post_html .= '<div class="arm_plan_payment_cycle_billing_input arm_display_grid arm_grid_col_2">';
 
@@ -1427,7 +1463,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                                         $paid_post_html .= '<dl class="arm_selectbox arm_margin_0 arm_min_width_75 arm_width_100_pct">';
 
-                                                            $paid_post_html .= '<dt class="arm_width_100_pct"><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>';
+                                                            $paid_post_html .= '<dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>';
 
                                                             $paid_post_html .= '<dd>';
 
@@ -1452,6 +1488,8 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                             $paid_post_html .= '<div class="arm_plan_payment_cycle_recurring_time">';
 
+                                                $paid_post_html .= '<label class="arm_plan_payment_cycle_recurring_text arm_side_sortables_label">' . esc_html__('Recurring Time', 'ARMember') . '</label>';
+
                                                 $paid_post_html .= '
                                                 <div class="arm_form_fields_wrapper  arm_plan_payment_cycle_billing_input arm_padding_top_12">
 
@@ -1461,7 +1499,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                                 $paid_post_html .= '<dl class="arm_selectbox arm_margin_0 arm_width_100_pct">';
 
-                                                    $paid_post_html .= '<dt class="arm_width_100_pct"><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>';
+                                                    $paid_post_html .= '<dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>';
 
                                                     $paid_post_html .= '<dd>';
 
@@ -1547,10 +1585,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                     $paid_post_html .= '<div class="arm_form_main_content">';
 
-                        $paid_post_html .= '<div class="arm_setup_section_title arm_form_header_label">'. esc_html__('Alternative Content','ARMember').'</div>
-                        <span class="arm_info_text arm_paid_post_info_text arm-gray-500 arm_font_size_14 arm_margin_bottom_24 arm_padding_0">'. esc_html__("Display alternative content to the member who has not buy this post. If this disable then default content will be displayed from ARMember -> General Settings -> Paid Post Settings page.","ARMember"). '</span>';
+                        $paid_post_html .= '<div class="arm_setup_section_title arm_form_header_label arm_paid_post_alternate_content_header_label">'. esc_html__('Alternative Content','ARMember').'</div>
+                        <span class="arm_info_text arm_paid_post_info_text arm_paid_post_metabox_info_text arm-gray-500 arm_font_size_14 arm_margin_bottom_24 arm_padding_0">'. esc_html__("Display alternative content to the member who has not buy this post. If this disable then default content will be displayed from ARMember -> General Settings -> Paid Post Settings page.","ARMember"). '</span>';
                     
-                        $paid_post_html .= '<div class="arm_paid_post_row">';
+                        $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_alternate_content_row">';
 
                             $paid_post_html .= '<div class="arm_paid_post_row_left arm_padding_0">';
                             $enable_ppost_alternate_content = get_post_meta( $post_id, 'arm_enable_paid_post_alternate_content', true );
@@ -1561,7 +1599,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                 $alternate_switch_text = '';
 
-                                if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){
+                                if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){ //phpcs:ignore
                                     $alternate_switch_text = '-edit';
                                 }
                                 
@@ -1581,7 +1619,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         $arm_show_ppost_alt_content_wrapper = '';
                     }
 
-                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_row_alternate_content_row arm_margin_top_0 arm_padding_bottom_40' . $arm_show_ppost_alt_content_wrapper . '">';
+                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_row_alternate_content_row arm_paid_post_row_alternate_content_editor  arm_margin_top_0 arm_padding_bottom_40' . $arm_show_ppost_alt_content_wrapper . '">';
 
                         $paid_post_html .= '<div class="arm_paid_post_row_left arm_paid_post_row_float_left arm_padding_bottom_16">' . esc_html__('Enter Alternative Content', 'ARMember') . '</div>';
 
@@ -1594,13 +1632,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             );
 
                             $arm_pp_alt_content_id = '';
-                            if( isset( $_GET['arm_action'] ) && 'edit_paid_post' == $_GET['arm_action'] ) {
+                            if( isset( $_GET['arm_action'] ) && 'edit_paid_post' == $_GET['arm_action'] ) { //phpcs:ignore
                                 $arm_pp_alt_content_id = '-edit';
                             }
 
                             $post_alternative_content = get_post_meta( $post_id, 'arm_paid_post_alternative_content', true );
 
-                            $arm_global_settings_general_settings_default_content = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? stripslashes($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
+                            $arm_global_settings_general_settings_default_content = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? wp_unslash($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
 
                             if( !empty( $arm_show_ppost_alt_content_wrapper ) && empty( $post_alternative_content ) ){
                                 if( !empty( $arm_global_settings_general_settings_default_content ) ){
@@ -1698,7 +1736,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
             $plan_type = isset( $paid_post_plan_data->arm_subscription_plan_type ) ? $paid_post_plan_data->arm_subscription_plan_type : 'paid_infinite';
 
-            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
+            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? arm_maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
 
             if( isset( $plan_options['payment_cycles'] ) && !empty( $plan_options['payment_cycles'] ) ){
                 $payment_cycles_data = $plan_options['payment_cycles'];
@@ -1831,7 +1869,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $paid_post_html .= '<div class="arm_paid_post_row_right arm_width_33_pct">';
 
                                     $paid_post_html .= '<div class="arm_text_align_center" style="width: 100%;"><img src="'.MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif" id="arm_loader_img_paid_post_items" class="arm_loader_img_paid_post_items" style="display: none;" width="20" height="20" /></div>';
-                                    $paid_post_html .= '<input id="arm_paid_post_items_input" type="text" value="" placeholder="'. esc_attr__( 'Search by title...', 'ARMember').'" required data-msg-required="'.esc_attr__('Please select atleast one page/post.', 'ARMember').'" />';
+                                    $paid_post_html .= '<input id="arm_paid_post_items_input" type="text" value="" placeholder="'. esc_attr__( 'Search by title...', 'ARMember').'" required data-msg-required="'.esc_attr__('Please select at least one page/post.', 'ARMember').'" />';
 
                                     $paid_post_html .= '<div class="arm_paid_post_items arm_required_wrapper" id="arm_paid_post_items" style="display: none;"></div>';
 
@@ -1860,8 +1898,6 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $paid_post_html .= '&nbsp;'.esc_html__('Free Post','ARMember');
 
                             $paid_post_html .= '</label>';
-
-                            $paid_post_html .= '&nbsp;';
                             
 
                             $buy_now_checked = '';
@@ -1876,8 +1912,6 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $paid_post_html .= '&nbsp;'.esc_html__('Buy Now','ARMember');
 
                             $paid_post_html .= '</label>';
-
-                            $paid_post_html .= '&nbsp;';
 
                             $subscription_checked = '';
 
@@ -1981,7 +2015,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_d ' . $arm_show_day_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[days]" value="' . ( isset( $plan_options['eopa']['days'] ) ? $plan_options['eopa']['days'] : 1 ) . '" id="arm_paid_plan_one_time_duration_d" />';
 
@@ -2013,7 +2047,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             }
                             $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_w ' . $arm_show_week_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[week]" value="' . ( isset( $plan_options['eopa']['weeks'] ) ? $plan_options['eopa']['weeks'] : 1 ) . '" id="arm_paid_plan_one_time_duration_w" />';
 
@@ -2046,7 +2080,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_m ' . $arm_show_month_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[month]" value="' . ( isset( $plan_options['eopa']['months'] ) ? $plan_options['eopa']['months'] : 1 ) . '" id="arm_paid_plan_one_time_duration_m" />';
 
@@ -2079,7 +2113,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $paid_post_html .= '<div class="arm_paid_post_duration_dropdown arm_paid_post_duration_y ' . $arm_show_year_duration . '">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[year]" value="' . ( isset( $plan_options['eopa']['years'] ) ? $plan_options['eopa']['years'] : 1 ) . '" id="arm_paid_plan_one_time_duration_y" />';
 
@@ -2109,7 +2143,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $paid_post_html .= '<div class="arm_paid_post_duration_dropdown">';
 
-                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper">';
+                                $paid_post_html .= '<div class="arm_paid_post_selectbox_wrapper arm-controls">';
 
                                     $paid_post_html .= '<input type="hidden" name="arm_paid_plan_one_time_duration[type]" value="' . ( isset( $plan_options['eopa']['type'] )? $plan_options['eopa']['type'] : 'D' ) . '" id="arm_paid_plan_one_time_duration_type" />';
 
@@ -2176,7 +2210,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                                                 $paid_post_html .= '<div class="arm_plan_payment_cycle_label_input">';
 
-                                                    $paid_post_html .= '<input type="hidden" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_key]" value="' . ( !empty($arm_value['cycle_key']) ? esc_attr($arm_value['cycle_key']) : 'arm'.rand() ). '"/>';
+                                                    $paid_post_html .= '<input type="hidden" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_key]" value="' . ( !empty($arm_value['cycle_key']) ? esc_attr($arm_value['cycle_key']) : 'arm'.rand() ). '"/>'; //phpcs:ignore
 
                                                     $paid_post_html .= '<input type="text" class="arm_paid_post_input_field paid_subscription_options_recurring_payment_cycle_label" name="arm_paid_post_subscription_plan_options[payment_cycles]['.esc_attr($arm_pc).'][cycle_label]" data-msg-required="'.esc_attr__('Label should not be blank', 'ARMember').'" value="' . ( !empty($arm_value['cycle_label']) ? esc_attr($arm_value['cycle_label']) : '' ). '" />';
 
@@ -2352,7 +2386,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                             $alternate_switch_text = '';
 
-                            if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){
+                            if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){ //phpcs:ignore
                                 $alternate_switch_text = '-edit';
                             }
                             
@@ -2381,7 +2415,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         $arm_show_ppost_alt_content_wrapper = '';
                     }
 
-                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_row_alternate_content_row ' . $arm_show_ppost_alt_content_wrapper . '">';
+                    $paid_post_html .= '<div class="arm_paid_post_row arm_paid_post_alternate_content_row ' . $arm_show_ppost_alt_content_wrapper . '">';
 
                         $paid_post_html .= '<div class="arm_paid_post_row_left arm_paid_post_row_float_left">' . esc_html__('Enter Alternative Content', 'ARMember') . '</div>';
 
@@ -2394,13 +2428,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             );
 
                             $arm_pp_alt_content_id = '';
-                            if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ) {
+                            if( isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ) { //phpcs:ignore
                                 $arm_pp_alt_content_id = '-edit';
                             }
 
                             $post_alternative_content = get_post_meta( $post_id, 'arm_paid_post_alternative_content', true );
 
-                            $arm_global_settings_general_settings_default_content = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? stripslashes($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
+                            $arm_global_settings_general_settings_default_content = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? wp_unslash($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
 
                             if( !empty( $arm_show_ppost_alt_content_wrapper ) && empty( $post_alternative_content ) ){
                                 if( !empty( $arm_global_settings_general_settings_default_content ) ){
@@ -2454,7 +2488,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 global $post;
                 if( isset( $post ) && isset( $post->post_type ) ){
                     array_push( $post_type, $post->post_type );
-                } else if( !empty($_GET['page']) && 'arm_manage_pay_per_post' == $_GET['page'] ){
+                } else if( !empty($_GET['page']) && 'arm_manage_pay_per_post' == $_GET['page'] ){ //phpcs:ignore
                     array_push( $post_type, 'arm_pay_per_post' );
                 } else if( !empty($_POST['action']) && 'edit_paid_post' == $_POST['action'] && 'arm_paid_post_alternative_content-edit' == $editor_id ){//phpcs:ignore
                     array_push( $post_type, 'arm_pay_per_post' );
@@ -2470,11 +2504,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
         function arm_allowed_pages_for_media_buttons_buttons( $pages, $editor_id ){
 
-            if( 'arm_pay_per_post_content' == $editor_id && isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){
+            if( 'arm_pay_per_post_content' == $editor_id && isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
-            } else if( 'arm_paid_post_alternative_content' == $editor_id && isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] ){
+            } else if( 'arm_paid_post_alternative_content' == $editor_id && isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
-            } else if( 'arm_paid_post_alternative_content-edit' == $editor_id && isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){
+            } else if( 'arm_paid_post_alternative_content-edit' == $editor_id && isset( $_GET['action'] ) && 'edit_paid_post' == $_GET['action'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
             }
 
@@ -2494,9 +2528,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
         }
 
         function arm_allowed_pages_for_shortcode_popup_callback( $pages ){
-            if( isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){
+            if( isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
-            } else if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] && (!empty($_GET['action']) && in_array($_GET['action'], array("add_paid_post", "edit_paid_post")) ) ){
+            } else if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] && (!empty($_GET['action']) && in_array($_GET['action'], array("add_paid_post", "edit_paid_post")) ) ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
             }
             return $pages;
@@ -2505,9 +2539,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
         function arm_enqueue_shortcode_styles_callback( $pages ){
             
-            if( isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){
+            if( isset( $_GET['page'] ) && 'arm_general_settings' == $_GET['page'] && isset( $_GET['action'] ) && 'pay_per_post_setting' == $_GET['action'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
-            } else if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] ){
+            } else if( isset( $_GET['page'] ) && 'arm_manage_pay_per_post' == $_GET['page'] ){ //phpcs:ignore
                 array_push( $pages, basename( sanitize_text_field( $_SERVER['PHP_SELF'] ) ) );//phpcs:ignore
             }
             return $pages;
@@ -2524,103 +2558,81 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             echo $tab_buttons; //phpcs:ignore
         }
 
-        /*
-        
-        //! this function is duplicate function which is available in class.arm_social_feature.php
+        // For manage page retrive paid post data 
 
-        function arm_plugin_install() {
-            global $ARMember, $arm_capabilities_global;
-            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_pay_per_post'], '1',1);
-            if (empty($_POST['slug'])) {//phpcs:ignore
-                wp_send_json_error(array(
-                    'slug' => '',
-                    'errorCode' => 'no_plugin_specified',
-                    'errorMessage' => esc_html__('No plugin specified.', 'ARMember'),
-                ));
+        function arm_get_paid_post_expand_grid_func(){
+            global $wpdb, $ARMember, $arm_global_settings, $arm_capabilities_global;
+
+
+            $post_id = intval($_POST['post_id']); //phpcs:ignore
+            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_pay_per_post'], '1', 1);
+
+            $grid_columns = array();
+            if ( ! empty( $_REQUEST['exclude_headers'] ) && !empty( $_REQUEST['header_label'] ) ) { //phpcs:ignore
+                $keys   = explode( ',', sanitize_text_field( $_REQUEST['exclude_headers'] ) ); //phpcs:ignore
+                $labels = explode( '|~|ARM|~|', sanitize_text_field( $_REQUEST['header_label'] ) ); //phpcs:ignore
+                $grid_columns = array_combine( $keys, $labels );
             }
 
-            $status = array(
-                'install' => 'plugin',
-                'slug' => sanitize_key(wp_unslash($_POST['slug'])),//phpcs:ignore
-            );
+            $date_format = $arm_global_settings->arm_get_wp_date_format();
 
-            if (!current_user_can('install_plugins')) {
-                $status['errorMessage'] = esc_html__('Sorry, you are not allowed to install plugins on this site.', 'ARMember');
-                wp_send_json_error($status);
-            }
-            if (file_exists(ABSPATH . 'wp-admin/includes/class-wp-upgrader.php')) {
-                include_once( ABSPATH . 'wp-admin/includes/class-wp-upgrader.php' );
-            }
-            if (file_exists(ABSPATH . 'wp-admin/includes/plugin-install.php'))
-                include_once( ABSPATH . 'wp-admin/includes/plugin-install.php' );
+            $post = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ARMember->tbl_arm_subscription_plans} WHERE arm_subscription_plan_post_id = %d", $post_id ) ); //phpcs:ignore --Reason:$ARMember->tbl_arm_subscription_plans is a table name
 
-            $api = plugins_api('plugin_information', array(
-                'slug' => sanitize_key(wp_unslash($_POST['slug'])),//phpcs:ignore
-                'fields' => array(
-                    'sections' => false,
-                ),
-            ));
+            if(!empty($post)){
+                $planObj = new ARM_Plan();
+                $planObj->init((object) $post);
+                $arm_subscription_plan_post_id = $post->arm_subscription_plan_post_id;
+                $total_users = $this->arm_get_total_members_in_paid_post($post_id);
 
-            if (is_wp_error($api)) {
-                $status['errorMessage'] = $api->get_error_message();
-                wp_send_json_error($status);
-            }
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Paid Post details','ARMember').'</div>';
+                $return .= '<table class="form-table">';
 
-            $status['pluginName'] = $api->name;
+                foreach($grid_columns as $mkey => $mlabel){
+                   
+                    $meta_val = '';
 
-            $skin = new WP_Ajax_Upgrader_Skin();
-            $upgrader = new Plugin_Upgrader($skin);
+                    if($mkey == 'arm_paid_post_id'){
+                        $meta_val = $post_id;
+                    }
+                    else if($mkey == 'arm_post_title'){
+                        $meta_val = $post->arm_subscription_plan_name;
+                    }
+                    else if($mkey == 'arm_post_type'){
 
-            $result = $upgrader->install($api->download_link);
+                        if( $planObj->is_recurring() && isset($planObj->options['payment_cycles']) && count($planObj->options['payment_cycles']) > 1 ) {
+                            $duration =  '<span class="arm_item_status_text arm_margin_right_8 active">' . esc_html__('Paid', 'ARMember') . '</span>
+                            <a href="javascript:void(0);" onclick="arm_paid_post_cycle('. $arm_subscription_plan_post_id .')">' . esc_html__('Multiple Cycle', 'ARMember') . '</a>';
+                        } else {
+                            $duration = $planObj->plan_text(true);
+                        }
 
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                $status['debug'] = $skin->get_upgrade_messages();
-            }
+                        $meta_val = $duration;
+                    }
+                    else if($mkey == 'arm_total_users'){
+                        $meta_val = esc_html($total_users);
+                    }
 
-            if (is_wp_error($result)) {
-                $status['errorCode'] = $result->get_error_code();
-                $status['errorMessage'] = $result->get_error_message();
-                wp_send_json_error($status);
-            } elseif (is_wp_error($skin->result)) {
-                $status['errorCode'] = $skin->result->get_error_code();
-                $status['errorMessage'] = $skin->result->get_error_message();
-                wp_send_json_error($status);
-            } elseif ($skin->get_errors()->get_error_code()) {
-                $status['errorMessage'] = $skin->get_error_messages();
-                wp_send_json_error($status);
-            } elseif (is_null($result)) {
-                global $wp_filesystem;
-
-                $status['errorCode'] = 'unable_to_connect_to_filesystem';
-                $status['errorMessage'] = esc_html__('Unable to connect to the filesystem. Please confirm your credentials.', 'ARMember');
-
-                if ($wp_filesystem instanceof WP_Filesystem_Base && is_wp_error($wp_filesystem->errors) && $wp_filesystem->errors->get_error_code()) {
-                    $status['errorMessage'] = esc_html($wp_filesystem->errors->get_error_message());
+                    $return .= '<tr class="form-field arm_detail_expand_container_child_row">
+                        <th class="arm-form-table-label">'.$mlabel.'</th>
+                        <td class="arm-form-table-content">'.$meta_val.'</td>
+                    </tr>';
                 }
 
-                wp_send_json_error($status);
-            }
-            $install_status = $this->arm_install_plugin_install_status($api);
-
-
-            if (current_user_can('activate_plugins') && is_plugin_inactive($install_status['file'])) {
-                $status['activateUrl'] = add_query_arg(array(
-                    '_wpnonce' => wp_create_nonce('activate-plugin_' . $install_status['file']),
-                    'action' => 'activate',
-                    'plugin' => $install_status['file'],
-                        ), network_admin_url('plugins.php'));
+                $return .= '</table></div></div></div>';
+            } else {
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Paid Post details','ARMember').'</div>';
+                $return .= '<div>'.esc_html__('Paid Post details not found','ARMember').'</div>';
+                $return .= '</div></div></div>';
             }
 
-            if (is_multisite() && current_user_can('manage_network_plugins')) {
-                $status['activateUrl'] = add_query_arg(array('networkwide' => 1), $status['activateUrl']);
-            }
-            $status['pluginFile'] = $install_status['file'];
-
-            wp_send_json_success($status);
+            echo $return; //phpcs:ignore
+            die;
         }
-	*/
 
-        // For manage page retrive paid post data 
         function arm_retrieve_paid_post_data(){
 
             global $wpdb, $ARMember, $arm_global_settings, $arm_slugs,$arm_capabilities_global;
@@ -2644,9 +2656,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
             $orderBy = 'ORDER BY  arm_subscription_plan_post_id ' . $sortOrder;
             if( !empty( $_POST['iSortCol_0'] ) ){//phpcs:ignore
-                if( $_POST['iSortCol_0'] == 0 ){//phpcs:ignore
+                if( $_POST['iSortCol_0'] == 1 ){//phpcs:ignore
                     $orderBy = 'ORDER BY arm_subscription_plan_post_id ' . $sortOrder;
-                }else if($_POST['iSortCol_0'] == 1){//phpcs:ignore
+                }else if($_POST['iSortCol_0'] == 3){//phpcs:ignore
                     $orderBy = 'ORDER BY arm_subscription_plan_name ' . $sortOrder;
                 }
             }
@@ -2665,6 +2677,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                               
             $grid_data = array();
             $ai = 0;
+    	    $return = "";
             if( !empty( $get_posts )){
                 foreach ($get_posts as $key => $post) {
                     if( !isset($grid_data[$ai]) || !is_array( $grid_data[$ai] ) ){
@@ -2678,9 +2691,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     $total_users = $this->arm_get_total_members_in_paid_post($arm_subscription_plan_post_id);
                     
                     $edit_link = admin_url('admin.php?page=arm_manage_pay_per_post&action=edit_paid_post&post_id='.$arm_subscription_plan_post_id);
-                    $grid_data[$ai][] =  $arm_subscription_plan_post_id;
-                    $grid_data[$ai][] =  $planID;
-                    $grid_data[$ai][] =  $post->arm_subscription_plan_name;
+                    $grid_data[$ai][0] = "<div class='arm_show_paid_post arm_max_width_50 arm_expand_arrow_icon' id='arm_show_paid_post_" . esc_attr($arm_subscription_plan_post_id) . "' data-id='" . esc_attr($arm_subscription_plan_post_id) . "'><svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 20 20' fill='none'><path d='M6 8L10 12L14 8' stroke='#BAC2D1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></div>";   
+					$return .= '<tr class="arm_child_transaction_row">';
+                    $grid_data[$ai][1] =  $arm_subscription_plan_post_id;
+                    $grid_data[$ai][2] =  $planID;
+                    $grid_data[$ai][3] =  $post->arm_subscription_plan_name;
                     if( $planObj->is_recurring() && isset($planObj->options['payment_cycles']) && count($planObj->options['payment_cycles']) > 1 ) {
                         $duration =  '<span class="arm_item_status_text arm_margin_right_8 active">' . esc_html__('Paid', 'ARMember') . '</span>
                         <a href="javascript:void(0);" onclick="arm_paid_post_cycle('. $arm_subscription_plan_post_id .')">' . esc_html__('Multiple Cycle', 'ARMember') . '</a>';
@@ -2688,12 +2703,12 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         $duration = $planObj->plan_text(true);
                     }
                     
-                    $grid_data[$ai][] = $duration;
+                    $grid_data[$ai][4] = $duration;
 
 
                     $planMembers = $total_users;
                     
-                    $grid_data[$ai][] = $planMembers;                                   
+                    $grid_data[$ai][5] = $planMembers;                                   
 
                     $gridAction = "<div class='arm_grid_action_btn_container'>";
                     
@@ -2705,18 +2720,18 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             $gridAction .= $arm_global_settings->arm_get_confirm_box($post->arm_subscription_plan_post_id, esc_html__("Are you sure you want to delete the Paid Post?", 'ARMember'), 'arm_paid_post_delete_btn','',esc_html__("Delete", 'ARMember'),esc_html__("Cancel", 'ARMember'),esc_html__("Delete", 'ARMember'));
                         }
                         else{
-                            $gridAction .= $arm_global_settings->arm_get_confirm_box($arm_subscription_plan_post_id, esc_html__("This Paid post has one or more subscribers. So this paid post can not be deleted.", 'ARMember'), 'arm_plan_delete_btn_not arm_hide','','',esc_html__("Close",'ARMember'),esc_attr__('Delete', 'ARMember'));
+                            $gridAction .= $arm_global_settings->arm_get_confirm_box($arm_subscription_plan_post_id, esc_html__("This Paid post has one or more subscribers. So this paid post cannot be deleted.", 'ARMember'), 'arm_plan_delete_btn_not arm_hide','','',esc_html__("Close",'ARMember'),esc_attr__('Delete', 'ARMember'));
                         }
                     
                     $gridAction .= "</div>";
 
-                    $grid_data[$ai][] = '<div class="arm_grid_action_wrapper">'.$gridAction.'</div>';
+                    $grid_data[$ai][6] = '<div class="arm_grid_action_wrapper">'.$gridAction.'</div>';
 
                     $ai++;
                 }
             }
 
-            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10);
+            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10); //phpcs:ignore
             $after_filter = $totalPosts;
             if( $search_term ){
                 $after_filter = $ai;
@@ -2738,7 +2753,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
         function arm_get_paid_post_members_data_func() {
             global $wpdb,$ARMember, $arm_capabilities_global,$arm_slugs;
             
-            $postID = isset($_REQUEST['post_id']) ? intval( $_REQUEST['post_id'] ) : 0;
+            $postID = isset($_REQUEST['post_id']) ? intval( $_REQUEST['post_id'] ) : 0; //phpcs:ignore
             $response = array('status' => 'error', 'data' => array());
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_pay_per_post'], '1',1);//phpcs:ignore --Reason:Verifying nonce
             if(0 != $postID) {
@@ -2748,7 +2763,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 $arm_post_query = $wpdb->get_results($wpdb->prepare("SELECT * FROM `{$ARMember->tbl_arm_subscription_plans}` WHERE `arm_subscription_plan_post_id` = %d",$postID)); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                 
-                $arm_user_query = $wpdb->get_results($wpdb->prepare("SELECT `user_id`, `meta_value` FROM `".$wpdb->usermeta."` WHERE `meta_key` = %s",'arm_user_plan_ids'));
+                $arm_user_query = $wpdb->get_results($wpdb->prepare("SELECT `user_id`, `meta_value` FROM `".$wpdb->usermeta."` WHERE `meta_key` = %s",'arm_user_plan_ids')); //phpcs:ignore --Reason $wpdb->usermeta is a table name
 
                 $arm_user_array = array(); 
                 if(!empty($arm_user_query)){
@@ -2756,7 +2771,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                          $user_meta=get_userdata($arm_user->user_id);
                          $user_roles=$user_meta->roles;
                          if(!in_array('administrator', $user_roles)) {
-                             $arm_user_array[$arm_user->user_id] = maybe_unserialize($arm_user->meta_value);
+                             $arm_user_array[$arm_user->user_id] = arm_maybe_unserialize($arm_user->meta_value);
                          }
                      }
                  }
@@ -2794,13 +2809,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         $response['data'] = $membersData;
                     }
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die;
         }
 
         function get_arm_paid_post_plan_list_func(){
             
-            if(isset($_REQUEST['action']) && $_REQUEST['action']=='get_arm_paid_post_plan_list') {
+            if(isset($_REQUEST['action']) && $_REQUEST['action']=='get_arm_paid_post_plan_list') { //phpcs:ignore
                 
 
                 $text = sanitize_text_field( $_REQUEST['txt'] );//phpcs:ignore
@@ -2836,7 +2851,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                     }
                 }
                 $response = array('status' => 'success', 'data' => $ppData);
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
                 die;
             }    
         }
@@ -2850,9 +2865,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             $search_key = isset( $_POST['search_key'] ) ? sanitize_text_field( $_POST['search_key'] ) : '';//phpcs:ignore
 
             if( $search_key != '' ){
-                $postQuery = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_title LIKE %s AND p.post_status = %s LIMIT 0,10", $arm_post_type, '%' . $wpdb->esc_like( $search_key ) . '%', 'publish' ) );
+                $postQuery = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_title LIKE %s AND p.post_status = %s LIMIT 0,10", $arm_post_type, '%' . $wpdb->esc_like( $search_key ) . '%', 'publish' ) ); //phpcs:ignore --Reason $wpdb->posts is a table name
             } else {
-                $postQuery = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = %s LIMIT 0,10", $arm_post_type, 'publish' ) );
+                $postQuery = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_title FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = %s LIMIT 0,10", $arm_post_type, 'publish' ) ); //phpcs:ignore --Reason $wpdb->posts is a table name
             }
 
             $ppData = array();
@@ -2891,21 +2906,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                         delete_post_meta( $post_id, 'arm_access_plan', $is_post_exists->arm_subscription_plan_id );
 
-                        $wpdb->update(
-                            $ARMember->tbl_arm_subscription_plans,
-                            array(
-                                'arm_subscription_plan_is_delete' => 1
-                            ),
-                            array(
-                                'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id
-                            )
-                        );
+                        $wpdb->update( $ARMember->tbl_arm_subscription_plans, array( 'arm_subscription_plan_is_delete' => 1 ), array( 'arm_subscription_plan_id' => $is_post_exists->arm_subscription_plan_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_subscription_plans is a table name
                     }
                     $message[] = esc_html__('Paid Post removed successfully', 'ARMember');
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
@@ -2947,24 +2954,24 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         if ($object_type == OBJECT || $object_type == OBJECT_K) {
                             $plnID = $sp->arm_subscription_plan_id;
                             if (isset($sp->arm_subscription_plan_name)) {
-                                $sp->arm_subscription_plan_name = stripslashes($sp->arm_subscription_plan_name);
+                                $sp->arm_subscription_plan_name = wp_unslash($sp->arm_subscription_plan_name);
                             }
                             if (isset($sp->arm_subscription_plan_description)) {
-                                $sp->arm_subscription_plan_description = stripslashes($sp->arm_subscription_plan_description);
+                                $sp->arm_subscription_plan_description = wp_unslash($sp->arm_subscription_plan_description);
                             }
                             if (isset($sp->arm_subscription_plan_options)) {
-                                $sp->arm_subscription_plan_options = maybe_unserialize($sp->arm_subscription_plan_options);
+                                $sp->arm_subscription_plan_options = arm_maybe_unserialize($sp->arm_subscription_plan_options);
                             }
                         } else {
                             $plnID = $sp['arm_subscription_plan_id'];
                             if (isset($sp['arm_subscription_plan_name'])) {
-                                $sp['arm_subscription_plan_name'] = stripslashes($sp['arm_subscription_plan_name']);
+                                $sp['arm_subscription_plan_name'] = wp_unslash($sp['arm_subscription_plan_name']);
                             }
                             if (isset($sp['arm_subscription_plan_description'])) {
-                                $sp['arm_subscription_plan_description'] = stripslashes($sp['arm_subscription_plan_description']);
+                                $sp['arm_subscription_plan_description'] = wp_unslash($sp['arm_subscription_plan_description']);
                             }
                             if (isset($sp['arm_subscription_plan_options'])) {
-                                $sp['arm_subscription_plan_options'] = maybe_unserialize($sp['arm_subscription_plan_options']);
+                                $sp['arm_subscription_plan_options'] = arm_maybe_unserialize($sp['arm_subscription_plan_options']);
                             }
                         }
                         $posts_data[$plnID] = $sp;
@@ -2999,9 +3006,9 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 }
                 if (!empty($results)) {
                     foreach ($results as $sp) {
-                        $sp['arm_subscription_plan_name'] = stripslashes($sp['arm_subscription_plan_name']);
-                        $sp['arm_subscription_plan_description'] = stripslashes($sp['arm_subscription_plan_description']);
-                        $sp['arm_subscription_plan_options'] = maybe_unserialize($sp['arm_subscription_plan_options']);
+                        $sp['arm_subscription_plan_name'] = wp_unslash($sp['arm_subscription_plan_name']);
+                        $sp['arm_subscription_plan_description'] = wp_unslash($sp['arm_subscription_plan_description']);
+                        $sp['arm_subscription_plan_options'] = arm_maybe_unserialize($sp['arm_subscription_plan_options']);
                         $posts_data[$sp['arm_subscription_plan_id']] = $sp;
                     }
                 }
@@ -3027,7 +3034,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
             if( 'arm_user_plan_ids' == $meta_key ){
 
-                $meta_value_arr = maybe_unserialize( $meta_value );
+                $meta_value_arr = arm_maybe_unserialize( $meta_value );
 
                 $this->arm_update_user_post_ids( $obj_id, $meta_value_arr );
 
@@ -3044,7 +3051,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 $post_ids = $this->arm_get_post_from_plan_id( $plan_id );
                 
-                //$arm_post_meta_data = get_user_meta($user_id, 'arm_user_post_ids', true);
+                //$arm_post_meta_data = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
 
                 //if(empty($arm_post_meta_data)){
                     $arm_post_meta_data = array();
@@ -3057,7 +3064,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                         }
                     }
                 }
-                update_user_meta($user_id, 'arm_user_post_ids', $arm_post_meta_data);
+                arm_update_user_meta($user_id, 'arm_user_post_ids', $arm_post_meta_data);
             }
         }
 
@@ -3102,7 +3109,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
             $paid_post_id = "";
 
-            if( !isset( $_GET[$arm_pay_per_post_buynow_var] ) ) {
+            if( !isset( $_GET[$arm_pay_per_post_buynow_var] ) ) { //phpcs:ignore
                 if(function_exists('get_the_ID')){
                 	$paid_post_id = get_the_ID();
                 }
@@ -3114,7 +3121,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 	return $setup_data;
                 }
             } else {
-                $paid_post_id = isset( $_GET[$arm_pay_per_post_buynow_var] ) ? sanitize_text_field($_GET[$arm_pay_per_post_buynow_var]) : '';
+                $paid_post_id = isset( $_GET[$arm_pay_per_post_buynow_var] ) ? sanitize_text_field($_GET[$arm_pay_per_post_buynow_var]) : ''; //phpcs:ignore
             }
 
             if( empty($paid_post_id) ){
@@ -3176,7 +3183,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 if(is_user_logged_in() && (!empty($planType->arm_subscription_plan_type)) && $planType->arm_subscription_plan_type == "free" )
                 {
                     $login_user_id = get_current_user_id();
-                    $arm_paid_plan_ids = get_user_meta($login_user_id, 'arm_user_plan_ids', true);
+                    $arm_paid_plan_ids = arm_get_user_meta($login_user_id, 'arm_user_plan_ids', true);
                     if( is_array($arm_paid_plan_ids) && !in_array($plan_id, $arm_paid_plan_ids) )
                     {
                         do_action( 'arm_apply_plan_to_member', $plan_id, $login_user_id);
@@ -3234,17 +3241,17 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             $general_settings = isset($all_global_settings->global_settings) ? $all_global_settings->global_settings : array();
 
             $arm_pay_per_post_buynow_var = (!empty($general_settings['arm_pay_per_post_buynow_var'])) ? $general_settings['arm_pay_per_post_buynow_var'] : 'arm_paid_post';
-            if( !isset( $_REQUEST[$arm_pay_per_post_buynow_var] ) ) {
+            if( !isset( $_REQUEST[$arm_pay_per_post_buynow_var] ) ) { //phpcs:ignore
                 if(function_exists('get_the_ID'))
-		{
-                	$paid_post_id = get_the_ID();
-		}
-		if(empty($paid_post_id))
-		{
-                	return $all_active_plans;
-		}
+                {
+                    $paid_post_id = get_the_ID();
+                }
+                if(empty($paid_post_id))
+                {
+                    return $all_active_plans;
+                }
             }else{
-                $paid_post_id = isset( $_REQUEST[$arm_pay_per_post_buynow_var] ) ? sanitize_text_field( $_REQUEST[$arm_pay_per_post_buynow_var] ) : '';
+                $paid_post_id = isset( $_REQUEST[$arm_pay_per_post_buynow_var] ) ? sanitize_text_field( $_REQUEST[$arm_pay_per_post_buynow_var] ) : ''; //phpcs:ignore
             }
 
 
@@ -3260,11 +3267,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 $plan_id = $planId['arm_subscription_plan_id'];
 
-                $planId['arm_subscription_plan_name'] = stripslashes($planId['arm_subscription_plan_name']);
+                $planId['arm_subscription_plan_name'] = wp_unslash($planId['arm_subscription_plan_name']);
                 
-                $planId['arm_subscription_plan_description'] = !empty($planId['arm_subscription_plan_description'])?stripslashes($planId['arm_subscription_plan_description']):'';
+                $planId['arm_subscription_plan_description'] = !empty($planId['arm_subscription_plan_description'])?wp_unslash($planId['arm_subscription_plan_description']):'';
                 
-                $planId['arm_subscription_plan_options'] = maybe_unserialize($planId['arm_subscription_plan_options']);
+                $planId['arm_subscription_plan_options'] = arm_maybe_unserialize($planId['arm_subscription_plan_options']);
 
                 $all_active_plans[ $plan_id ] = $planId;
 
@@ -3332,16 +3339,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $planData = new ARM_Plan( $plan_id );
                 $plan_options = $planData->options;
                 if( !empty( $planData->isPaidPost ) ){
-                    $wpdb->update(
-                        $ARMember->tbl_arm_payment_log,
-                        array(
-                            'arm_is_post_payment' => 1,
-                            'arm_paid_post_id' => $planData->isPaidPost
-                        ),
-                        array(
-                            'arm_log_id' => $payment_data['arm_log_id']
-                        )
-                    );
+                    $wpdb->update( $ARMember->tbl_arm_payment_log, array( 'arm_is_post_payment' => 1, 'arm_paid_post_id' => $planData->isPaidPost ), array( 'arm_log_id' => $payment_data['arm_log_id'] ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_payment_log is a table name
                 }
                 
                 if(empty( $planData->isPaidPost ))
@@ -3442,10 +3440,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             if($isLoggedIn)
                             {
                                 $current_user_id = get_current_user_id();
-                                $arm_user_plan = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                                $arm_user_plan = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                                 $arm_user_plan = !empty($arm_user_plan) ? $arm_user_plan : array();
                                 if(!empty($arm_user_plan)){
-                                    $suspended_plan_ids = get_user_meta($current_user_id, 'arm_user_suspended_plan_ids', true);
+                                    $suspended_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_suspended_plan_ids', true);
                                     if( ! empty($suspended_plan_ids)) {
                                         foreach ($suspended_plan_ids as $suspended_plan_id) {
                                             if(in_array($suspended_plan_id, $arm_user_plan)) {
@@ -3559,9 +3557,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             $arm_paid_post_plans_wrapper = "";
             if (!empty($user_id) && $user_id != 0) {
                 $arm_common_date_format = $arm_global_settings->arm_check_common_date_format(get_option('date_format'));
-                $planIDs = get_user_meta($user_id, 'arm_user_post_ids', true);
-                $futurePlanIDs = get_user_meta($user_id, 'arm_user_future_plan_ids', true);
-                $futurePlanIDs = !empty($futurePlanIDs) ? $futurePlanIDs : array();
+                $planIDs = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
+                $planIDs = !empty($planIDs) ? arm_maybe_unserialize($planIDs) : array();
+                $futurePlanIDs = arm_get_user_meta($user_id, 'arm_user_future_plan_ids', true);
+                $futurePlanIDs = !empty($futurePlanIDs) ? arm_maybe_unserialize($futurePlanIDs) : array();
                 if( !empty( $futurePlanIDs ) ){
                     foreach( $futurePlanIDs as $fPlanKey => $fPlanId ){
                         $fPlanData = $this->arm_get_post_from_plan_id( $fPlanId );
@@ -3594,7 +3593,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             
                             $date_format = $arm_global_settings->arm_get_wp_date_format();
                             $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                             $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                             
                             $count_plans = 0;
@@ -3605,7 +3604,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 foreach ($planIDs as $pID => $arm_paid_post_id) {
                                     $uniq_delete_no = uniqid();
                                     if (!empty($pID) && in_array($arm_paid_post_id, $planIDs_slice)) {
-                                        $planData = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                                        $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                                         $planData = !empty($planData) ? $planData : array();
 
                                         if (!empty($planData) && !empty($planData['arm_current_plan_detail']['arm_subscription_plan_post_id'])) {
@@ -3630,7 +3629,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 $starts_on = date_i18n($date_format, $started_date);
                                             }
 
-                                            $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="20" style="margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none; position: relative; width: 155px;"><input type="text" value="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '"  data-date_format="'.esc_attr($arm_common_date_format).'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_200 arm_min_width_200" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr(date($arm_common_date_format, $planData['arm_expire_plan'])) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember');
+                                            $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="20" style="margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none; position: relative; width: 155px;"><input type="text" value="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '"  data-date_format="'.esc_attr($arm_common_date_format).'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_200 arm_min_width_200" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr(date($arm_common_date_format, $planData['arm_expire_plan'])) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember'); //phpcs:ignore
                                             $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                             $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
                                             $trial_ends = !empty($planData['arm_trial_end']) ? $planData['arm_trial_end'] : '';
@@ -3839,7 +3838,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 $count_plans++;
                                         } else {
                                             if (!empty($pID)) {
-                                                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                                                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                                                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                                 $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -3864,7 +3863,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                                 if($started_date != '' && $started_date <= $starts_date) {
                                                     $starts_on = date_i18n($date_format, $started_date);
                                                 }
-                                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;">' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style=" margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none; position: relative; width: 155px;"><input type="text" value="' . esc_attr( date('m/d/Y', $planData['arm_expire_plan']) ) . '" data-date_format="'. esc_attr($arm_common_date_format) .'"  name="arm_subscription_expiry_date_' . esc_attr($pID) . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember');
+                                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;">' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style=" margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none; position: relative; width: 155px;"><input type="text" value="' . esc_attr( date('m/d/Y', $planData['arm_expire_plan']) ) . '" data-date_format="'. esc_attr($arm_common_date_format) .'"  name="arm_subscription_expiry_date_' . esc_attr($pID) . '" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember'); //phpcs:ignore
                                                 $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                                 $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
                                                 $trial_ends = !empty($planData['arm_trial_end']) ? $planData['arm_trial_end'] : '';
@@ -3951,7 +3950,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                         //$arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_user_plan[]" value="'.$pID.'"/>';
                                         $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_user_plan2[]" id="arm_user_paid_post_div_'.esc_attr($uniq_delete_no).'" value="'.esc_attr($pID).'"/>';
                                         $planData['arm_start_plan'] = !empty($planData['arm_start_plan']) ? $planData['arm_start_plan'] : current_time('mysql');
-                                        $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date2[]" id="arm_user_paid_post_date_div_'.esc_attr($uniq_delete_no).'" value='.date('m/d/Y', (int)$planData['arm_start_plan']).' />';
+                                        $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date2[]" id="arm_user_paid_post_date_div_'.esc_attr($uniq_delete_no).'" value='.date('m/d/Y', (int)$planData['arm_start_plan']).' />'; //phpcs:ignore
                                     }
                                     //$arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date[]" value='.date('m/d/Y', $planData['arm_start_plan']).' />';
                                 }
@@ -4010,10 +4009,10 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             if($isLoggedIn)
                             {
                                 $current_user_id = get_current_user_id();
-                                $arm_user_plan = get_user_meta($current_user_id, 'arm_user_plan_ids', true);
+                                $arm_user_plan = arm_get_user_meta($current_user_id, 'arm_user_plan_ids', true);
                                 $arm_user_plan = !empty($arm_user_plan) ? $arm_user_plan : array();
                                 if(!empty($arm_user_plan)){
-                                    $suspended_plan_ids = get_user_meta($current_user_id, 'arm_user_suspended_plan_ids', true);
+                                    $suspended_plan_ids = arm_get_user_meta($current_user_id, 'arm_user_suspended_plan_ids', true);
                                     if( ! empty($suspended_plan_ids)) {
                                         foreach ($suspended_plan_ids as $suspended_plan_id) {
                                             if(in_array($suspended_plan_id, $arm_user_plan)) {
@@ -4043,7 +4042,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 }
                                 else {
                                     global $arm_global_settings;
-                                    $arm_global_settings_general_settings = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? stripslashes($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
+                                    $arm_global_settings_general_settings = !empty($arm_global_settings->global_settings['arm_pay_per_post_default_content']) ? wp_unslash($arm_global_settings->global_settings['arm_pay_per_post_default_content']) : esc_html__('Content is Restricted. Buy this post to get access to full content.', 'ARMember');
                                     
 				    $arm_global_settings_general_settings = apply_filters('arm_modified_paid_post_settings_alternative_content_externally', $arm_global_settings_general_settings);
 
@@ -4072,7 +4071,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $current_page = isset($_POST['page']) ? intval( $_POST['page'] ) : 1;//phpcs:ignore
                 $per_page = isset($_POST['per_page']) ? intval( $_POST['per_page'] ) : 5;//phpcs:ignore
                 $arm_get_paid_post_model_plan = $this->arm_get_paid_post_modal_plans($user_id, $current_page, $per_page); //phpcs:ignore
-                echo $arm_ajax_pattern_start .''.$arm_get_paid_post_model_plan.''. $arm_ajax_pattern_end;
+                echo $arm_ajax_pattern_start .''.$arm_get_paid_post_model_plan.''. $arm_ajax_pattern_end; //phpcs:ignore
             }
             exit;   
         }
@@ -4086,13 +4085,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
             if (!empty($user_id) && $user_id != 0) {
                 $arm_common_date_format = $arm_global_settings->arm_check_common_date_format(get_option('date_format'));
 
-                $planIDs = get_user_meta($user_id, 'arm_user_post_ids', true);
+                $planIDs = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
                 $planIDs = !empty($planIDs) ? $planIDs : array();
 
-                /*$postIDs = get_user_meta($user_id, 'arm_user_post_ids', true);
+                /*$postIDs = arm_get_user_meta($user_id, 'arm_user_post_ids', true);
                 $postIDs = !empty($postIDs) ? $postIDs : array();*/
 
-                $futurePlanIDs = get_user_meta($user_id, 'arm_user_future_plan_ids', true);
+                $futurePlanIDs = arm_get_user_meta($user_id, 'arm_user_future_plan_ids', true);
                 $futurePlanIDs = !empty($futurePlanIDs) ? $futurePlanIDs : array();
 
                 if( !empty( $futurePlanIDs ) ){
@@ -4116,30 +4115,13 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 $all_subscription_plans = $arm_subscription_plans->arm_get_paid_post_data();
 
-                /*foreach($planIDs as $plan_key => $plan_value)
-                {
-                    if(!array_key_exists($plan_value, $postIDs))
-                    {
-                        unset($plan_key);
-                    }
-                }*/
-
-                /*$all_plan_ids = array();
-                if (!empty($all_subscription_plans)) {
-                    foreach ($all_subscription_plans as $p) {
-                        $all_plan_ids[] = $p['arm_subscription_plan_id'];
-                    }
-                }*/
-
-
-
                 $plansLists = '<li data-label="' . esc_attr__('Select Post', 'ARMember') . '" data-value="">' . esc_html__('Select Post', 'ARMember') . '</li>';
                 if (!empty($all_subscription_plans)) {
                     foreach ($all_subscription_plans as $p) {
                         if($p['arm_subscription_plan_post_id'] != 0 && (!in_array($p['arm_subscription_plan_id'], $planIDs)))
                         {
                             $p_id = $p['arm_subscription_plan_id'];
-                            $plansLists .= '<li data-label="' . stripslashes(esc_attr($p['arm_subscription_plan_name'])) . '" data-value="' . $p_id . '">' . stripslashes(esc_attr($p['arm_subscription_plan_name'])) . '</li>';
+                            $plansLists .= '<li data-label="' . wp_unslash(esc_attr($p['arm_subscription_plan_name'])) . '" data-value="' . $p_id . '">' . wp_unslash(esc_attr($p['arm_subscription_plan_name'])) . '</li>';
                         }
                     }
                 }
@@ -4169,7 +4151,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 $arm_paid_post_plans_wrapper .= '<span class="arm_edit_plan_lbl arm_margin_top_28 arm_margin_bottom_12">' . esc_html__('Post Start Date', 'ARMember') . '</span>';
                 $arm_paid_post_plans_wrapper .= '<div class="arm_edit_field arm_position_relative">';
                 
-                $arm_paid_post_plans_wrapper .= '<input type="text" value="' . esc_attr( date($arm_common_date_format, strtotime(date('Y-m-d'))) ) . '"  data-date_format="'. esc_attr($arm_common_date_format) .'" name="arm_subscription_start_date[]" class="arm_datepicker arm_member_form_input arm_user_add_plan_date_picker arm_width_100_pct arm_max_width_100_pct"  />';
+                $arm_paid_post_plans_wrapper .= '<input type="text" value="' . esc_attr( date($arm_common_date_format, strtotime(date('Y-m-d'))) ) . '"  data-date_format="'. esc_attr($arm_common_date_format) .'" name="arm_subscription_start_date[]" class="arm_datepicker arm_member_form_input arm_user_add_plan_date_picker arm_width_100_pct arm_max_width_100_pct"  />'; //phpcs:ignore
                 
                 $arm_paid_post_plans_wrapper .= '</div>';
                 $arm_paid_post_plans_wrapper .= '</div>';
@@ -4217,7 +4199,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 
                 $date_format = $arm_global_settings->arm_get_wp_date_format();
                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+                $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
                 $suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
                 
                 $count_plans = 0;
@@ -4227,21 +4209,19 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 }
                 $arm_check_data = 1;
                 
-                $arm_member_view_paid_plan_detail_action = !empty($_REQUEST['action']) ? sanitize_text_field( $_REQUEST['action'] ) : '';
+                $arm_member_view_paid_plan_detail_action = !empty($_REQUEST['action']) ? sanitize_text_field( $_REQUEST['action'] ) : ''; //phpcs:ignore
 
-                $arm_paid_post_supended_tooltip_class = $arm_paid_post_supended_tooltip_txt = "";
-                $arm_paid_post_suspended_txt_func = "javascript:void(0)";
+                $arm_paid_post_supended_tooltip_class = $arm_paid_post_supended_tooltip_txt = "";               
                 if(empty($arm_member_view_paid_plan_detail_action))
                 {
                     $arm_paid_post_supended_tooltip_class = "armhelptip tipso_style";
                     $arm_paid_post_supended_tooltip_txt = esc_html__('Click here to Show failed payment history', 'ARMember');
-                    $arm_paid_post_suspended_txt_func = 'arm_show_failed_payment_history(' . $user_id . ',' . $pID . ',\'' . $planName . '\',\'' . $planData['arm_start_plan'] . '\')';
                 }
 
                 if (!empty($planIDs)) {
                     foreach ($planIDs as $pID => $arm_paid_post_id) {
                         if (!empty($pID) && in_array($arm_paid_post_id, $planIDs_slice)) {
-                            $planData = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                            $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                             $planData = !empty($planData) ? $planData : array();
 
                             $uniq_delete_no = uniqid();
@@ -4257,6 +4237,11 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                 $no = $count_plans;
                                 $planName = $planObj->name;
                                 $grace_message = '';
+                                $arm_paid_post_suspended_txt_func = "javascript:void(0)";
+                                if(empty($arm_member_view_paid_plan_detail_action))
+                                {
+                                    $arm_paid_post_suspended_txt_func = 'arm_show_failed_payment_history(' . $user_id . ',' . $pID . ',\'' . $planName . '\',\'' . $planData['arm_start_plan'] . '\')';
+                                }
                                 
                                 $starts_date = !empty($planData['arm_start_plan']) ? $planData['arm_start_plan'] : '';
                                 $started_date = !empty($planData['arm_started_plan_date']) ? $planData['arm_started_plan_date'] : '';
@@ -4267,9 +4252,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                     $starts_on = date_i18n($date_format, $started_date);
                                 }
 
-                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;align-items: center;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <a href="javascript:void(0)" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_member_edit_plan arm_edit_user_expiry_date armhelptip tipso_style" id="arm_user_expiry_date_'.$pID.'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.2594 3.60022L5.04936 12.2902C4.73936 12.6202 4.43936 13.2702 4.37936 13.7202L4.00936 16.9602C3.87936 18.1302 4.71936 18.9302 5.87936 18.7302L9.09936 18.1802C9.54936 18.1002 10.1794 17.7702 10.4894 17.4302L18.6994 8.74022C20.1194 7.24022 20.7594 5.53022 18.5494 3.44022C16.3494 1.37022 14.6794 2.10022 13.2594 3.60022Z" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8906 5.0498C12.3206 7.8098 14.5606 9.9198 17.3406 10.1998" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 22H21" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none;" class="arm_position_relative"><input type="text" value="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '"  data-date_format="'. esc_attr($arm_common_date_format) .'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '"  id="arm_subscription_expiry_date_'.esc_attr($pID).'_'.esc_attr($user_id).'" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_170 arm_min_width_170" />
-                                <a href="javascript:void(0)" title="' . esc_attr__('Save Expiry Date', 'ARMember') . '" class="arm_edit_post_plan_action_button arm_member_save_post arm_vertical_align_middle armhelptip tipso_style" id="arm_member_save_post_'.esc_attr($pID).'" data-plan_id="' . esc_attr($pID) . '" data-user_id="' . esc_attr($user_id) . '" ><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><script xmlns=""></script><script xmlns=""></script><path d="M3 7.5V5C3 3.89543 3.89543 3 5 3H16.1716C16.702 3 17.2107 3.21071 17.5858 3.58579L20.4142 6.41421C20.7893 6.78929 21 7.29799 21 7.82843V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V16.5" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M6 21V17" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M18 21V13.6C18 13.2686 17.7314 13 17.4 13H15" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16 3V8.4C16 8.73137 15.7314 9 15.4 9H13.5" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M8 3V6" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M1 12H12M12 12L9 9M12 12L9 15" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>
-                                <a href="javascript:void(0)" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr(date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date armhelptip"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6.75827 17.2426L12.0009 12M17.2435 6.75736L12.0009 12M12.0009 12L6.75827 6.75736M12.0009 12L17.2435 17.2426" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span>' : esc_html__('Never Expires', 'ARMember');
+                                $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . $pID . '" style="display: flex;align-items: center;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <a href="javascript:void(0)" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_member_edit_plan arm_edit_user_expiry_date armhelptip tipso_style" id="arm_user_expiry_date_'.$pID.'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.2594 3.60022L5.04936 12.2902C4.73936 12.6202 4.43936 13.2702 4.37936 13.7202L4.00936 16.9602C3.87936 18.1302 4.71936 18.9302 5.87936 18.7302L9.09936 18.1802C9.54936 18.1002 10.1794 17.7702 10.4894 17.4302L18.6994 8.74022C20.1194 7.24022 20.7594 5.53022 18.5494 3.44022C16.3494 1.37022 14.6794 2.10022 13.2594 3.60022Z" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8906 5.0498C12.3206 7.8098 14.5606 9.9198 17.3406 10.1998" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 22H21" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none;" class="arm_position_relative"><input type="text" value="' . esc_attr( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '"  data-date_format="'. esc_attr($arm_common_date_format) .'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '"  id="arm_subscription_expiry_date_'.esc_attr($pID).'_'.esc_attr($user_id).'" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_170 arm_min_width_170" /><a href="javascript:void(0)" title="' . esc_attr__('Save Expiry Date', 'ARMember') . '" class="arm_edit_post_plan_action_button arm_member_save_post arm_vertical_align_middle armhelptip tipso_style" id="arm_member_save_post_'.esc_attr($pID).'" data-plan_id="' . esc_attr($pID) . '" data-user_id="' . esc_attr($user_id) . '" ><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><script xmlns=""></script><script xmlns=""></script><path d="M3 7.5V5C3 3.89543 3.89543 3 5 3H16.1716C16.702 3 17.2107 3.21071 17.5858 3.58579L20.4142 6.41421C20.7893 6.78929 21 7.29799 21 7.82843V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V16.5" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M6 21V17" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M18 21V13.6C18 13.2686 17.7314 13 17.4 13H15" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16 3V8.4C16 8.73137 15.7314 9 15.4 9H13.5" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M8 3V6" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M1 12H12M12 12L9 9M12 12L9 15" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a><a href="javascript:void(0)" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_attr(date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date armhelptip"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6.75827 17.2426L12.0009 12M17.2435 6.75736L12.0009 12M12.0009 12L6.75827 6.75736M12.0009 12L17.2435 17.2426" stroke="#617191" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span>' : esc_html__('Never Expires', 'ARMember'); //phpcs:ignore
                                 $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                 $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
                                 $trial_ends = !empty($planData['arm_trial_end']) ? $planData['arm_trial_end'] : '';
@@ -4480,7 +4463,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                             }
                             else{
                                 if (!empty($pID)) {
-                                    $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
+                                    $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $pID, true);
                                     $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                     $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
@@ -4507,7 +4490,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                     if($started_date != '' && $started_date <= $starts_date) {
                                         $starts_on = date_i18n($date_format, $started_date);
                                     }
-                                    $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style="margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date armhelptip tipso_style"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none;" class="arm_position_relative"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '"  data-date_format="'.esc_attr($arm_common_date_format).'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '"  id="arm_subscription_expiry_date_'. esc_attr($pID).'_'.esc_attr($user_id).'" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/arm_save_icon.png" style="display:none;" width="14" height="16" title="' . esc_attr__('Save Expiry Date', 'ARMember') . '" class="arm_edit_plan_action_button arm_member_save_post armhelptip tipso_style arm_vertical_align_middle" id="arm_member_save_post_'. esc_attr($pID).'" data-plan_id="' . esc_attr($pID) . '" data-user_id="' . esc_attr($user_id) . '" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_html( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember');
+                                    $expires_on = !empty($planData['arm_expire_plan']) ? '<span id="arm_user_expiry_date_' . esc_attr($pID) . '" style="display: flex;"> ' . date_i18n($date_format, $planData['arm_expire_plan']) . ' <img src="' . MEMBERSHIPLITE_IMAGES_URL . '/edit_icon.svg" width="26" style="margin: -4px 0 0 5px; cursor: pointer;" title="' . esc_attr__('Change Expiry Date', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" class="arm_edit_user_expiry_date armhelptip tipso_style"></span><span id="arm_user_expiry_date_box_' . esc_attr($pID) . '" style="display: none;" class="arm_position_relative"><input type="text" value="' . date($arm_common_date_format, $planData['arm_expire_plan']) . '"  data-date_format="'.esc_attr($arm_common_date_format).'" name="arm_subscription_expiry_date_' . esc_attr($pID) . '"  id="arm_subscription_expiry_date_'. esc_attr($pID).'_'.esc_attr($user_id).'" class="arm_member_form_input arm_user_plan_expiry_date_picker arm_width_120 arm_min_width_120" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/arm_save_icon.png" style="display:none;" width="14" height="16" title="' . esc_attr__('Save Expiry Date', 'ARMember') . '" class="arm_edit_plan_action_button arm_member_save_post armhelptip tipso_style arm_vertical_align_middle" id="arm_member_save_post_'. esc_attr($pID).'" data-plan_id="' . esc_attr($pID) . '" data-user_id="' . esc_attr($user_id) . '" /><img src="' . MEMBERSHIPLITE_IMAGES_URL . '/cancel_date_icon.png" width="11" height="11" title="' . esc_attr__('Cancel', 'ARMember') . '" data-plan_id="' . esc_attr($pID) . '" data-plan-expire-date="' . esc_html( date($arm_common_date_format, $planData['arm_expire_plan']) ) . '" class="arm_cancel_edit_user_expiry_date"></span>' : esc_html__('Never Expires', 'ARMember'); //phpcs:ignore
 
                                     $renewal_on = !empty($planData['arm_next_due_payment']) ? date_i18n($date_format, $planData['arm_next_due_payment']) : '-';
                                     $trial_starts = !empty($planData['arm_trial_start']) ? $planData['arm_trial_start'] : '';
@@ -4580,6 +4563,14 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                             $arm_paid_post_plans_wrapper .= '</div>';
                                             $arm_paid_post_plans_wrapper .= '</div>';
                                             $arm_paid_post_plans_wrapper .= '</div></div>';
+
+                                            if( in_array( $pID, $futurePlanIDs ) ){
+                                                $arm_paid_post_plans_wrapper .= '<input name="arm_user_future_plan[]" value='.esc_attr($pID).' type="hidden" id="arm_user_paid_post_future_plan_'.esc_attr($uniq_delete_no).'">';
+                                            } else {
+                                                $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_user_plan2[]" id="arm_user_paid_post_div_'.esc_attr($uniq_delete_no).'" value="'.esc_attr($pID).'"/>';
+                                                
+                                                $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date2[]" id="arm_user_paid_post_date_div_'.esc_attr($uniq_delete_no).'" value='. esc_attr( date('m/d/Y', (int)$planData['arm_start_plan']) ).' />'; //phpcs:ignore
+                                            }
                                                
                                            
                                             
@@ -4596,20 +4587,14 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                                     $count_plans++;
                                 }
                             }
-                            if( in_array( $pID, $futurePlanIDs ) ){
-                                $arm_paid_post_plans_wrapper .= '<input name="arm_user_future_plan[]" value='.esc_attr($pID).' type="hidden" id="arm_user_paid_post_future_plan_'.esc_attr($uniq_delete_no).'">';
-                            } else {
-                                $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_user_plan2[]" id="arm_user_paid_post_div_'.esc_attr($uniq_delete_no).'" value="'.esc_attr($pID).'"/>';
-                                
-                                $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date2[]" id="arm_user_paid_post_date_div_'.esc_attr($uniq_delete_no).'" value='. esc_attr( date('m/d/Y', (int)$planData['arm_start_plan']) ).' />';
-                            }
+                            
                             /*$arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_user_plan2[]" value="'.$pID.'"/>';
                             $arm_paid_post_plans_wrapper .= '<input type="hidden" name="arm_subscription_start_date2[]" value='.date('m/d/Y', $planData['arm_start_plan']).' />';*/
                         }
                         $plan_row_count++;
                     }
                 } else{
-                    $arm_paid_post_plans_wrapper .= '<tr class="arm_user_edit_plan_table" ><td colspan="6" class="arm_text_align_center">'. esc_html__("This user don't have any paid post.", 'ARMember'). '</td></tr>';
+                    $arm_paid_post_plans_wrapper .= '<tr class="arm_user_edit_plan_table" ><td colspan="6" class="arm_text_align_center">'. esc_html__("This user doesn't have any paid posts.", 'ARMember'). '</td></tr>';
                 }
 
 
@@ -4693,14 +4678,14 @@ if (!class_exists('ARM_pay_per_post_feature')) {
 	        $plan_name = '';
 	        $content = '';
 	        if( isset($_POST['paid_post_id']) && !empty($_POST['paid_post_id']) ) {//phpcs:ignore
-	            $count_cycle = '';
+	            $count_cycle = 0;
             
 	            $paid_post_id = intval( $_POST['paid_post_id'] );//phpcs:ignore
            
 	            $paid_post_plan_data = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_subscription_plans . "` WHERE `arm_subscription_plan_post_id` = %d", $paid_post_id) ); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
             
-	            $plan_name = esc_html(stripslashes($paid_post_plan_data->arm_subscription_plan_name));
-	            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
+	            $plan_name = esc_html(wp_unslash($paid_post_plan_data->arm_subscription_plan_name));
+	            $plan_options = isset( $paid_post_plan_data->arm_subscription_plan_options ) ? arm_maybe_unserialize( $paid_post_plan_data->arm_subscription_plan_options ) : array();
 
 	            if( isset( $plan_options['payment_cycles'] ) && !empty( $plan_options['payment_cycles'] ) ){
 	                $payment_cycles_data = $plan_options['payment_cycles'];
@@ -4783,7 +4768,7 @@ if (!class_exists('ARM_pay_per_post_feature')) {
                 
                 $res = 0;
                 foreach ($users as $user) {
-                    $post_ids = get_user_meta($user->ID, 'arm_user_post_ids', true);
+                    $post_ids = arm_get_user_meta($user->ID, 'arm_user_post_ids', true);
                     if (!empty($post_ids) && is_array($post_ids)) {
                         if (in_array($post_id, $post_ids)) {
                             $res++;

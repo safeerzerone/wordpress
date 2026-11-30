@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $ARMemberLite, $arm_slugs, $arm_global_settings, $arm_members_directory, $arm_subscription_plans;
 $member_templates  = $arm_members_directory->arm_get_all_member_templates();
 $defaultTemplates  = $arm_members_directory->arm_default_member_templates();
@@ -59,9 +61,9 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 
 
 								$t_id              = $ptemp['arm_id'];
-								$t_title           = !empty($ptemp['arm_title']) ? stripslashes_deep($ptemp['arm_title']) : '';
+								$t_title           = !empty($ptemp['arm_title']) ? wp_unslash($ptemp['arm_title']) : '';
 								$t_type            = $ptemp['arm_type'];
-								$t_options         = maybe_unserialize( $ptemp['arm_options'] );
+								$t_options         = arm_maybe_unserialize( $ptemp['arm_options'] );
 								$t_link_attr       = ' data-id="' . esc_attr($t_id) . '" data-type="' . esc_attr($t_type) . '" ';
 								$t_container_class = '';
 								$t_img_url         = MEMBERSHIPLITE_VIEWS_URL . '/templates/' . $ptemp['arm_slug'] . '.svg';
@@ -87,7 +89,7 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 										$plan_names      = '<strong>' . esc_html__( 'Associated Plans:', 'armember-membership' ) . ' </strong><br/>';
 										if ( $plan_names_db != '' ) {
 											foreach ( $plan_names_db as $db_plan_name ) {
-												$arm_subscription_plan_name = !empty($db_plan_name->arm_subscription_plan_name) ? stripslashes_deep($db_plan_name->arm_subscription_plan_name): '';
+												$arm_subscription_plan_name = !empty($db_plan_name->arm_subscription_plan_name) ? wp_unslash($db_plan_name->arm_subscription_plan_name): '';
 												if(!empty($arm_subscription_plan_name)){
 													$plan_names .= $arm_subscription_plan_name . ', ';
 												}	
@@ -107,12 +109,12 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 											<a href="javascript:void(0)" class="arm_template_preview armhelptip" title="<?php esc_attr_e( 'Click to preview', 'armember-membership' ); ?>" <?php echo $t_link_attr; //phpcs:ignore ?>><img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/dir_preview_icon.svg" alt="" onmouseover="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_preview_icon_hover.svg';"  onmouseout="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_preview_icon.svg';"/></a>
 											<a class="arm_template_edit_link armhelptip arm_member_profile_edit_link" title="<?php esc_attr_e( 'Edit Template Options', 'armember-membership' ); ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $arm_slugs->profiles_directories . '&action=edit_profile&id=' . $t_id ) ); //phpcs:ignore ?>" <?php echo $t_link_attr; //phpcs:ignore ?>><img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/dir_edit_icon.svg" alt="" onmouseover="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_edit_icon_hover.svg';"  onmouseout="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_edit_icon.svg';"/></a>
 											<?php $arm_edi_del_section_profile = '';
-											echo apply_filters('arm_profile_template_btn_content',$arm_edi_del_section_profile,$t_id,$ptemp,$t_link_attr,'profile'); //phpcs:ignore?>
+											echo apply_filters('arm_profile_template_btn_content',$arm_edi_del_section_profile,$t_id,$ptemp,$t_link_attr,'profile'); //phpcs:ignore ?>
 										</div>
 									</div>
 									<?php 
 									$arm_confirm_box_profile_delete='';
-									echo apply_filters('arm_confirm_box_profile_delete',$arm_confirm_box_profile_delete,$t_id); //phpcs:ignore?>
+									echo apply_filters('arm_confirm_box_profile_delete',$arm_confirm_box_profile_delete,$t_id); //phpcs:ignore ?>
 									<div class="armclear"></div>
 									<div class="arm_profile_template_associalated_plan"><?php echo $plan_names; //phpcs:ignore ?></div>
 								</div>
@@ -179,9 +181,9 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 						if ( ! empty( $member_templates['directory'] ) ) {
 							foreach ( $member_templates['directory'] as $dtemp ) {
 								$t_id              = $dtemp['arm_id'];
-								$t_title           = !empty($dtemp['arm_title']) ? stripslashes_deep($dtemp['arm_title']) : '';
+								$t_title           = !empty($dtemp['arm_title']) ? wp_unslash($dtemp['arm_title']) : '';
 								$t_type            = $dtemp['arm_type'];
-								$t_options         = maybe_unserialize( $dtemp['arm_options'] );
+								$t_options         = arm_maybe_unserialize( $dtemp['arm_options'] );
 								$t_link_attr       = 'data-id="' . esc_attr($t_id) . '" data-type="' . esc_attr($t_type) . '"';
 								$t_container_class = '';
 								$t_img_url         = MEMBERSHIPLITE_VIEWS_URL . '/templates/' . $dtemp['arm_slug'] . '.png';
@@ -193,7 +195,7 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 											<a href="javascript:void(0)" class="arm_template_preview armhelptip" title="<?php esc_attr_e( 'Click to preview', 'armember-membership' ); ?>" <?php echo $t_link_attr; //phpcs:ignore ?>><img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/dir_preview_icon.svg" alt="" onmouseover="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_preview_icon_hover.svg';"  onmouseout="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_preview_icon.svg';"/></a>
 											<a href="javascript:void(0)" class="arm_template_edit_link armhelptip" title="<?php esc_html_e( 'Edit Template Options', 'armember-membership' ); ?>" <?php echo $t_link_attr; //phpcs:ignore ?>><img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/dir_edit_icon.svg" alt="" onmouseover="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_edit_icon_hover.svg';"  onmouseout="this.src='<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL);?>/dir_edit_icon.svg';"/></a>
 											<?php $arm_profile_template_btn_content = '';
-											echo apply_filters('arm_profile_template_btn_content',$arm_profile_template_btn_content,$t_id,$dtemp,$t_link_attr,'templates'); //phpcs:ignore?>
+											echo apply_filters('arm_profile_template_btn_content',$arm_profile_template_btn_content,$t_id,$dtemp,$t_link_attr,'templates'); //phpcs:ignore ?>
 										</div>
 									</div>
 									<?php 
@@ -202,7 +204,7 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 									?>
 									<!--<span class="arm_template_title"><?php echo esc_attr($t_title); ?></span>-->
 									<div class="arm_short_code_detail">
-										<span class="arm_shortcode_title"><?php esc_html_e( 'Short Code', 'armember-membership' ); ?>&nbsp;&nbsp;</span>
+										<span class="arm_shortcode_title"><?php esc_html_e( 'Shortcode', 'armember-membership' ); ?>&nbsp;&nbsp;</span>
 										<?php $shortCode = '[arm_template type="' . esc_attr($t_type) . '" id="' . esc_attr($t_id) . '"]'; ?>
 										<div class="arm_shortcode_text arm_form_shortcode_box">
 											<span class="armCopyText"><?php echo esc_attr( $shortCode ); ?></span>
@@ -224,7 +226,7 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 				<div class="armclear"></div>
 				<?php 
 				$arm_profile_directories_list_section = '';
-				echo apply_filters('arm_profile_directories_list_section',$arm_profile_directories_list_section,'cards',$member_templates, $defaultTemplates,$tempColorSchemes,$tempColorSchemes1,$subs_data); //phpcs:ignore?>
+				echo apply_filters('arm_profile_directories_list_section',$arm_profile_directories_list_section,'cards',$member_templates, $defaultTemplates,$tempColorSchemes,$tempColorSchemes1,$subs_data); //phpcs:ignore ?>
 			</div>
 						
 						<?php
@@ -304,7 +306,7 @@ $fonts_option = array('title_font'=>array('font_family'=>'Poppins','font_size'=>
 		<?php
 
 		/* **********./Begin Bulk Delete Member Popup/.********** */
-		$arm_template_change_message_popup_content  = '<span class="arm_confirm_text">' . esc_html__( 'Plese confirm that while changing Template, all colors will be reset to default.', 'armember-membership' );
+		$arm_template_change_message_popup_content  = '<span class="arm_confirm_text">' . esc_html__( 'Please confirm that while changing Template, all colors will be reset to default.', 'armember-membership' );
 		$arm_template_change_message_popup_content .= '<input type="hidden" value="false" id="bulk_delete_flag"/>';
 		$arm_template_change_message_popup_arg      = array(
 			'id'             => 'arm_template_change_message',
@@ -343,9 +345,9 @@ jQuery(window).resize(function(){
 	var contentHeight = jQuery('.arm_visible').outerHeight();
 	jQuery('.arm_profiles_directories_templates_container').css('height', contentHeight);
 });
-var DEFAULT_COVER = "<?php echo MEMBERSHIPLITE_IMAGES_URL . '/profile_default_cover.png';?>";
-var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+var DEFAULT_COVER = "<?php echo MEMBERSHIPLITE_IMAGES_URL . '/profile_default_cover.png'; //phpcs:ignore ?>";
+var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>
 <?php
 echo $ARMemberLite->arm_get_need_help_html_content('members-profile-directories'); //phpcs:ignore

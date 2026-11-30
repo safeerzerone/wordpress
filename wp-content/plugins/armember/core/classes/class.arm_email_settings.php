@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_email_settings'))
 {
 	class ARM_email_settings
@@ -52,7 +54,7 @@ if (!class_exists('ARM_email_settings'))
 
 		function arm_pro_email_notification_automated_notification_func(){
 			global $wpdb, $ARMember;
-			$messages = $wpdb->get_results("SELECT * FROM `".$ARMember->tbl_arm_auto_message."` ORDER BY `arm_message_id` DESC");
+			$messages = $wpdb->get_results("SELECT * FROM `".$ARMember->tbl_arm_auto_message."` ORDER BY `arm_message_id` DESC"); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
 			if (file_exists(MEMBERSHIP_VIEWS_DIR . '/arm_email_templates.php') && !empty($messages)) {
 				include( MEMBERSHIP_VIEWS_DIR . '/arm_email_templates.php');
 			}
@@ -63,8 +65,8 @@ if (!class_exists('ARM_email_settings'))
 			global $wpdb,$ARMember;
 			$res = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `".$ARMember->tbl_arm_email_templates."` WHERE `arm_template_slug`=%s",$temp_slug)); //phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
 			if (!empty($res)) {
-				$res->arm_template_subject = isset($res->arm_template_subject) ? stripslashes($res->arm_template_subject) : '';
-				$res->arm_template_content = isset($res->arm_template_content) ? stripslashes($res->arm_template_content) : '';
+				$res->arm_template_subject = isset($res->arm_template_subject) ? wp_unslash($res->arm_template_subject) : '';
+				$res->arm_template_content = isset($res->arm_template_content) ? wp_unslash($res->arm_template_content) : '';
 
 				return $res;
 			}
@@ -81,7 +83,7 @@ if (!class_exists('ARM_email_settings'))
 			$smtp_mail_server = isset($_POST['arm_mail_server']) ? sanitize_text_field($_POST['arm_mail_server']) : '';//phpcs:ignore
 			$smtp_mail_port = isset($_POST['arm_mail_port']) ? sanitize_text_field($_POST['arm_mail_port']) : '';//phpcs:ignore
 			$smtp_mail_login_name = isset($_POST['arm_mail_login_name']) ? sanitize_text_field($_POST['arm_mail_login_name']) : '';//phpcs:ignore
-			$smtp_mail_password = isset($_POST['arm_mail_password']) ? $_POST['arm_mail_password'] : ''; //phpcs:ignore
+			$smtp_mail_password = isset($_POST['arm_mail_password']) ? wp_unslash($_POST['arm_mail_password']) : ''; //phpcs:ignore
 			$smtp_mail_enc = isset($_POST['arm_smtp_enc']) ? sanitize_text_field($_POST['arm_smtp_enc']) : 'none';//phpcs:ignore
 			
 			/** Google */
@@ -119,7 +121,7 @@ if (!class_exists('ARM_email_settings'))
 		function arm_update_opt_ins_settings()
 		{
 			global $ARMember, $arm_capabilities_global;
-			$response = array('type' => 'error', 'msg' => esc_html__('There is an error while updating opt-ins settings, please try again.', 'ARMember'));
+			$response = array('type' => 'error', 'msg' => esc_html__('Failed to update the opt-in settings. Please try again.', 'ARMember'));
 			$posted_data = array_map( array( $ARMember, 'arm_recursive_sanitize_data'), $_POST ); //phpcs:ignore
 			if (isset($posted_data['action']) && $posted_data['action'] == 'arm_update_opt_ins_settings') {
 				$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:Verifying nonce
@@ -133,9 +135,9 @@ if (!class_exists('ARM_email_settings'))
 				update_option('arm_email_settings', $email_settings);
                                 
 				do_action('arm_update_add_on_opt_in_settings', $_POST);//phpcs:ignore
-				$response = array('type' => 'success', 'msg' => esc_html__('Opt-ins Settings Saved Successfully.', 'ARMember'));
+				$response = array('type' => 'success', 'msg' => esc_html__('Opt-in settings saved successfully.', 'ARMember'));
 			}
-			echo arm_pattern_json_encode($response);
+			echo arm_pattern_json_encode($response); //phpcs:ignore
 			die();
 		}	
 		function object2array($object) {
@@ -165,7 +167,7 @@ if (!class_exists('ARM_email_settings'))
 		{
 			global $wpdb;
 			$email_settings_unser = get_option('arm_email_settings');
-			$all_email_settings = maybe_unserialize($email_settings_unser);
+			$all_email_settings = arm_maybe_unserialize($email_settings_unser);
 			$all_email_settings = apply_filters('arm_get_all_email_settings', $all_email_settings);
 			return $all_email_settings;
 		}
@@ -182,10 +184,10 @@ if (!class_exists('ARM_email_settings'))
 			$res = $wpdb->get_row( $wpdb->prepare("SELECT $select_fields FROM `".$ARMember->tbl_arm_email_templates."` WHERE  `arm_template_id`=%d",$template_id) );//phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
 			if (!empty($res)) {
 				if (!empty($res->arm_template_subject)) {
-					$res->arm_template_subject = stripslashes($res->arm_template_subject);
+					$res->arm_template_subject = wp_unslash($res->arm_template_subject);
 				}
 				if (!empty($res->arm_template_content)) {
-					$res->arm_template_content = stripslashes($res->arm_template_content);
+					$res->arm_template_content = wp_unslash($res->arm_template_content);
 				}
 				return $res;
 			}
@@ -202,10 +204,10 @@ if (!class_exists('ARM_email_settings'))
 			}
 			$results = $wpdb->get_results($sql);//phpcs:ignore --Reason Query is a select without where so no need to prepare
 			if (!empty($results->arm_template_subject)) {
-				$results->arm_template_subject = stripslashes($results->arm_template_subject);
+				$results->arm_template_subject = wp_unslash($results->arm_template_subject);
 			}
 			if (!empty($results->arm_template_content)) {
-				$results->arm_template_content = stripslashes($results->arm_template_content);
+				$results->arm_template_content = wp_unslash($results->arm_template_content);
 			}
 			return $results;
 		}
@@ -215,7 +217,7 @@ if (!class_exists('ARM_email_settings'))
 		
 			$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1); //phpcs:ignore --Reason:Verifying nonce
 
-			$template_id = isset($_POST['template_id']) ? intval($_POST['template_id']) : 0;
+			$template_id = isset($_POST['template_id']) ? intval($_POST['template_id']) : 0; //phpcs:ignore
 
 			if (!$template_id) {
 				$response = array('status'=>'error','message' => esc_html__('Template ID missing.','ARMember'));
@@ -242,13 +244,13 @@ if (!class_exists('ARM_email_settings'))
 			{
 				$response = array(
 					'status' => 'success',
-					'message' => esc_html__('Template reseted to default.','ARMember'),
+					'message' => esc_html__('Template reset to default.','ARMember'),
 					'template_subject' => $defaults[$slug]['arm_template_subject'],
 					'template_content' => $defaults[$slug]['arm_template_content'],
 				);
 			}
 		
-			echo arm_pattern_json_encode($response);
+			echo arm_pattern_json_encode($response); //phpcs:ignore
 			die;
 		}
 		
@@ -258,23 +260,23 @@ if (!class_exists('ARM_email_settings'))
 			global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_manage_coupons, $arm_manage_communication, $arm_capabilities_global;
 			$return = array('status' => 'error');
 			$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-			if (isset($_REQUEST['action']) && isset($_REQUEST['temp_id']) && $_REQUEST['temp_id'] != '') {
-				$template_id = intval($_REQUEST['temp_id']);
+			if (isset($_REQUEST['action']) && isset($_REQUEST['temp_id']) && $_REQUEST['temp_id'] != '') { //phpcs:ignore
+				$template_id = intval($_REQUEST['temp_id']); //phpcs:ignore
 				$temp_detail = $arm_email_settings->arm_get_single_email_template($template_id);
 				if (!empty($temp_detail)) {
 					$return = array(
 						'status' => 'success',
 						'id' => $template_id,
-						'popup_heading' => esc_html(stripslashes($temp_detail->arm_template_name)),
+						'popup_heading' => esc_html(wp_unslash($temp_detail->arm_template_name)),
 						'arm_template_slug' => $temp_detail->arm_template_slug,
-						'arm_template_subject' => esc_html(stripslashes($temp_detail->arm_template_subject)),
-						'arm_template_content' => stripslashes($temp_detail->arm_template_content),
+						'arm_template_subject' => wp_unslash($temp_detail->arm_template_subject),
+						'arm_template_content' => wp_unslash($temp_detail->arm_template_content),
 						'arm_template_status' => $temp_detail->arm_template_status,
 					);
 					$return = apply_filters('arm_email_attachment_file_outside',$return);
 				}
 			}
-			echo arm_pattern_json_encode($return);
+			echo arm_pattern_json_encode($return); //phpcs:ignore
 			exit;
 		}
 		function arm_submit_email_template()
@@ -294,10 +296,10 @@ if (!class_exists('ARM_email_settings'))
 					'arm_template_status' => $arm_email_template_status
 				);
 				$temp_data=apply_filters('arm_email_template_save_before',$temp_data,$_POST);//phpcs:ignore
-				$update_temp = $wpdb->update($ARMember->tbl_arm_email_templates, $temp_data, array('arm_template_id' => $template_id));
-				$response = array('type'=>'success', 'msg'=>esc_html__('Email Template Updated Successfully.', 'ARMember'));
+				$update_temp = $wpdb->update($ARMember->tbl_arm_email_templates, $temp_data, array('arm_template_id' => $template_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
+				$response = array('type'=>'success', 'msg'=>esc_html__('Email template updated successfully.', 'ARMember'));
 			}
-			echo arm_pattern_json_encode($response);
+			echo arm_pattern_json_encode($response); //phpcs:ignore
 			exit;
 		}
 		function arm_update_email_template_status($posted_data=array())
@@ -312,10 +314,10 @@ if (!class_exists('ARM_email_settings'))
 				$temp_data = array(
 					'arm_template_status' => $arm_email_template_status,
 				);
-				$update_temp = $wpdb->update($ARMember->tbl_arm_email_templates, $temp_data, array('arm_template_id' => $template_id));
-				$response = array('type'=>'success', 'msg'=>esc_html__('Email Template Updated Successfully.', 'ARMember'));
+				$update_temp = $wpdb->update($ARMember->tbl_arm_email_templates, $temp_data, array('arm_template_id' => $template_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
+				$response = array('type'=>'success', 'msg'=>esc_html__('Email template updated successfully.', 'ARMember'));
 			}
-			echo arm_pattern_json_encode($response);
+			echo arm_pattern_json_encode($response); //phpcs:ignore
 			exit;
 		}
 		function arm_insert_default_email_templates()
@@ -330,7 +332,7 @@ if (!class_exists('ARM_email_settings'))
                     } else {
                         $email_template['arm_template_slug'] = $slug;
                         $email_template['arm_template_status'] = '1';
-                        $ins = $wpdb->insert($ARMember->tbl_arm_email_templates, $email_template);
+                        $ins = $wpdb->insert($ARMember->tbl_arm_email_templates, $email_template); //phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
                     }
 				}
 			}
@@ -376,7 +378,7 @@ $temp_slugs->new_reg_user_admin => array(
 
 	$temp_slugs->new_reg_user_with_payment => array(
 		'arm_template_name'    => esc_html__('Signup Completed (With Payment) Notification To User', 'ARMember'),
-		'arm_template_subject' => sprintf( 'Your Subscription to %s is Complete – Payment Confirmation', '{ARM_BLOGNAME}' ),
+		'arm_template_subject' => sprintf( 'Your Subscription to %s is Complete - Payment Confirmation', '{ARM_BLOGNAME}' ),
 		'arm_template_content' => sprintf(  '%s Hello %s Thank you for subscribing to %s. We are pleased to welcome you aboard as a member and appreciate your choice to join us under the %s plan.%s To manage or update your membership information, please visit the following link: %s Below is a summary of your most recent payment details for your reference:%s Date of Payment %s Paid With%s Plan Name%sPayment Mode%s Amount%sTransaction ID%s If you have any questions or require further assistance, please do not hesitate to contact us. We look forward to providing you with an excellent experience at %sBest regards,%sThe %s Team%s',
 '<p>',
 '{ARM_NAME},</p>
@@ -386,25 +388,25 @@ $temp_slugs->new_reg_user_admin => array(
 <p>','</p>
 <table >
   <tr>
-    <th align=”right”><strong>','</strong></th>
+    <th align="right"><strong>','</strong></th>
     <td>{ARM_PAYMENT_DATE}</td>
   </tr>
   <tr>
-    <th align=”right”><strong>','</strong></th>
+    <th align="right"><strong>','</strong></th>
     <td>{ARM_PAYMENT_GATEWAY}</td>
   </tr>
   <tr>
-    <th align=”right”><b>','</b></th>
+    <th align="right"><b>','</b></th>
     <td> {ARM_PLAN}</td>
   </tr>
  <tr>
-    <th align=”right”><strong>','</strong></th>
+    <th align="right"><strong>','</strong></th>
     <td>{ARM_PAYMENT_TYPE}</td>
   </tr> <tr>
-    <th align=”right”><strong>','</strong></th>
+    <th align="right"><strong>','</strong></th>
     <td>{ARM_PLAN_AMOUNT}</td>
   </tr>
-<th align=”right”><strong>','</strong></th>
+<th align="right"><strong>','</strong></th>
     <td>{ARM_TRANSACTION_ID}</td>
   </tr>
 </table>
@@ -415,7 +417,7 @@ $temp_slugs->new_reg_user_admin => array(
 		
 $temp_slugs->new_reg_user_without_payment => array(
 	'arm_template_name'    => esc_html__('Signup Completed (Without Payment) Notification To User', 'ARMember'),
-	'arm_template_subject' => sprintf('Welcome to %s – Membership Confirmation', '{ARM_BLOGNAME}'),
+	'arm_template_subject' => sprintf('Welcome to %s â€“ Membership Confirmation', '{ARM_BLOGNAME}'),
 	'arm_template_content' => sprintf(
 		'%s Hello %s We are happy to welcome you as you are our valued member! Thank you for registering at %s You can review and manage your membership details. Please click the provided link:%s If you have any queries, you can contact us! We look forward to serving you.%s Best Regards,%sThe %s Team %s',
 '<p>',
@@ -433,7 +435,7 @@ $temp_slugs->email_verify_user => array(
 'arm_template_name'    => esc_html__('Email Verification', 'ARMember'),
 'arm_template_subject' => sprintf('Email Confirmation Required to Activate Your Account'),
 'arm_template_content' => sprintf(
-	'%sDear %s Thank you for registering with %s. To complete the sign-up process and gain access to your account, we kindly request that you confirm your email address.%s Please click on the link below to validate and activate your account:%s If you did not sign up for this account, please disregard this email.%s If you need any assistance or encounter issues, feel free to reach out to us. We’ll be happy to help!%s Best regards,%s The %s Team%s',
+	'%sDear %s Thank you for registering with %s. To complete the sign-up process and gain access to your account, we kindly request that you confirm your email address.%s Please click on the link below to validate and activate your account:%s If you did not sign up for this account, please disregard this email.%s If you need any assistance or encounter issues, feel free to reach out to us. We\'ll be happy to help!%s Best regards,%s The %s Team%s',
 '<p>',
 '{ARM_NAME},</p><p>',
 '{ARM_BLOGNAME}',
@@ -540,7 +542,7 @@ $temp_slugs->grace_failed_payment = array(
 	'arm_template_name' => esc_html__('Grace Period For Failed Payment', 'ARMember'),
 	'arm_template_subject' => sprintf('Action Required for your Failed Payment at %s', '{ARM_BLOGNAME}'),
 	'arm_template_content' => sprintf(
-			'%sDear %s We wanted to inform you that there was an issue processing your recurring payment for your %s subscription at %s. Here are the details of the payment attempt:%s Payment Method%s Amount%sTransaction ID%sWe recommend reaching out to your payment service provider to resolve the issue. Please be aware that if no action is taken within the next %s days, your current membership may lapse.%s If you have any questions or need assistance, don’t hesitate to contact us at %s. We’re happy to help!%s Thank you, and have a great day!%s Best regards,%sThe %s Team',
+			'%sDear %s We wanted to inform you that there was an issue processing your recurring payment for your %s subscription at %s. Here are the details of the payment attempt:%s Payment Method%s Amount%sTransaction ID%sWe recommend reaching out to your payment service provider to resolve the issue. Please be aware that if no action is taken within the next %s days, your current membership may lapse.%s If you have any questions or need assistance, don\'t hesitate to contact us at %s. We\'re happy to help!%s Thank you, and have a great day!%s Best regards,%sThe %s Team%s',
 		'<p>', '{ARM_NAME},</p><p>',
 		'{ARM_PLAN}', '{ARM_BLOGNAME}', '</p>
 <table>
@@ -560,24 +562,25 @@ $temp_slugs->grace_failed_payment = array(
 <p>',
 		'{ARM_GRACE_PERIOD_DAYS}', '</p><p>',
 		'{ARM_BLOGNAME}', '</p><p>',
-		'</p><p>', '</p><p>', '{ARM_BLOGNAME}')
+		'</p><p>', '</p><p>', '{ARM_BLOGNAME}','</p>')
 ),
 
 $temp_slugs->grace_eot => array(
 	'arm_template_name' => esc_html__('User Enters Grace Period Notification', 'ARMember'),
 	'arm_template_subject' => sprintf('Reminder for membership expiration at %s', '{ARM_BLOGNAME}'),
 	'arm_template_content' => sprintf(
-			'%sHi %s We wanted to let you know that your %s membership has just expired at  However, you can still access our website without any issues for %s days.%s If you\'d like to renew or update your membership plan, please click the link below:%s Note: %s If you do not renew or change your membership within %s days, the system will automatically take the necessary action.%s Have a great day!%s Best regards,%s The %s Team',
+				'%sHi %s We wanted to let you know that your %s membership has just expired at %s However, you can still access our website without any issues for %s If you\'d like to renew or update your membership plan, please click the link below:%s Note: %s If you do not renew or change your membership within %s days, the system will automatically take the necessary action.%s Have a great day!%s Best regards,%s The %s Team%s',
 '<p>', '{ARM_NAME},</p>
 <p>','{ARM_PLAN}', '{ARM_BLOGNAME}.</p>
-<p>','{ARM_GRACE_PERIOD_DAYS}', '</p>
+<p>','{ARM_GRACE_PERIOD_DAYS}.</p>
 <p>','</p> 
 <p>{ARM_BLOG_URL}</p> 
 <p><strong>','</strong> ','{ARM_GRACE_PERIOD_DAYS}', '</p>
 <p>','</p>
-<p>', '</p>
-<p>', '{ARM_BLOGNAME}')
+<p>','<br>
+','{ARM_BLOGNAME}','</p>')
 ),
+
 $temp_slugs->failed_payment_admin => array(
 	'arm_template_name' => esc_html__('Failed Payment Notification To Admin', 'ARMember'),
 	'arm_template_subject' => sprintf( esc_html__('Failed Payment for %s Membership - Action Required', 'ARMember'),
@@ -629,7 +632,7 @@ $temp_slugs->on_menual_activation => array(
 				function arm_automated_email_messages_templates() {
 					global $wpdb, $ARMember, $arm_capabilities_global;
 					$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-					$message_type = sanitize_text_field($_POST['message_type'] ?? '');
+					$message_type = !empty($_POST['message_type']) ? sanitize_text_field($_POST['message_type'] ) : ''; //phpcs:ignore
 					$temp_slugs = $this->templates;
 					$temp_slugs = array(
 						'on_new_subscription' => 'on_new_subscription',
@@ -711,7 +714,7 @@ $temp_slugs['on_menual_activation'] => array(
 				
 $temp_slugs['on_change_subscription'] => array(
 	'arm_template_subject' => sprintf( 'Success! Your Plan is Now Changed to %s - Full Details', '{ARM_MESSAGE_SUBSCRIPTIONNAME}'),
-	'arm_template_content' => sprintf( '%sHello %s We are pleased to inform you that your membership plan has been successfully changed to %s. Please find the details of your new plan below:%s Plan Name%s Plan Price%s Plan Next Due Date%s Plan Expiration%s Payment Date%s We encourage you to review these details carefully. If you have any questions, please don’t hesitate to reach out to us at %s Thank you for being a valued member of %s Best regards,%s The %s Team%s', 
+	'arm_template_content' => sprintf( '%sHello %s We are pleased to inform you that your membership plan has been successfully changed to %s. Please find the details of your new plan below:%s Plan Name%s Plan Price%s Plan Next Due Date%s Plan Expiration%s Payment Date%s We encourage you to review these details carefully. If you have any questions, please don\'t hesitate to reach out to us at %s Thank you for being a valued member of %s Best regards,%s The %s Team%s', 
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>', '{ARM_MESSAGE_SUBSCRIPTIONNAME}', '</p>
 <table>
@@ -748,7 +751,7 @@ $temp_slugs['on_renew_subscription'] => array(
 	'arm_template_subject' => sprintf( 'Your Subscription is Renewed Successfully! Enjoy Uninterrupted
 	Access Today!'),
 	'arm_template_content' => sprintf(
-		'%sHello %s We are pleased to inform you that your subscription to %s has been successfully renewed. Below are the details of your renewed plan:%s Plan Name%s Plan Price%s Plan Expiration%s Payment Date%s Your continued membership allows us to provide you with the best content and services. We appreciate your ongoing support! If you have any questions regarding your renewal, please don’t hesitate to contact us at %s Thank you for being a valued member of %s Best regards,%s Team %s',
+		'%sHello %s We are pleased to inform you that your subscription to %s has been successfully renewed. Below are the details of your renewed plan:%s Plan Name%s Plan Price%s Plan Expiration%s Payment Date%s Your continued membership allows us to provide you with the best content and services. We appreciate your ongoing support! If you have any questions regarding your renewal, please don\'t hesitate to contact us at %s Thank you for being a valued member of %s Best regards,%s Team %s',
 		'<p>', '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>', '{ARM_MESSAGE_SUBSCRIPTIONNAME}', '</p>
 <table>
@@ -777,9 +780,9 @@ $temp_slugs['on_renew_subscription'] => array(
 ),
 				
 $temp_slugs['on_failed'] => array(
-	'arm_template_subject' => sprintf('Payment Didn’t Go Through - Action Required for Your Membership'),
+	'arm_template_subject' => sprintf('Payment Didn\'t Go Through - Action Required for Your Membership'),
 	'arm_template_content' => sprintf(
-		'%sHi %s,We wanted to let you know that we had trouble processing your recent payment for your membership with %s. As a result, your membership hasn’t been renewed yet.%s You can do that easily by logging into your account here: %s and reviewing the details of your plan. %sIf you need help or have any questions, feel free to contact us at %s. We’re happy to assist you! %s Thanks,%s Team%s',
+		'%sHi %s,We wanted to let you know that we had trouble processing your recent payment for your membership with %s. As a result, your membership hasn\'t been renewed yet.%s You can do that easily by logging into your account here: %s and reviewing the details of your plan. %sIf you need help or have any questions, feel free to contact us at %s. We\'re happy to assist you! %s Thanks,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>', '{ARM_MESSAGE_BLOGNAME}', '</p>
 <p>' ,'{ARM_MESSAGE_LOGIN_URL}',  '</p>
@@ -802,7 +805,7 @@ $temp_slugs['on_next_payment_failed'] => array(
 $temp_slugs['trial_finished'] => array(
 	'arm_template_subject' => sprintf('Your Trial Period at %s Has Ended!', '{ARM_MESSAGE_BLOGNAME}'),
 	'arm_template_content' => sprintf(
-		'%sDear %s We’re excited to let you know that your trial period at %s has now been completed! We hope you’ve enjoyed exploring all that we offer and would love to have you continue with us.%sTo review your account and explore your options moving forward, please log in at: %s%sIf you have any questions or need assistance, feel free to reach out to us at %s. We’re here to help!%sThank you for being a part of the %s community. We look forward to having you with us!%sBest regards,%s Team%s',
+		'%sDear %s We\'re excited to let you know that your trial period at %s has now been completed! We hope you\'ve enjoyed exploring all that we offer and would love to have you continue with us.%sTo review your account and explore your options moving forward, please log in at: %s%sIf you have any questions or need assistance, feel free to reach out to us at %s. We\'re here to help!%sThank you for being a part of the %s community. We look forward to having you with us!%sBest regards,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>','{ARM_MESSAGE_BLOGNAME}', '</p>
 <p>','{ARM_MESSAGE_LOGIN_URL}', '</p>
@@ -812,9 +815,9 @@ $temp_slugs['trial_finished'] => array(
 ),
 
 $temp_slugs['on_expire'] => array(
-	'arm_template_subject' => sprintf('Your Membership Has Expired – Renew to Continue Enjoying Benefits!'),
+	'arm_template_subject' => sprintf('Your Membership Has Expired â€“ Renew to Continue Enjoying Benefits!'),
 	'arm_template_content' => sprintf(
-		'%sHello %s We wanted to let you know that your membership with %s has expired as of %s. We hope you’ve enjoyed the benefits of being a member with us!%sTo continue accessing all of our premium features and content, simply renew your membership. You can easily do so by logging into your account here: %s If you have any questions or need assistance with your renewal, feel free to reach out to us at %s. We’re more than happy to assist you!%sThank you for being a valued member of %s. We’d love to have you back with us soon!%sBest regards,%s Team%s',
+		'%sHello %s We wanted to let you know that your membership with %s has expired as of %s. We hope you\'ve enjoyed the benefits of being a member with us!%sTo continue accessing all of our premium features and content, simply renew your membership. You can easily do so by logging into your account here: %s If you have any questions or need assistance with your renewal, feel free to reach out to us at %s. We\'re more than happy to assist you!%sThank you for being a valued member of %s. We\'d love to have you back with us soon!%sBest regards,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_BLOGNAME}', '{ARM_MESSAGE_SUBSCRIPTION_EXPIRE}', '</p>
 <p>','{ARM_MESSAGE_LOGIN_URL}</p>
@@ -825,9 +828,9 @@ $temp_slugs['on_expire'] => array(
 											
 $temp_slugs['before_expire'] => array(
 	'arm_template_subject' => sprintf(
-		'Your Membership is About to Expire – Renew Now for Uninterrupted Access!'),
+		'Your Membership is About to Expire â€“ Renew Now for Uninterrupted Access!'),
 	'arm_template_content' => sprintf(
-		'%sHello %s We hope you’ve been enjoying your experience with %s! We wanted to remind you that your current subscription plan is set to expire soon.%sPlan Name:%s Expiration Date:%s To continue enjoying all the benefits and features of your subscription without any interruptions, be sure to renew before your plan expires. You can easily renew your subscription by logging into your account here: %s%sIf you have any questions or need assistance with your renewal, feel free to reach out to us at %s. We’re always happy to help!%sThank you for being a valued member of %s. We look forward to continuing to serve you!%sBest regards,%s Team%s',
+		'%sHello %s We hope you\'ve been enjoying your experience with %s! We wanted to remind you that your current subscription plan is set to expire soon.%sPlan Name:%s Expiration Date:%s To continue enjoying all the benefits and features of your subscription without any interruptions, be sure to renew before your plan expires. You can easily renew your subscription by logging into your account here: %s%sIf you have any questions or need assistance with your renewal, feel free to reach out to us at %s. We\'re always happy to help!%sThank you for being a valued member of %s. We look forward to continuing to serve you!%sBest regards,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_BLOGNAME}', '</p>
 	<ul>
@@ -845,7 +848,7 @@ $temp_slugs['manual_subscription_reminder'] => array(
 		'Your Upcoming Semi-Automatic Subscription Payment'
 	),
 	'arm_template_content' => sprintf(
-		'%sHello %s We wanted to give you a quick reminder that your semi-automatic subscription payment for %s is due soon.%sAmount Due:%s Next Payment Due Date:%s As your subscription operates on a semi-automatic renewal basis, please ensure that your payment details are up-to-date to avoid any service disruptions. You can update your payment information or review your subscription status by logging into your account here: %sIf you have any questions or need assistance with your payment, please don’t hesitate to reach out to us at %s. We’re happy to assist you!%sThank you for being a valued member of %s. We appreciate your continued support and look forward to serving you!%sBest regards,%s Team%s',
+		'%sHello %s We wanted to give you a quick reminder that your semi-automatic subscription payment for %s is due soon.%sAmount Due:%s Next Payment Due Date:%s As your subscription operates on a semi-automatic renewal basis, please ensure that your payment details are up-to-date to avoid any service disruptions. You can update your payment information or review your subscription status by logging into your account here: %sIf you have any questions or need assistance with your payment, please don\'t hesitate to reach out to us at %s. We\'re happy to assist you!%sThank you for being a valued member of %s. We appreciate your continued support and look forward to serving you!%sBest regards,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_SUBSCRIPTIONNAME}', '</p>
 	<ul>
@@ -862,7 +865,7 @@ $temp_slugs['manual_subscription_reminder'] => array(
 $temp_slugs['automatic_subscription_reminder'] => array(
 	'arm_template_subject' => sprintf('Automatic Subscription Payment Due'),
 	'arm_template_content' => sprintf(
-		'%sHello %s We wanted to remind you that your automatic subscription payment for %s is scheduled soon.%sAmount Due:%s Next Payment Due Date:%s As your payment will be processed automatically, please ensure that your payment details are up-to-date to avoid any interruptions to your subscription. You can review and manage your payment information by logging into your account here: %sIf you have any questions or need assistance with your subscription, feel free to reach out to us at %s. We’re here to help!%sThank you for choosing %s. We appreciate your continued support and look forward to serving you!%sBest regards,%s Team%s', 
+		'%sHello %s We wanted to remind you that your automatic subscription payment for %s is scheduled soon.%sAmount Due:%s Next Payment Due Date:%s As your payment will be processed automatically, please ensure that your payment details are up-to-date to avoid any interruptions to your subscription. You can review and manage your payment information by logging into your account here: %sIf you have any questions or need assistance with your subscription, feel free to reach out to us at %s. We\'re here to help!%sThank you for choosing %s. We appreciate your continued support and look forward to serving you!%sBest regards,%s Team%s', 
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_SUBSCRIPTIONNAME}', '</p>
 	<ul>
@@ -914,9 +917,9 @@ $temp_slugs['on_change_subscription_by_admin'] => array(
 
 					         
 $temp_slugs['before_dripped_content_available'] => array(
-        'arm_template_subject' => sprintf('Exclusive Content Coming Soon - Don’t Miss Out!'),
+        'arm_template_subject' => sprintf('Exclusive Content Coming Soon - Don\'t Miss Out!'),
         'arm_template_content' => sprintf(
-            '%sHi %s We hope this message finds you well! We’re excited to let you know that something exclusive is dropping soon at %s - and we don’t want you to miss it!%sAs one of our valued viewers, you can access this special content. Be sure to check it out using this link: %sThank you for being such an important part of the %s community. We appreciate you!%sBest regards,%s Team%s', 
+            '%sHi %s We hope this message finds you well! We\'re excited to let you know that something exclusive is dropping soon at %s - and we don\'t want you to miss it!%sAs one of our valued viewers, you can access this special content. Be sure to check it out using this link: %sThank you for being such an important part of the %s community. We appreciate you!%sBest regards,%s Team%s', 
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_BLOGNAME}','</p>
 <p>','{ARM_MESSAGE_DRIP_CONTENT_URL}</p>
@@ -930,7 +933,7 @@ $temp_slugs['on_cancel_subscription'] => array(
 		'{ARM_MESSAGE_BLOGNAME}'
 	),
 	'arm_template_content' => sprintf(
-		'%sHello %s We regret to inform you that your membership with %s has been successfully cancelled.%sIf you believe this cancellation was made in error or want to re-purchase your membership plan, please contact us at %s. We’re happy to assist you and ensure everything is in order.%sWe value your time with us, and if you ever wish to return, we’d be more than happy to welcome you back.%sThank you,%s Team%s', 
+		'%sHello %s We regret to inform you that your membership with %s has been successfully cancelled.%sIf you believe this cancellation was made in error or want to re-purchase your membership plan, please contact us at %s. We\'re happy to assist you and ensure everything is in order.%sWe value your time with us, and if you ever wish to return, we\'d be more than happy to welcome you back.%sThank you,%s Team%s', 
 		'<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 		<p>', '{ARM_MESSAGE_BLOGNAME}', '</p>
 		<p>', '{ARM_MESSAGE_ADMIN_EMAIL}', '</p>
@@ -941,7 +944,7 @@ $temp_slugs['on_cancel_subscription'] => array(
 					
 $temp_slugs['on_recurring_subscription'] => array(
 	'arm_template_subject' => sprintf('Your Subscription Payment Confirmation and Details - %s', '{ARM_MESSAGE_BLOGNAME}'),
-	'arm_template_content' => sprintf('%sHello %s We’re pleased to inform you that your payment for the subscription plan has been successfully processed. Below are the details of your recent subscription payment:%s Plan Name%s Amount Charged%s Next Payment Due Date%s Plan Expiration Date%s You can review and manage your subscription anytime by logging into your account here: %s If you have any questions or need assistance, feel free to contact us at %s – we’re here to help!%s Thank you for choosing %s. We appreciate your continued support!%s Best regards,%s Team %s',
+	'arm_template_content' => sprintf('%sHello %s We\'re pleased to inform you that your payment for the subscription plan has been successfully processed. Below are the details of your recent subscription payment:%s Plan Name%s Amount Charged%s Next Payment Due Date%s Plan Expiration Date%s You can review and manage your subscription anytime by logging into your account here: %s If you have any questions or need assistance, feel free to contact us at %s â€“ we\'re here to help!%s Thank you for choosing %s. We appreciate your continued support!%s Best regards,%s Team %s',
 '<p>','{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','</p>
 <table>
@@ -972,7 +975,7 @@ $temp_slugs['on_recurring_subscription'] => array(
 $temp_slugs['on_close_account'] => array(
 	'arm_template_subject' => sprintf('Your Account Has Been Successfully Closed'),
 	'arm_template_content' => sprintf(
-		'%sHello %sWe wanted to confirm that your account with %s has been successfully closed. We’re sorry to see you go, but we respect your decision.%sHere are the details regarding the closure:%s Active Subscriptions:%s All active subscriptions have been canceled, and no further payments will be processed.Data Deletion:%s As per our policy, your personal information has been securely removed from our system. %sIf you change your mind in the future and would like to reopen your account, or if you need assistance with anything else, feel free to reach out to us at %s. We’d be happy to assist you and welcome you back.%s
+		'%sHello %sWe wanted to confirm that your account with %s has been successfully closed. We\'re sorry to see you go, but we respect your decision.%sHere are the details regarding the closure:%s Active Subscriptions:%s All active subscriptions have been canceled, and no further payments will be processed.Data Deletion:%s As per our policy, your personal information has been securely removed from our system. %sIf you change your mind in the future and would like to reopen your account, or if you need assistance with anything else, feel free to reach out to us at %s. We\'d be happy to assist you and welcome you back.%s
 Thank you for your time with us, and we wish you all the best in your future!%s
 Best regards,%s Team%s', 
 '<p>',  '{ARM_MESSAGE_USERDISPLAYNAME},</p>
@@ -991,7 +994,7 @@ Best regards,%s Team%s',
 $temp_slugs['on_login_account'] => array(
 	'arm_template_subject' => sprintf( 'Welcome Back,%s!', '{ARM_MESSAGE_USERDISPLAYNAME}' ),
 	'arm_template_content' => sprintf(
-		'%sHello %sWelcome back to {ARM_MESSAGE_BLOGNAME}! We’re glad to see you’ve successfully logged into your account. Here’s a quick summary of what you can do next:%sView Your Subscriptions: Check your active subscriptions, payment details, and billing history.%sUpdate Your Profile: Update your personal information, preferences, and settings to ensure a smooth experience.%sExplore New Features: We’ve introduced new features/products. Feel free to explore what’s new!%sIf you have any questions or need assistance with anything, don’t hesitate to contact us at %s. We’re always here to help!%sThanks for being a part of %sBest regards,%s Team', 		
+		'%sHello %sWelcome back to {ARM_MESSAGE_BLOGNAME}! We\'re glad to see you\'ve successfully logged into your account. Here\'s a quick summary of what you can do next:%sView Your Subscriptions: Check your active subscriptions, payment details, and billing history.%sUpdate Your Profile: Update your personal information, preferences, and settings to ensure a smooth experience.%sExplore New Features: We\'ve introduced new features/products. Feel free to explore what\'s new!%sIf you have any questions or need assistance with anything, don\'t hesitate to contact us at %s. We\'re always here to help!%sThanks for being a part of %sBest regards,%s Team', 		
 '<p>','{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','</p>
 <ul>
@@ -1008,7 +1011,7 @@ $temp_slugs['on_login_account'] => array(
 
 $temp_slugs['on_new_subscription_post'] => array(
 	'arm_template_subject' => sprintf('Your Paid Post Purchase with %s - Confirmation and Details Inside!', '{ARM_MESSAGE_BLOGNAME}'),
-	'arm_template_content' => sprintf('%sHello %s We’re excited to confirm your recent purchase of a paid post with %s! Thank you for purchasing from us.%s Here’s a quick overview of your purchase details:%s Post Title%s Purchase Date%s Payment Type%s Total Cost%s We want to ensure you have a great time at %s! If you have any additional information or special requests, please don’t hesitate to reach out at %s Best regards,%s Team %s',
+	'arm_template_content' => sprintf('%sHello %s We\'re excited to confirm your recent purchase of a paid post with %s! Thank you for purchasing from us.%s Here\'s a quick overview of your purchase details:%s Post Title%s Purchase Date%s Payment Type%s Total Cost%s We want to ensure you have a great time at %s! If you have any additional information or special requests, please don\'t hesitate to reach out at %s Best regards,%s Team %s',
 '<p>','{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>', '{ARM_MESSAGE_BLOGNAME}','</p>
 <p>','</p>
@@ -1037,7 +1040,7 @@ $temp_slugs['on_new_subscription_post'] => array(
 
 $temp_slugs['on_recurring_subscription_post'] => array(
 	'arm_template_subject' => sprintf('Confirmation of Your Recurring Paid Post Purchase with %s!','{ARM_MESSAGE_BLOGNAME}'),
-	'arm_template_content' => sprintf( '%sHello %s Thank you for subscribing to our recurring paid post service with %s! We’re excited to continue collaborating with you.%s Here’s a quick overview of your recurring purchase details:%s Post Title%s Payment Date%s Payment Type%s Recurring Payment Amount%s Next Payment Due%s We’ll continue to publish your posts according to the schedule. If you have any updates or special requests for the future, please don’t hesitate to reach out at %s Thank you again for choosing %s. We look forward to working with you on an ongoing basis!%s Best regards,%s Team %s',
+	'arm_template_content' => sprintf( '%sHello %s Thank you for subscribing to our recurring paid post service with %s! We\'re excited to continue collaborating with you.%s Here\'s a quick overview of your recurring purchase details:%s Post Title%s Payment Date%s Payment Type%s Recurring Payment Amount%s Next Payment Due%s We\'ll continue to publish your posts according to the schedule. If you have any updates or special requests for the future, please don\'t hesitate to reach out at %s Thank you again for choosing %s. We look forward to working with you on an ongoing basis!%s Best regards,%s Team %s',
 		'<p>','{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_BLOGNAME}','</p>
 <p>','</p>
@@ -1074,7 +1077,7 @@ $temp_slugs['on_renew_subscription_post'] => array(
 	'arm_template_subject' => sprintf('Your Paid Post Renewal Confirmation with %s','{ARM_MESSAGE_BLOGNAME}'
 	),
 	'arm_template_content' => sprintf(
-		'%sHello %s Thank you for renewing your paid post with %s! We’re thrilled to continue working with you.%s Here’s a quick recap of your renewal details:%s Post Title%s Renewal Date%s Payment Type%s Total Cost%s We’re excited to keep your content live on %s and will ensure everything runs smoothly. If you have any further requests or updates to your post, feel free to get in touch with us at %sThank you again for choosing %s Best regards,%s Team %s',
+		'%sHello %s Thank you for renewing your paid post with %s! We\'re thrilled to continue working with you.%s Here\'s a quick recap of your renewal details:%s Post Title%s Renewal Date%s Payment Type%s Total Cost%s We\'re excited to keep your content live on %s and will ensure everything runs smoothly. If you have any further requests or updates to your post, feel free to get in touch with us at %sThank you again for choosing %s Best regards,%s Team %s',
 '<p>','{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>','{ARM_MESSAGE_BLOGNAME}','</p>
 <p>','</p>
@@ -1104,7 +1107,7 @@ $temp_slugs['on_renew_subscription_post'] => array(
 					
 $temp_slugs['on_cancel_subscription_post'] => array(
 	'arm_template_subject' => sprintf('Confirmation of Paid Post Cancellation with %s', 'ARMember', '{ARM_MESSAGE_BLOGNAME}'),
-	'arm_template_content' => sprintf( '%sHello %s We’ve received your request to cancel your paid post with %s, and we want to confirm that your post %s has been successfully canceled.%s We’re sorry to see you go, but if you ever decide to work with us again in the future, we’d be more than happy to help! If you have any further questions or need assistance, feel free to contact us at %s Thank you for your past partnership, and we hope to work with you again soon!%s Best regards,%s Team%s',
+	'arm_template_content' => sprintf( '%sHello %s We\'ve received your request to cancel your paid post with %s, and we want to confirm that your post %s has been successfully canceled.%s We\'re sorry to see you go, but if you ever decide to work with us again in the future, we\'d be more than happy to help! If you have any further questions or need assistance, feel free to contact us at %s Thank you for your past partnership, and we hope to work with you again soon!%s Best regards,%s Team%s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME},</p>
 <p>', '{ARM_MESSAGE_BLOGNAME}', '{ARM_MESSAGE_SUBSCRIPTIONNAME}', '</p>
 <p>', '{ARM_MESSAGE_ADMIN_EMAIL}.</p>
@@ -1114,7 +1117,7 @@ $temp_slugs['on_cancel_subscription_post'] => array(
 	
 $temp_slugs['before_expire_post'] => array(
 	'arm_template_subject' => sprintf('Reminder: Your Paid Post with %s is About to Expire','{ARM_MESSAGE_BLOGNAME}'),
-	'arm_template_content' => sprintf('%sHello %s We wanted to give you a quick heads-up that your paid post on %s will be expiring soon. We hope you’ve been satisfied with the results!%s Here are the details:%s Post Title%s Expiration Date%s If you’d like to extend your post or discuss any updates before it expires, we’re here to assist. Feel free to reach out to %s to explore renewal options or any other requests you may have.%s Thank you for choosing %s. We hope to have your continuous support!%s Best regards,%s Team %s',
+	'arm_template_content' => sprintf('%sHello %s We wanted to give you a quick heads-up that your paid post on %s will be expiring soon. We hope you\'ve been satisfied with the results!%s Here are the details:%s Post Title%s Expiration Date%s If you\'d like to extend your post or discuss any updates before it expires, we\'re here to assist. Feel free to reach out to %s to explore renewal options or any other requests you may have.%s Thank you for choosing %s. We hope to have your continuous support!%s Best regards,%s Team %s',
 '<p>', '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>', '{ARM_MESSAGE_BLOGNAME}', '</p>
 <p>', '</p>
@@ -1137,7 +1140,7 @@ $temp_slugs['before_expire_post'] => array(
 $temp_slugs['on_expire_post'] = array(
     'arm_template_subject' => sprintf('Your Paid Post on %s Has Expired', '{ARM_MESSAGE_BLOGNAME}'),
     'arm_template_content' => sprintf(
-        '%sHello %s We wanted to inform you that your paid post at %s has officially expired on %s Here are the details of your expired post:%s Post Title%s Expiration Date%s Total Paid Amount%s If you’re interested in extending the post, renewing it, or creating a new campaign, we’d be happy to help! Please reach out to us at %s, and we’ll assist you with your next steps.%s Best regards,%s Team %s',
+        '%sHello %s We wanted to inform you that your paid post at %s has officially expired on %s Here are the details of your expired post:%s Post Title%s Expiration Date%s Total Paid Amount%s If you\'re interested in extending the post, renewing it, or creating a new campaign, we\'d be happy to help! Please reach out to us at %s, and we\'ll assist you with your next steps.%s Best regards,%s Team %s',
         '<p>',
         '{ARM_MESSAGE_USERDISPLAYNAME}</p>
 <p>','{ARM_MESSAGE_BLOGNAME}',
@@ -1167,7 +1170,7 @@ $temp_slugs['on_expire_post'] = array(
 $temp_slugs['on_purchase_subscription_bank_transfer'] = array(
     'arm_template_subject' => sprintf('Your %s Membership Plan Purchase Confirmation', '{ARM_MESSAGE_BLOGNAME}'),
     'arm_template_content' => sprintf(
-        '%sHey %s Thank you for purchasing the %s membership plan via bank transfer! We are excited to welcome you aboard.%s We are in the process of verifying the transaction. Please note that it may take a short time for us to confirm the payment and activate your membership.%s If you have any questions or need assistance during this process, please don’t hesitate to reach out to us at %s. We’re happy to assist you!%s Thank you again for choosing %s. We look forward to providing you with a premium experience!%s Best regards,%s Team%s',
+        '%sHey %s Thank you for purchasing the %s membership plan via bank transfer! We are excited to welcome you aboard.%s We are in the process of verifying the transaction. Please note that it may take a short time for us to confirm the payment and activate your membership.%s If you have any questions or need assistance during this process, please don\'t hesitate to reach out to us at %s. We\'re happy to assist you!%s Thank you again for choosing %s. We look forward to providing you with a premium experience!%s Best regards,%s Team%s',
         '<p>',
         '{ARM_MESSAGE_USERDISPLAYNAME}!</p>
 <p>','{ARM_MESSAGE_BLOGNAME}','</p>
@@ -1194,12 +1197,12 @@ $temp_slugs['on_purchase_subscription_bank_transfer'] = array(
 				
 					$ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1);
 				
-					$template_id = isset($_POST['temp_id']) ? intval($_POST['temp_id']) : 0;
+					$template_id = isset($_POST['temp_id']) ? intval($_POST['temp_id']) : 0; //phpcs:ignore
 					if ($template_id > 0) {
 						$id = $template_id;
 						$use_template = true;
 					} else {
-						$message_id = isset($_POST['message_id']) ? intval($_POST['message_id']) : 0;
+						$message_id = isset($_POST['message_id']) ? intval($_POST['message_id']) : 0; //phpcs:ignore
 						if ($message_id <= 0) {
 							wp_send_json_error(['msg' => 'Invalid template ID and message ID.']);
 						}
@@ -1214,9 +1217,7 @@ $temp_slugs['on_purchase_subscription_bank_transfer'] = array(
 						}
 					} else {
 						$table_name = $wpdb->prefix . 'arm_auto_message';
-						$temp_detail = $wpdb->get_row(
-							$wpdb->prepare("SELECT * FROM {$table_name} WHERE arm_message_id = %d", $id)
-						);
+						$temp_detail = $wpdb->get_row( $wpdb->prepare("SELECT * FROM {$table_name} WHERE arm_message_id = %d", $id) ); //phpcs:ignore --Reason $table_name is a table name
 					}
 				
 					if (empty($temp_detail)) {
@@ -1224,13 +1225,13 @@ $temp_slugs['on_purchase_subscription_bank_transfer'] = array(
 					}
 				
 					if ($use_template) {
-						$subject = !empty($temp_detail->arm_template_subject) ? stripslashes($temp_detail->arm_template_subject) : '';
-						$content = !empty($temp_detail->arm_template_content) ? stripslashes($temp_detail->arm_template_content) : '';
-						$admin_content = !empty($temp_detail->arm_admin_template_content) ? stripslashes($temp_detail->arm_admin_template_content) : $content;
+						$subject = !empty($temp_detail->arm_template_subject) ? wp_unslash($temp_detail->arm_template_subject) : '';
+						$content = !empty($temp_detail->arm_template_content) ? wp_unslash($temp_detail->arm_template_content) : '';
+						$admin_content = !empty($temp_detail->arm_admin_template_content) ? wp_unslash($temp_detail->arm_admin_template_content) : $content;
 					} else {
-						$subject = !empty($temp_detail->arm_message_subject) ? stripslashes($temp_detail->arm_message_subject) : '';
-						$content = !empty($temp_detail->arm_message_content) ? stripslashes($temp_detail->arm_message_content) : '';
-						$admin_content = !empty($temp_detail->arm_message_admin_message) ? stripslashes($temp_detail->arm_message_admin_message) : $content;
+						$subject = !empty($temp_detail->arm_message_subject) ? wp_unslash($temp_detail->arm_message_subject) : '';
+						$content = !empty($temp_detail->arm_message_content) ? wp_unslash($temp_detail->arm_message_content) : '';
+						$admin_content = !empty($temp_detail->arm_message_admin_message) ? wp_unslash($temp_detail->arm_message_admin_message) : $content;
 					}
 				
 					if (empty($subject) || empty($content)) {
@@ -1286,7 +1287,7 @@ $temp_slugs['on_purchase_subscription_bank_transfer'] = array(
 						'status' => $sent ? 'success' : 'error',
 						'msg' => $sent ? 'Test email sent to: ' . esc_html(implode(', ', $email_addresses)) : 'Failed to send test email.',
 						'id' => $id,
-						'popup_heading' => esc_html(stripslashes($temp_detail->arm_template_name ?? $temp_detail->arm_message_type ?? '')),
+						'popup_heading' => esc_html(wp_unslash($temp_detail->arm_template_name ?? $temp_detail->arm_message_type ?? '')),
 						'arm_template_slug' => $temp_detail->arm_template_slug ?? $temp_detail->arm_message_type ?? '',
 						'arm_template_subject' => esc_html($subject),
 						'arm_admin_template_content' => esc_html($admin_content),

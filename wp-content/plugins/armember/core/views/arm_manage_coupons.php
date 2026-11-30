@@ -1,5 +1,6 @@
-<?php
-global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_manage_coupons, $arm_subscription_plans, $arm_payment_gateways,$arm_group_membership,$arm_pay_per_post_feature,$arm_common_lite;
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_manage_coupons, $arm_subscription_plans, $arm_payment_gateways,$arm_group_membership,$arm_pay_per_post_feature,$arm_common_lite,$arm_version;
 $globals_settings = $arm_global_settings->arm_get_all_global_settings();
 $res_coupons = $arm_manage_coupons->arm_get_all_coupons();
 $global_currency = $arm_payment_gateways->arm_get_global_currency();
@@ -13,7 +14,9 @@ $setact = 0;
 global $check_sorting;
 $setact = $arm_members_activity->$check_sorting();
 
-$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
+$get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : ''; //phpcs:ignore
+$arm_is_pro_latest = version_compare($arm_version, '7.2', '>' ) ? 'true' : 'false';
+$arm_is_pro_active = 'true';
 ?>
 <style type="text/css" title="currentStyle">
 	.paginate_page a{display:none;}
@@ -21,23 +24,28 @@ $get_page = !empty($_GET['page']) ? sanitize_text_field( $_GET['page'] ) : '';
 	.ColVis_Button{ display: none !important;}
 </style>
 <script type="text/javascript" charset="utf-8">
-
+var __ARM_PRO_ACTIVE = "<?php echo esc_html($arm_is_pro_active); ?>";
+var __ARM_PRO_LATEST = "<?php echo esc_html($arm_is_pro_latest) ?>";
+var __ARM_SEPERATOR = "|~|ARM|~|";
 function show_grid_loader() {
 	jQuery('.arm_bulk_action_section').hide();
 	jQuery('.dataTables_scroll').hide();
 	jQuery('.footer').hide();
     jQuery('.arm_loading_grid').show();
+}
+jQuery(document).ready(function () {
+
+	jQuery('#armember_datatable').dataTable().fnDestroy();
+	arm_loadCouponData(false);
 	var count_checkbox = jQuery('.chkstanard:checked').length;
 	if(count_checkbox > 0)
 	{
-		jQuery('#armember_datatable_filter').addClass('hidden_section');
 		jQuery('.arm_bulk_action_section').removeClass('hidden_section');
 	}
 	else{
-		jQuery('#armember_datatable_filter').removeClass('hidden_section');
 		jQuery('.arm_bulk_action_section').addClass('hidden_section');
-	}
-}
+	}	
+});
 
 jQuery(document).on('change','.chkstanard',function()
 {
@@ -53,6 +61,9 @@ jQuery(document).on('change','.chkstanard',function()
 		jQuery('.arm_bulk_action_section').addClass('hidden_section').hide();
 	}
 });
+	jQuery(document).on('click change', '.chkstanard, #cb-select-all-1', function (e) {
+		e.stopPropagation();
+	});
 
 jQuery(document).on('click','.arm_reset_bulk_action',function(){
 	jQuery('.chkstanard:checked').each(function(){
@@ -79,32 +90,34 @@ jQuery(document).on('click','#arm_member_coupon_grid_filter_btn',function(e){
 })
 function arm_loadCouponData()
 {
-	var __ARM_Coupon_List_Left = [2,5,8,9];
-	var __ARM_Coupon_List_right = [4];
-	var __ARM_Coupon_List_Center = [7];
-	var __ARM_subscription_plan_List_col = [9];
+	var __ARM_Coupon_List_Left = [3,6,10];
+	var __ARM_Coupon_Min_Width_100 = [7];
+	var __ARM_Coupon_List_right = [5];
+	var __ARM_Coupon_List_Center = [8,9];
+	var __ARM_subscription_plan_List_col = [10];
 	var __ARM_subscription_plan_col_width = 'arm_min_width_400';
 
 	<?php
 	if( isset( $arm_group_membership ) ) {  ?>	
-		__ARM_Coupon_List_Left = [2,6,9,10];
-		__ARM_Coupon_List_Center =[8];  
-		__ARM_subscription_plan_List_col = [10]; 
+		__ARM_Coupon_List_Left = [3,6,7,10,11];
+		var __ARM_Coupon_Min_Width_100 = [8];
+		__ARM_Coupon_List_Center =[9,10];  
+		__ARM_subscription_plan_List_col = [11]; 
 		var __ARM_subscription_plan_col_width = 'arm_min_width_300';  <?php		
 	} ?>	
-	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('coupons','ARMember')); //phpcs:ignore?>';
+	var __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing','ARMember').' <span class="arm-black-350 arm_font_size_15">0</span> - <span class="arm-black-350 arm_font_size_15">0</span> of <span class="arm-black-350 arm_font_size_15">0</span> '.esc_html__('coupons','ARMember')); //phpcs:ignore ?>';
     var __ARM_to = '-';
-    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
+    var __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
 
-    var __ARM_Entries = ' <?php echo addslashes(esc_html__('Coupons','ARMember')); //phpcs:ignore?>';
-    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No any coupon found.','ARMember')); //phpcs:ignore?>';
-    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching coupon found.','ARMember')); //phpcs:ignore?>';
+    var __ARM_Entries = ' <?php echo addslashes(esc_html__('Coupons','ARMember')); //phpcs:ignore ?>';
+    var __ARM_Show = '<?php echo addslashes(esc_html__('Show','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_FOUND = '<?php echo addslashes(esc_html__('No coupons found.','ARMember')); //phpcs:ignore ?>';
+    var __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching coupon found.','ARMember')); //phpcs:ignore ?>';
 	var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
 	var search = jQuery('#armmanagesearch_coupon').val();
 
-	var ajax_url = '<?php echo admin_url("admin-ajax.php"); //phpcs:ignore?>';
+	var ajax_url = '<?php echo admin_url("admin-ajax.php"); //phpcs:ignore ?>';
 	var table = jQuery('#armember_datatable').dataTable({
 		"sDom": '<"H"Cfr>t<"footer"ipl>',
 		"sPaginationType": "four_button",
@@ -130,20 +143,20 @@ function arm_loadCouponData()
 		"bPaginate": true,
 		"bAutoWidth" : false,
 		"sScrollX": "100%",
-    		"bScrollCollapse": true,
+    	"bScrollCollapse": true,
 		"aaSorting": [],
 		"ordering": false,
-		/*"aoColumnDefs": [
-			{ "bVisible": false, "aTargets": [] },
-			{ "bSortable": false, "aTargets": [0, 5, 9] }
-		],*/
 		"aoColumnDefs": [
-		 	{"sClass": "dt-center", "aTargets": __ARM_Coupon_List_Center},
+		 	{"sClass": "center", "aTargets": [1]},
          	{"sClass": "dt-left", "aTargets": __ARM_Coupon_List_Left},
 			{"sClass": "dt-right", "aTargets": __ARM_Coupon_List_right},
-			{"sClass": "arm_min_width_150", "aTargets":[5,6]},
-			{"sClass": "arm_max_width_60 dt-center", "aTargets":[0]},
-			{"sClass": "arm_min_width_80 arm_max_width_100 dt-center", "aTargets":[1]},		
+			{"sClass": "arm_min_width_200", "aTargets": __ARM_subscription_plan_List_col},
+			{"sClass": "center control", "aTargets":[0]},
+			{"sClass": "arm_min_width_150", "aTargets":__ARM_Coupon_List_Left},
+			{"sClass": "arm_min_width_100", "aTargets":__ARM_Coupon_Min_Width_100},
+			{"sClass": "arm_min_width_120", "aTargets":[4]},
+			{"sClass": "arm_min_width_80 center", "aTargets":__ARM_Coupon_List_Center},
+			{"sClass": "arm_min_width_80 arm_max_width_80 dt-center", "aTargets":[2]},		
         ],
 		"oColVis": {
 		   "aiExclude": [ 0, 9 ]
@@ -164,14 +177,27 @@ function arm_loadCouponData()
                 oSettings.fnCookieCallback
             );
         },
+		 "responsive": {
+			details: {
+				type: 'column',
+				target: ''
+			}
+		},
 		"fnPreDrawCallback": function () {
             show_grid_loader();
         },
         "fnCreatedRow": function (nRow, aData, iDataIndex) {
-            jQuery(nRow).find('.arm_grid_action_wrapper').each(function () {
-                jQuery(this).parent().addClass('armGridActionTD');
-                jQuery(this).parent().attr('data-key', 'armGridActionTD');
-            });
+			jQuery(nRow).find('.arm_grid_action_wrapper').each(function () {
+				jQuery(this).parent().addClass('armGridActionTD');
+				jQuery(this).parent().attr('data-key', 'armGridActionTD');
+				if(jQuery(this).html()==""){
+					jQuery(this).parent().hide(0);
+					jQuery(this).parent().css('visibility','hidden');
+				}
+				if(jQuery(this).hasClass('arm_no_expand')){
+					jQuery(this).closest('tr').addClass('arm_no_expand');
+				}
+			});
         },
         "fnStateLoadParams": function (oSettings, oData) {
             oData.iLength = 10;
@@ -190,6 +216,7 @@ function arm_loadCouponData()
 			jQuery('.arm_loading_grid').hide();		
 			jQuery('.dataTables_scroll').show();
 			jQuery('.footer').show();
+			jQuery('#cb-select-all-1').prop('checked',false);
 			if (jQuery.isFunction(jQuery().tipso)) {
                 jQuery('.armhelptip').each(function () {
                     jQuery(this).tipso({
@@ -204,32 +231,113 @@ function arm_loadCouponData()
                 });
             }
 			table.dataTable().fnAdjustColumnSizing(false);
+			jQuery('#arm_member_coupon_grid_filter_btn').removeAttr('disabled');
+			var datatable = jQuery('#armember_datatable').DataTable();
+			var dataTableHeaderElements = datatable.columns().header();	
+			for (var i = 0; i< dataTableHeaderElements.length; i++) {
+				if(typeof dataTableHeaderElements[i].dataset.key != 'undefined')
+				{
+					if(!jQuery(dataTableHeaderElements[i]).is(':visible')){
+						var i = i - 1;
+						jQuery(dataTableHeaderElements[i]).addClass('arm_last_dt_col');                           
+						break;
+					}
+				}
+			}
 		}
 	});
 	var filter_box = jQuery('#arm_filter_wrapper').html();
 	jQuery('div#armember_datatable_filter').parent().append(filter_box);
 	if(search != ''){
-        	jQuery('.arm_datatable_searchbox').find('#armmanagesearch_coupon').val(search);
-    	}
+		jQuery('.arm_datatable_searchbox').find('#armmanagesearch_coupon').val(search);
+	}
 }
-
-jQuery(document).ready( function ($) {
-	arm_loadCouponData();
-});
-
 
 function ChangeID(id) {
 	document.getElementById('delete_id').value = id;
-}						
+}				
 
+jQuery(document).ready(function(){
+    jQuery(document).on('click', '.wrap #armember_datatable.collapsed tr.shown td:not([data-action="selectDay"],.armGridActionTD)', function (e) {
+		
+		var tr = jQuery(this).closest('tr');
+		var class_name = jQuery(this).closest('tr').attr('class');
+		var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
+		var row = jQuery('#armember_datatable').DataTable().row(tr);	
+		row.child.hide();
+		tr.removeClass('shown');
+		tr.addClass('hide');
+	});
+
+    jQuery(document).on('click', '.wrap #armember_datatable.collapsed tr:not(.arm_child_transaction_row,.shown,.arm_filter_child_row,.arm_detail_expand_container,.arm_detail_expand_container_child_row) td:not([data-action="selectDay"],.armGridActionTD)', function (e) {
+		if (jQuery(e.target).closest('.armswitch').length) {
+            return;
+        }
+		jQuery('.arm_child_transaction_row').hide();
+		jQuery('tr.shown .arm_show_coupons').trigger('click');
+		var id = jQuery(this).closest('tr').find('.arm_show_coupons').attr('data-id');
+        if(typeof id != 'undefined' && id != '')
+        {
+            var tr = jQuery(this).closest('tr');
+            var class_name = jQuery(this).closest('tr').attr('class');
+            var _wpnonce = jQuery('input[name="arm_wp_nonce"]').val();
+            var row = jQuery('#armember_datatable').DataTable().row(tr);
+            var datatable = jQuery('#armember_datatable').DataTable();
+            var dataTableHeaderElements = datatable.columns().header();		
+            var headers = [];
+            var headers_label = [];
+            for (var i = 0; i< dataTableHeaderElements.length; i++) {
+                if(typeof dataTableHeaderElements[i].dataset.key != 'undefined' && !jQuery(dataTableHeaderElements[i]).is(':visible'))
+                {
+                    key = dataTableHeaderElements[i].dataset.key;
+                    label = jQuery(dataTableHeaderElements[i]).text();
+                    headers.push(key);
+                    headers_label.push(label);
+                }
+            }
+            // Open this row
+            if (row.child()) {
+                row.child.show();
+                tr.removeClass('hide');
+                jQuery('.arm_detail_expand_container').removeAttr('style');
+                tr.addClass('shown');
+            }
+            else{
+				var header_labels = headers_label.join(__ARM_SEPERATOR);
+                row.child.show();
+                tr.removeClass('hide');
+                row.child(activity_child_format(id,headers,header_labels,_wpnonce), class_name +" "+"arm_detail_expand_container").show();
+                tr.addClass('shown');
+            }
+
+			
+        }
+	});
+});
+
+function activity_child_format(d,headers,headers_label,_wpnonce) {
+	
+	var response1 = '</div><div class="arm_child_row_div_'+d+'" style="justify-self:center;text-align:center"></><img class="arm_load_subscription_plans" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_loader.gif" alt="<?php esc_attr_e('Load More', 'ARMember'); ?>"div>';
+	jQuery.ajax({
+		type: "POST",
+		url: __ARMAJAXURL,
+		data: "action=get_coupon_expand_grid&coupon_id=" + d + "&exclude_headers="+headers+"&header_label="+headers_label+"&_wpnonce=" + _wpnonce,
+		dataType: 'html',
+		success: function (response) {
+			jQuery('.arm_child_row_div_'+d).html(response);
+			jQuery('.arm_child_row_div_'+d).removeAttr('style');
+		}
+	});
+	return response1;
+}
 </script>
 <div class="wrap arm_page arm_manage_coupon_main_wrapper">
 	<div class="content_wrapper" id="content_wrapper">
 		<div class="page_title arm_padding_bottom_24">
 			<?php esc_html_e('Coupons','ARMember');?>
 			<div class="arm_add_new_item_box">
-				<a class="greensavebtn arm_add_coupon_btn" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore?>/add_new_icon.svg"><span><?php esc_html_e('Add Coupon', 'ARMember') ?></span></a>
-				<a class="greensavebtn arm_blk_action_btn" href="javascript:void(0)" onclick="arm_open_bulk_coupon_popup();"><img align="absmiddle" src="<?php echo MEMBERSHIP_IMAGES_URL //phpcs:ignore?>/arm_bulk_action_icon.svg"><span><?php esc_html_e('Bulk Create', 'ARMember') ?></span></a>
+				<a class="greensavebtn arm_add_coupon_btn" href="javascript:void(0)"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL //phpcs:ignore ?>/add_new_icon.svg"><span><?php esc_html_e('Add Coupon', 'ARMember') ?></span></a>
+				<a class="greensavebtn arm_blk_action_btn" href="javascript:void(0)" onclick="arm_open_bulk_coupon_popup();"><img align="absmiddle" src="<?php echo MEMBERSHIP_IMAGES_URL //phpcs:ignore ?>/arm_bulk_action_icon.svg"><span><?php esc_html_e('Bulk Create', 'ARMember') ?></span></a>
 			</div>
 		</div>	
 		<div class="arm_filter_wrapper" id="arm_filter_wrapper" style="display:none;">
@@ -291,24 +399,25 @@ function ChangeID(id) {
 				<input type="hidden" name="page" value="<?php echo esc_attr($get_page); ?>" />
 				<input type="hidden" name="armaction" value="list" />
 				<div id="armmainformnewlist">
-            		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+            		<div class="arm_loading_grid" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
 					<table cellpadding="0" cellspacing="0" border="0" class="display arm_hide_datatable" id="armember_datatable">
 						<thead>
 							<tr>
+                                <th class="arm_min_width_30"></th>
 								<th class="center cb-select-all-th arm_width_60" ><input id="cb-select-all-1" type="checkbox" class="chkstanard"></th>
-								<th class="arm_width_100 dt-center"><?php esc_html_e('Active', 'ARMember'); ?></th>
-								<th><?php esc_html_e('Coupon Label','ARMember');?></th>
-                                <th><?php esc_html_e('Coupon Code','ARMember');?></th>
-								<th><?php esc_html_e('Discount','ARMember');?></th>
+								<th class="dt-center" data-key=""><?php esc_html_e('Active', 'ARMember'); ?></th>
+								<th data-key="arm_coupon_label"><?php esc_html_e('Coupon Label','ARMember');?></th>
+                                <th data-key="arm_coupon_code"><?php esc_html_e('Coupon Code','ARMember');?></th>
+								<th data-key="arm_coupon_discount"><?php esc_html_e('Discount','ARMember');?></th>
 								<?php
 									$arm_coupon_filter_heading = "";
 									echo apply_filters('arm_add_new_coupon_field_heading', $arm_coupon_filter_heading); //phpcs:ignore
 								?>
-								<th><?php esc_html_e('Start Date','ARMember');?></th>
-								<th><?php esc_html_e('Expire Date','ARMember');?></th>
-								<th><?php esc_html_e('Used','ARMember');?></th>
-								<th><?php esc_html_e('Allowed Uses','ARMember');?></th>
-								<th><?php esc_html_e('Subscription','ARMember');?></th>
+								<th data-key="arm_coupon_start_date"><?php esc_html_e('Start Date','ARMember');?></th>
+								<th data-key="arm_coupon_expire_date"><?php esc_html_e('Expire Date','ARMember');?></th>
+								<th data-key="arm_coupon_used"><?php esc_html_e('Used','ARMember');?></th>
+								<th data-key="arm_coupon_allowed_users"><?php esc_html_e('Allowed Uses','ARMember');?></th>
+								<th data-key="arm_coupon_subscription"><?php esc_html_e('Subscription','ARMember');?></th>
 								<th class="armGridActionTD"></th>
 							</tr>
 						</thead>
@@ -322,7 +431,7 @@ function ChangeID(id) {
 					<input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
 					<input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
 					<input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching coupons found','ARMember');?>"/>
-					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('There is no any coupon found.','ARMember');?>"/>
+					<input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No coupon found.','ARMember');?>"/>
 					<input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
 					<input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
 					<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -344,7 +453,7 @@ function ChangeID(id) {
 								<?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
 								<input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>
 					            <?php
-					            $period_type = 'daterange';
+					            $period_type = 'unlimited';
 					            $c_discount='';
 						        $c_sdate='';
 						        $c_edate='';
@@ -354,7 +463,7 @@ function ChangeID(id) {
 					            $coupon_status = 1;
 					            $c_allow_trial = 0;
 					            $c_coupon_on_each_subscriptions = 0;
-					            $c_type = 'fixed';
+					            $c_type = 'percentage';
 					            $edit_mode = false;
 					            $sdate_status = '';
 					            $c_subs = array();
@@ -428,7 +537,7 @@ function ChangeID(id) {
                     </div>
                     <div class="arm_submit_btn_container">
 							<input type="hidden" name="op_type" id="form_type" value="bulk_add" />
-                            <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore?>" id="arm_loader_img_coupon_field" class="arm_loader_img arm_submit_btn_loader" style=" display: none;" width="20" height="20" />
+                            <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/arm_loader.gif'; //phpcs:ignore ?>" id="arm_loader_img_coupon_field" class="arm_loader_img arm_submit_btn_loader" style=" display: none;" width="20" height="20" />
                             <button class="arm_cancel_btn arm_bulk_coupon_fields_close_btn" type="button"><?php esc_html_e('Cancel', 'ARMember'); ?></button>
                             <button class="arm_save_btn" id="arm_coupon_operation" type="submit"><?php esc_html_e('Save', 'ARMember') ?></button>
                     </div>
@@ -454,7 +563,7 @@ function ChangeID(id) {
 	</div>
 
 <div class="arm_members_list_detail_popup popup_wrapper arm_members_list_detail_popup_wrapper">
-	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+	<div class="arm_loading_grid" id="arm_loading_grid_members" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
     <div class="popup_wrapper_inner" style="overflow: hidden;">
 		<div class="popup_header page_title">
             <span class="popup_close_btn arm_popup_close_btn arm_members_list_detail_close_btn arm_right_8_pct"></span>
@@ -478,7 +587,7 @@ function ChangeID(id) {
             <input type="hidden" name="to_grid" id="to_grid" value="<?php esc_html_e('to','ARMember');?>"/>
             <input type="hidden" name="of_grid" id="of_grid" value="<?php esc_html_e('of','ARMember');?>"/>
             <input type="hidden" name="no_match_record_grid" id="no_match_record_grid" value="<?php esc_html_e('No matching members found','ARMember');?>"/>
-            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('There is no any member found.','ARMember');?>"/>
+            <input type="hidden" name="no_record_grid" id="no_record_grid" value="<?php esc_html_e('No member found.','ARMember');?>"/>
             <input type="hidden" name="filter_grid" id="filter_grid" value="<?php esc_html_e('filtered from','ARMember');?>"/>
             <input type="hidden" name="totalwd_grid" id="totalwd_grid" value="<?php esc_html_e('total','ARMember');?>"/>
             <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
@@ -489,14 +598,14 @@ function ChangeID(id) {
 </div>
 
 <script type="text/javascript">
-    __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore?>';
-    __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing 0 to 0 of 0 members','ARMember')); //phpcs:ignore?>';
-    __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore?>';
-    __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore?>';
-    __ARM_members = '<?php echo addslashes(esc_html__('members','ARMember')); //phpcs:ignore?>';
-    __ARM_Show = '<?php echo addslashes(esc_html__('Members per page','ARMember')); //phpcs:ignore?>';
-    __ARM_NO_FOUNT = '<?php echo addslashes(esc_html__('No any coupon found.','ARMember')); //phpcs:ignore?>';
-    __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching coupon found.','ARMember')); //phpcs:ignore?>';
+    __ARM_Showing = '<?php echo addslashes(esc_html__('Showing','ARMember')); //phpcs:ignore ?>';
+    __ARM_Showing_empty = '<?php echo addslashes(esc_html__('Showing 0 to 0 of 0 members','ARMember')); //phpcs:ignore ?>';
+    __ARM_to = '<?php echo addslashes(esc_html__('to','ARMember')); //phpcs:ignore ?>';
+    __ARM_of = '<?php echo addslashes(esc_html__('of','ARMember')); //phpcs:ignore ?>';
+    __ARM_members = '<?php echo addslashes(esc_html__('members','ARMember')); //phpcs:ignore ?>';
+    __ARM_Show = '<?php echo addslashes(esc_html__('Members per page','ARMember')); //phpcs:ignore ?>';
+    __ARM_NO_FOUNT = '<?php echo addslashes(esc_html__('No coupons found.','ARMember')); //phpcs:ignore ?>';
+    __ARM_NO_MATCHING = '<?php echo addslashes(esc_html__('No matching coupon found.','ARMember')); //phpcs:ignore ?>';
 </script>
 
 <?php require_once(MEMBERSHIPLITE_VIEWS_DIR.'/arm_view_member_details.php')?>

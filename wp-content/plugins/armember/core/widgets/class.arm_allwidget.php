@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 /* start userbadge widget*/
 if (!class_exists('arm_userbadge_widget')) {
 	class arm_userbadge_widget extends WP_Widget {
@@ -56,8 +57,8 @@ if (!class_exists('arm_userbadge_widget')) {
 		public function update ($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title']   = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
-			$instance['arm_user_id'] = !empty($new_instance['arm_user_id']) ? strip_tags($new_instance['arm_user_id']) : '';
+			$instance['arm_title']   = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
+			$instance['arm_user_id'] = !empty($new_instance['arm_user_id']) ? strip_tags($new_instance['arm_user_id']) : ''; //phpcs:ignore
 			return $instance;
 		}
 
@@ -152,7 +153,7 @@ if (!class_exists('arm_plan_info_widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_plan_id'] = !empty($new_instance['arm_plan_id']) ? $new_instance['arm_plan_id'] : '';
 			$instance['arm_plan_info'] = !empty($new_instance['arm_plan_info']) ? $new_instance['arm_plan_info'] : '';
 			return $instance;
@@ -257,7 +258,7 @@ if (!class_exists('ARMUserInfoWidget')) {
 		public function update($new_instance,$old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_info_type'] = !empty($new_instance['arm_info_type']) ? $new_instance['arm_info_type'] : '';
 			$instance['arm_meta_field'] = !empty($new_instance['arm_meta_field']) ? $new_instance['arm_meta_field'] : '';
 			return $instance;
@@ -389,13 +390,13 @@ if (!class_exists('ARM_Logout_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_link_type'] = !empty($new_instance['arm_link_type']) ? $new_instance['arm_link_type'] : '';
 			$instance['arm_link_text'] = !empty($new_instance['arm_link_text']) ? $new_instance['arm_link_text'] : '';
-			$instance['arm_redirect_link'] = !empty($new_instance['arm_redirect_link']) ? strip_tags($new_instance['arm_redirect_link']) : '';
+			$instance['arm_redirect_link'] = !empty($new_instance['arm_redirect_link']) ? strip_tags($new_instance['arm_redirect_link']) : ''; //phpcs:ignore
 			$instance['arm_dis_info'] = !empty($new_instance['arm_dis_info']) ? $new_instance['arm_dis_info'] : '';
-			$instance['arm_link_css'] = !empty($new_instance['arm_link_css']) ? strip_tags($new_instance['arm_link_css']) : '';
-			$instance['arm_link_hover_css'] = !empty($new_instance['arm_link_hover_css']) ? strip_tags($new_instance['arm_link_hover_css']) : '';
+			$instance['arm_link_css'] = !empty($new_instance['arm_link_css']) ? strip_tags($new_instance['arm_link_css']) : ''; //phpcs:ignore
+			$instance['arm_link_hover_css'] = !empty($new_instance['arm_link_hover_css']) ? strip_tags($new_instance['arm_link_hover_css']) : ''; //phpcs:ignore
 			return $instance;
 		}
 	}
@@ -582,7 +583,7 @@ if (!class_exists('ARM_Social_Login_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_social_network'] = !empty($new_instance['arm_social_network']) ? $new_instance['arm_social_network'] : '';
 			$instance['arm_network_icon'] = !empty($new_instance['arm_network_icon']) ? $new_instance['arm_network_icon'] : '';
 			return $instance;
@@ -786,7 +787,7 @@ if (!class_exists('ARM_User_Profile_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_profile_fields'] = !empty($new_instance['arm_profile_fields']) ? $new_instance['arm_profile_fields'] : '';
 			$instance['arm_profile_fields_label'] = !empty($new_instance['arm_profile_fields_label']) ? $new_instance['arm_profile_fields_label'] : '';
 			$instance['arm_social_fields'] = !empty($new_instance['arm_social_fields']) ? $new_instance['arm_social_fields'] : '';
@@ -869,7 +870,7 @@ if (!class_exists('ARM_User_Account_Close_Widget')) {
 				</p>
 
 				<p>
-					<label for="<?php echo esc_attr( $this->get_field_id('arm_css') ); ?>"><?php esc_html_e("Custom Css", "ARMember"); ?></label>
+					<label for="<?php echo esc_attr( $this->get_field_id('arm_css') ); ?>"><?php esc_html_e("Custom CSS", "ARMember"); ?></label>
 					<textarea class="widefat" name="<?php echo esc_attr( $this->get_field_name('arm_css') ); ?>" id="<?php echo esc_attr( $this->get_field_id('arm_css') ); ?>"><?php echo esc_attr($arm_css); ?></textarea>
 					<span>e.g. .classname { color: #ffffff;}</span>
 				</p>
@@ -879,9 +880,9 @@ if (!class_exists('ARM_User_Account_Close_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_login_form'] = !empty($new_instance['arm_login_form']) ? $new_instance['arm_login_form'] : '';
-			$instance['arm_css'] = !empty($new_instance['arm_css']) ? strip_tags($new_instance['arm_css']) : '';
+			$instance['arm_css'] = !empty($new_instance['arm_css']) ? strip_tags($new_instance['arm_css']) : ''; //phpcs:ignore
 			return $instance;
 		}
 	}
@@ -923,7 +924,7 @@ if (!class_exists('ARM_Payment_Transaction_Widget')) {
 			$arm_invoice_css = isset($instance['arm_invoice_css']) && !empty($instance['arm_invoice_css']) ? $instance['arm_invoice_css'] : '';
 			$arm_invoice_hover_css = isset($instance['arm_invoice_hover_css']) && !empty($instance['arm_invoice_hover_css']) ? $instance['arm_invoice_hover_css'] : '';
 			$arm_per_page = isset($instance['arm_per_page']) && !empty($instance['arm_per_page']) ? $instance['arm_per_page'] : '5';
-			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("There is no any Transactions found", "ARMember");
+			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("No transactions found.", "ARMember");
 
 			if (empty($arm_transaction_fields) || empty($arm_transaction_fields_label)) return;
 
@@ -958,7 +959,7 @@ if (!class_exists('ARM_Payment_Transaction_Widget')) {
 			$arm_invoice_hover_css = isset($instance['arm_invoice_hover_css']) && !empty($instance['arm_invoice_hover_css']) ? $instance['arm_invoice_hover_css'] : '';
 			// $title = isset($instance['title']) && !empty($instance['title']) ? $instance['title'] : '';
 			$arm_per_page = isset($instance['arm_per_page']) && !empty($instance['arm_per_page']) ? $instance['arm_per_page'] : '5';
-			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("There is no any Transactions found", "ARMember");
+			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("No transactions found.", "ARMember");
 
 
 			$transaction_id = isset($arm_transaction_fields_label['transaction_id']) && !empty($arm_transaction_fields_label['transaction_id']) ? $arm_transaction_fields_label['transaction_id'] : esc_html__("Transaction ID", "ARMember");
@@ -1108,7 +1109,7 @@ if (!class_exists('ARM_Payment_Transaction_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : "";
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ""; //phpcs:ignore
 			$instance['arm_transaction_fields'] = !empty($new_instance['arm_transaction_fields']) ? $new_instance['arm_transaction_fields'] : '';
 			$instance['arm_transaction_fields_label'] = !empty($new_instance['arm_transaction_fields_label']) ? $new_instance['arm_transaction_fields_label'] : '';
 			$instance['arm_dis_invoice_btn'] = !empty($new_instance['arm_dis_invoice_btn']) ? $new_instance['arm_dis_invoice_btn'] : '';
@@ -1171,7 +1172,7 @@ if (!class_exists('ARM_User_Current_Membership_Widget')) {
 			$arm_update_hover_css = isset($instance['arm_update_hover_css']) && !empty($instance['arm_update_hover_css']) ? $instance['arm_update_hover_css'] : '';
 			
 			$arm_trial_active_label = isset($instance['arm_trial_active_label']) && !empty($instance['arm_trial_active_label']) ? $instance['arm_trial_active_label'] : esc_html__("trial active", "ARMember");
-			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("There is no membership found.", "ARMember");
+			$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("No memberships found.", "ARMember");
 
 			$arm_membership_fields = isset($instance['arm_membership_fields']) && !empty($instance['arm_membership_fields']) ? $instance['arm_membership_fields'] : array();
 			$arm_membership_fields_label = isset($instance['arm_membership_fields_label']) && !empty($instance['arm_membership_fields_label']) ? $instance['arm_membership_fields_label'] : array();
@@ -1203,7 +1204,7 @@ if (!class_exists('ARM_User_Current_Membership_Widget')) {
 			global $wpdb, $ARMember;
 			$setups = $wpdb->get_results("SELECT `arm_setup_id`, `arm_setup_name` FROM `".$ARMember->tbl_arm_membership_setup."` ");//phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
 			if (empty($setups)) {
-				esc_html_e("No any Configure Plan + Signup form founds. Please add this from ARMember > Configure Plan + Signup Page", "ARMember");
+				esc_html_e("No Configure Plan + Signup form founds. Please add this from ARMember > Configure Plan + Signup Page", "ARMember");
 			} else {
 				$arm_title = isset($instance['arm_title']) && !empty($instance['arm_title']) ? $instance['arm_title'] : esc_html__("Current Membership", "ARMember");
 				$arm_setup = isset($instance['arm_setup']) && !empty($instance['arm_setup']) ? $instance['arm_setup'] : '';
@@ -1226,7 +1227,7 @@ if (!class_exists('ARM_User_Current_Membership_Widget')) {
 				$arm_update_hover_css = isset($instance['arm_update_hover_css']) && !empty($instance['arm_update_hover_css']) ? $instance['arm_update_hover_css'] : '';
 				
 				$arm_trial_active_label = isset($instance['arm_trial_active_label']) && !empty($instance['arm_trial_active_label']) ? $instance['arm_trial_active_label'] : esc_html__("trial active", "ARMember");
-				$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("There is no membership found.", "ARMember");
+				$arm_no_record_msg = isset($instance['arm_no_record_msg']) && !empty($instance['arm_no_record_msg']) ? $instance['arm_no_record_msg'] : esc_html__("No memberships found.", "ARMember");
 
 				$arm_membership_fields = isset($instance['arm_membership_fields']) && !empty($instance['arm_membership_fields']) ? $instance['arm_membership_fields'] : array('current_membership_no','current_membership_is','current_membership_recurring_profile','current_membership_started_on','current_membership_expired_on','current_membership_next_billing_date','action_button');
 				$arm_membership_fields_label = isset($instance['arm_membership_fields_label']) && !empty($instance['arm_membership_fields_label']) ? $instance['arm_membership_fields_label'] : array();
@@ -1268,7 +1269,7 @@ if (!class_exists('ARM_User_Current_Membership_Widget')) {
 					<label for="<?php echo esc_attr( $this->get_field_id("arm_setup") ); ?>"><?php esc_html_e("Select Setup", "ARMember"); ?></label>
 					<select name="<?php echo esc_attr( $this->get_field_name("arm_setup") ); ?>" id="<?php echo esc_attr( $this->get_field_id("arm_setup") ); ?>" class="widefat">
 						<?php foreach ($setups as $setup) { ?>
-							<option value="<?php echo intval($setup->arm_setup_id); ?>" <?php echo $setup->arm_setup_id == $arm_setup ? "selected='selected'" : ""; ?> ><?php echo esc_html(stripslashes($setup->arm_setup_name)); ?></option>
+							<option value="<?php echo intval($setup->arm_setup_id); ?>" <?php echo $setup->arm_setup_id == $arm_setup ? "selected='selected'" : ""; ?> ><?php echo esc_html(wp_unslash($setup->arm_setup_name)); ?></option>
 						<?php } ?>
 					</select>
 				</p>
@@ -1397,7 +1398,7 @@ if (!class_exists('ARM_User_Current_Membership_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : "";
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ""; //phpcs:ignore
 			$instance['arm_setup'] = !empty($new_instance['arm_setup']) ? $new_instance['arm_setup'] : "";
 			$instance['arm_membership_fields'] = !empty($new_instance['arm_membership_fields']) ? $new_instance['arm_membership_fields'] : "";
 			$instance['arm_membership_fields_label'] = !empty($new_instance['arm_membership_fields_label']) ? $new_instance['arm_membership_fields_label'] : "";
@@ -1451,7 +1452,7 @@ if (!class_exists('ARM_Drip_Content_Widget')) {
 			global $pagenow;
 
 		    if ( 'widgets.php' === $pagenow ) {
-		        wp_enqueue_script('arm-widget-script', MEMBERSHIP_URL.'/js/arm_widgets_js.js', array( 'jquery' ), false, true );
+		        wp_enqueue_script('arm-widget-script', MEMBERSHIP_URL.'/js/arm_widgets_js.js', array( 'jquery' ), false, true ); //phpcs:ignore
 		    }
 		}
 
@@ -1484,7 +1485,7 @@ if (!class_exists('ARM_Drip_Content_Widget')) {
 			global $arm_drip_rules, $arm_subscription_plans;
 			$customDripRules = $arm_drip_rules->arm_get_custom_drip_rules();
 			if (empty($customDripRules)) { ?>
-				<p><?php esc_html_e("There is no any custom content drip rule found. Please add Drip Content rules from ARMember > Drip Content", "ARMember");?> </p>
+				<p><?php esc_html_e("There is no custom content drip rule found. Please add Drip Content rules from ARMember > Drip Content", "ARMember");?> </p>
 			<?php } else {
 				$arm_title = isset($instance['arm_title']) && !empty($instance['arm_title']) ? $instance['arm_title'] : "";
 				$arm_drip_rule = isset($instance['arm_drip_rule']) && !empty($instance['arm_drip_rule']) ? $instance['arm_drip_rule'] : '';
@@ -1595,7 +1596,7 @@ if (!class_exists('ARM_Drip_Content_Widget')) {
 		public function update($new_instance, $old_instance)
 		{
 			$instance = array();
-			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : '';
+			$instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ''; //phpcs:ignore
 			$instance['arm_drip_rule'] = !empty($new_instance['arm_drip_rule']) ? $new_instance['arm_drip_rule'] : '';
 			$instance['arm_drip_content'] = !empty($new_instance['arm_drip_content']) ? $new_instance['arm_drip_content'] : '';
 			return $instance;
@@ -1665,7 +1666,7 @@ if (!class_exists('ARM_User_Private_Content_Widget')) {
         public function update($new_instance, $old_instance)
         {
             $instance = array();
-            $instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : "";
+            $instance['arm_title'] = !empty($new_instance['arm_title']) ? strip_tags($new_instance['arm_title']) : ""; //phpcs:ignore
             return $instance;
         }
     }

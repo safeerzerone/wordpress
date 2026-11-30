@@ -1,5 +1,7 @@
 <?php
 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 $arm_geoip_file = MEMBERSHIP_LIBRARY_DIR.'/geoip/autoload.php';
 if( file_exists($arm_geoip_file) ){
     include $arm_geoip_file; //phpcs:ignore
@@ -32,6 +34,9 @@ if (!class_exists('ARMember')) {
     var $tbl_arm_login_history;
     var $tbl_arm_debug_payment_log;
     var $tbl_arm_debug_general_log;
+    var $tbl_arm_members_plan_detail;
+    var $tbl_arm_subscriptions;
+    var $tbl_arm_subscriptions_meta;
 
 
     function __construct() {
@@ -60,6 +65,9 @@ if (!class_exists('ARMember')) {
             'tbl_arm_login_history' => $wpdb->prefix . 'arm_login_history',
             'tbl_arm_debug_payment_log' => $wpdb->prefix . 'arm_debug_payment_log',
             'tbl_arm_debug_general_log' => $wpdb->prefix . 'arm_debug_general_log',
+            'tbl_arm_members_plan_detail' => $wpdb->prefix . 'arm_members_plan_detail',
+            'tbl_arm_subscriptions' => $wpdb->prefix . 'arm_subscriptions',
+            'tbl_arm_subscriptions_meta' => $wpdb->prefix . 'arm_subscriptions_meta',
         );
         /* Set Database Table Variables. */
         foreach ($arm_db_tables as $key => $table) {
@@ -162,11 +170,36 @@ if (!class_exists('ARMember')) {
 
         add_action('wp_ajax_arm_armemberactivatelicense',array($this, 'arm_armember_package_update'),10);
 
-        $ARMemberAllowedHTMLTagsArray = $this->armember_allowed_html_tags();
-
         add_filter( 'arm_alert_message_pro', array($this,'arm_alert_message_pro_func'), 10, 1 );
 
         add_action( 'wp_ajax_armember_dismiss_licence_notice',array($this,'armember_dismiss_licence_notice_func'));
+
+        add_filter('arm_is_member_panel_tab_allowed',array($this,'arm_is_member_panel_tab_allowed_func'), 10, 2);
+    }
+
+    function arm_is_member_panel_tab_allowed_func($allowed, $tab_id){
+
+        $arm_allowed_tab_ids = ['arm_paid_post','arm_paid_post_transaction','custom'];
+    
+        if (!in_array($tab_id, $arm_allowed_tab_ids)) {
+            return $allowed;
+        }
+    
+        if ($tab_id === 'custom') {
+            return true;
+        }
+    
+        if ($tab_id === 'arm_paid_post' || $tab_id === 'arm_paid_post_transaction') {
+    
+            global $arm_pay_per_post_feature;
+    
+            if (($arm_pay_per_post_feature->isPayPerPostFeature)) {
+                return true;
+            }
+    
+        }
+    
+        return $allowed;
     }
 
     function armember_dismiss_licence_notice_func(){
@@ -214,7 +247,9 @@ if (!class_exists('ARMember')) {
      * Loading plugin text domain
      */
     function arm_load_textdomain() {
-        load_plugin_textdomain('ARMember', false, dirname( plugin_basename( MEMBERSHIP_DIR . '/armember.php' ) ) . '/languages/');
+        global $ARMemberAllowedHTMLTagsArray;
+        
+        load_plugin_textdomain('ARMember', false, dirname( plugin_basename( MEMBERSHIP_DIR . '/armember.php' ) ) . '/languages/'); //phpcs:ignore
 
         global $armPrimaryStatus, $armSecondaryStatus, $arm_widget_effects, $arm_default_user_details_text;
         $armPrimaryStatus = array(
@@ -244,6 +279,8 @@ if (!class_exists('ARMember')) {
 
         $arm_default_user_details_text = esc_html__('Unknown', 'ARMember');
 
+        $ARMemberAllowedHTMLTagsArray = $this->armember_allowed_html_tags(); //function use for global variable allow html tags for plugin
+
     }
 
     function armember_remove_deactivation_links($links){
@@ -263,26 +300,27 @@ if (!class_exists('ARMember')) {
         global $pagenow;
         
         if( 'plugins.php' == $pagenow){
-            wp_register_script( 'armember-dependency', MEMBERSHIP_URL . '/js/arm_admin_dependency.js', array( 'jquery' ), MEMBERSHIP_VERSION );
+            wp_register_script( 'armember-dependency', MEMBERSHIP_URL . '/js/arm_admin_dependency.js', array( 'jquery' ), MEMBERSHIP_VERSION, false);
             wp_enqueue_script( 'armember-dependency' );
         }
 
     }
 
     function arm_reinit_nonce_var_func(){
-        global $ARMember,$arm_capabilities_global;
+        global $ARMember;
 
-        $ARMember->arm_session_start();
-        $form_key    = sanitize_text_field( $_POST['form_key'] ); //phpcs:ignore
-        if ( ! empty( $form_key ) ) {
-            if( !empty($_SESSION['ARM_FILTER_INPUT']) && !empty($_SESSION['ARM_FILTER_INPUT'][ $form_key ]) )
-			{
-                $action = isset($_POST['action']) ? sanitize_text_field( $_POST['action'] ) : ''; //phpcs:ignore
-                if($action == 'arm_reinit_nonce_var'){ //phpcs:ignore
-                    echo json_encode(array( 'nonce' => wp_create_nonce('arm_wp_nonce')));
-                }
-            }
+        nocache_headers();
+        header( 'Cache-Control: no-store, no-cache, must-revalidate, private, max-age=0' );
+
+        $form_key = isset($_POST['form_key']) ? sanitize_text_field( wp_unslash( $_POST['form_key'] ) ) : ''; //phpcs:ignore
+        $action   = isset($_POST['action']) ? sanitize_text_field( wp_unslash( $_POST['action'] ) ) : ''; //phpcs:ignore
+
+        if ( $form_key === '' || $action !== 'arm_reinit_nonce_var' ) {
+            echo json_encode( array( 'error' => 'missing_form_key' ) );
+            die();
         }
+
+        echo json_encode( array( 'nonce' => wp_create_nonce('arm_wp_nonce') ) );
         die();
     }
 
@@ -806,10 +844,10 @@ if (!class_exists('ARMember')) {
 
         $arm_is_dismiss_notice = get_option('arm-stripe-dismiss-admin-notice');
         $arm_allowed_slugs = (array) $this->arm_slugs;
-        if($arm_is_dismiss_notice && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs))
+        if($arm_is_dismiss_notice && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs)) //phpcs:ignore
         {
             $gateway_options = get_option('arm_payment_gateway_settings');
-            $pgoptions = maybe_unserialize($gateway_options);
+            $pgoptions = arm_maybe_unserialize($gateway_options);
             $nonce = wp_create_nonce('arm_wp_nonce');
             if( !empty($pgoptions['stripe']['status']) )
             {
@@ -818,14 +856,14 @@ if (!class_exists('ARMember')) {
         }
 	
         $social_login_feature_admin_notice = get_option('arm-linkedin-openid-admin-notice');
-        if ((!empty($social_login_feature_admin_notice) && $social_login_feature_admin_notice == 1) && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs)) {
+        if ((!empty($social_login_feature_admin_notice) && $social_login_feature_admin_notice == 1) && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs)) { //phpcs:ignore
             $nonce = wp_create_nonce('arm_wp_nonce');
             
             $arm_license_notice .= sprintf( '<div class="%1$s red arm_dismiss_linkedin_openid_admin_notice"><b>'. esc_html__('LinkedIn Sign API method is Deprecated so, please configure new "Sign In with LinkedIn using OpenID" connect to your LinkedIn App -> Select or add App -> Products -> "Sign In with LinkedIn using OpenID" click on "Request Access". For more information, %2$sclick here%3$s.', 'ARMember') .'</b><span class="armember_close_licence_notice_icon" id="armember_linkedin_openid_close_notice_icon" data-nonce="'.esc_attr($nonce).'" data-arm_confirm="'.esc_attr__('Are you sure you have configured Sign In with LinkedIn using OpenID LinkedIn App?', 'ARMember').'" data-type="armember_linkedin_openid" title="' . esc_html__('Dismiss', 'ARMember') . '"></span></div>', esc_attr( $class ), '<a href="https://www.armemberplugin.com/documents/linkedin-signuplogin-integration/" target="_blank">','</a>' ); //phpcs:ignore
         }
 
         $arm_is_dismiss_notice = get_option('arm-google-dismiss-admin-notice');
-        if( ($arm_is_dismiss_notice) && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs))
+        if( ($arm_is_dismiss_notice) && isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs)) //phpcs:ignore
         {
             $nonce = wp_create_nonce('arm_wp_nonce');
             $arm_license_notice .= sprintf("<div class='".esc_attr( $class )." red arm_dismiss_google_social_login_notice'>". esc_html__('Please add','ARMember'). " <b>". esc_html__('Google Secret','ARMember')." </b>".esc_html__('and','ARMember')." <b>".esc_html__('Authorized Redirect URIs','ARMember')." </b>". esc_html__("provided at the General Settings -> Social Connect page at Google Configuration page.", 'ARMember')."<span class='armember_close_licence_notice_icon' id='armember_google_social_login_close_notice_icon' data-nonce='".esc_attr($nonce)."' data-arm_confirm='".esc_attr__('Are you sure you have updated Google Secret and Authorized Redirect URIs at Google Console?', 'ARMember')."' data-type='armember_google_social_login' title='" . esc_html__('Dismiss', 'ARMember') . "'></span></div>"); //phpcs:ignore
@@ -911,7 +949,7 @@ if (!class_exists('ARMember')) {
      */
     function arm_hide_update_notice() {
         global $wp, $wpdb, $arm_errors, $current_user, $ARMember, $pagenow, $arm_slugs;
-        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
+        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
             remove_action('admin_notices', 'update_nag', 3);
             remove_action('network_admin_notices', 'update_nag', 3);
             remove_action('admin_notices', 'maintenance_nag');
@@ -924,31 +962,31 @@ if (!class_exists('ARMember')) {
             add_filter('pre_site_transient_update_themes', array($this, 'arm_remove_core_updates'));
             /* Remove BuddyPress Admin Notices */
             remove_action('bp_admin_init', 'bp_core_activation_notice', 1010);
-            if (!in_array($_REQUEST['page'], array($arm_slugs->manage_forms))) {
+            if (!in_array($_REQUEST['page'], array($arm_slugs->manage_forms))) { //phpcs:ignore
                 add_filter('arm_admin_notice', array($this, 'arm_admin_notices'), 10, 1);
             }
             global $arm_drip_rules, $arm_social_feature, $arm_manage_coupons, $arm_members_badges, $arm_private_content_feature, $arm_pay_per_post_feature;
-            if ($_REQUEST['page'] == $arm_slugs->drip_rules && !$arm_drip_rules->isDripFeature) {
+            if ($_REQUEST['page'] == $arm_slugs->drip_rules && !$arm_drip_rules->isDripFeature) { //phpcs:ignore
                 $armAddonsLink = admin_url('admin.php?page=' . $arm_slugs->feature_settings.'&arm_activate_drip_feature=1');
                 wp_safe_redirect( $armAddonsLink);
                 exit;
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->profiles_directories, $arm_slugs->badges_achievements)) && !$arm_social_feature->isSocialFeature) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->profiles_directories, $arm_slugs->badges_achievements)) && !$arm_social_feature->isSocialFeature) { //phpcs:ignore
                 $armAddonsLink = admin_url('admin.php?page=' . $arm_slugs->feature_settings.'&arm_activate_social_feature=1');
                 wp_safe_redirect( $armAddonsLink);
                 exit;
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->private_content)) && !$arm_private_content_feature->isPrivateContentFeature) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->private_content)) && !$arm_private_content_feature->isPrivateContentFeature) { //phpcs:ignore
                 $armAddonsLink = admin_url('admin.php?page=' . $arm_slugs->feature_settings.'&arm_activate_private_content_feature=1');
                 wp_safe_redirect( $armAddonsLink);
                 exit;
             }
-            if ($_REQUEST['page'] == $arm_slugs->coupon_management && !$arm_manage_coupons->isCouponFeature) {
+            if ($_REQUEST['page'] == $arm_slugs->coupon_management && !$arm_manage_coupons->isCouponFeature) { //phpcs:ignore
                 $armAddonsLink = admin_url('admin.php?page=' . $arm_slugs->feature_settings.'&arm_activate_coupon_feature=1');
                 wp_safe_redirect( $armAddonsLink);
                 exit;
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->pay_per_post)) && !$arm_pay_per_post_feature->isPayPerPostFeature) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->pay_per_post)) && !$arm_pay_per_post_feature->isPayPerPostFeature) { //phpcs:ignore
                 $armAddonsLink = admin_url('admin.php?page=' . $arm_slugs->feature_settings.'&arm_activate_pay_per_pst_feature=1');
                 wp_safe_redirect( $armAddonsLink);
                 exit;
@@ -978,12 +1016,12 @@ if (!class_exists('ARMember')) {
         if(!empty($arm_global_settings->global_settings['enable_crop'])) {
             if (!function_exists('gd_info')) {
                 $notice_html .= '<div class="armember_notice_warning red">';
-                $notice_html .= esc_html__("ARMember requires PHP GD Extension module at the server. And it seems that it's not installed or activated. Please contact your hosting provider for the same.", "ARMember");
+                $notice_html .= esc_html__("ARMember requires the PHP GD extension, which is not installed or activated. Please contact your hosting provider.", "ARMember");
                 $notice_html .= '</div>';
             }
             if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON) {
-                $notice_html .= '<div class="armember_notice_warning red">';
-                $notice_html .= esc_html__("ARMember Plugin recommends to keep enable WordPress Cron (Scheduler) so if you have disabled Cron using DISABLE_WP_CRON from WordPress Config file or thrid party plugin(s) then, kindly enable WordPress CRON in order to work ARMember properly.", "ARMember");
+                $notice_html .= '<div class="armember_notice_warning red arm_notice_disable_wp_cron">';
+                $notice_html .= esc_html__("ARMember requires WordPress Cron (Scheduler) to function properly. If it is disabled via DISABLE_WP_CRON or a third-party plugin, please enable it.", "ARMember");
                 $notice_html .= '</div>';
             }
         }
@@ -1083,11 +1121,6 @@ if (!class_exists('ARMember')) {
         if(isset($_SESSION['arm_optins_sync_users'])) { unset($_SESSION['arm_optins_sync_users']); }
         if(isset($_SESSION['arm_optins_total_users'])) { unset($_SESSION['arm_optins_total_users']); }
 
-        if($arm_action!="change-password")
-		{
-			if(isset($_SESSION['ARM_FILTER_INPUT'])) { unset($_SESSION['ARM_FILTER_INPUT']); };
-			if(isset($_SESSION['ARM_VALIDATE_SCRIPT'])) { unset($_SESSION['ARM_VALIDATE_SCRIPT']); }
-		}
     }
 
    
@@ -1193,8 +1226,125 @@ if (!class_exists('ARMember')) {
                 $arm_license_notice .= '';
             }    
         }
+        
+        $is_arm_licence_expire = ( true == $this->arm_check_licence_expiry() ) ? true : false ;
+        
+        if($is_arm_licence_expire){
+            $arm_purchased_pkg_key = get_option('arm_pkg_key');
+            $arm_purchased_pkg = get_option('arm_pkg');
+
+            $arm_pkg_renew_link =  ARMADDON_STORE_URL . "checkout/?edd_license_key=" . esc_html($arm_purchased_pkg_key) . "&edd_action=add_to_cart&price_id=0&utm_source=PluginRenew&utm_medium=TopBarNotice&download_id=" . esc_html($arm_purchased_pkg) ."&nocache=true";
+
+            $arm_license_notice .= "<div class='armember_notice_warning red'>" . sprintf( esc_html__('Your license has expired. Renew now to stay up to date with the latest ARMember features, dedicated support and security updates. %s', 'ARMember'), "<a href='" . esc_url($arm_pkg_renew_link) . "' target='_blank' rel='noopener noreferrer'>" . esc_html__('Click to Renew', 'ARMember') . "</a>" ) . "</div>";
+        }
+
         return $arm_license_notice;
-    }   
+    }
+    
+    function arm_check_licence_expiry() {
+
+        global $wp_version, $armember_check_plugin_copy, $check_sorting, $arm_members_activity;
+
+        $setact = (int)$arm_members_activity->$check_sorting();
+
+        if( $setact != 1 ){
+            return false;
+        }
+
+        $arm_week_in_second = 60 * 60 * 24 * 7;
+
+        $arm_pkg_expiry_detais = get_transient( 'arm_pkg_expiry_detais' );
+
+        if ( false !== $arm_pkg_expiry_detais ) {
+            return $arm_pkg_expiry_detais;
+        }
+
+        $purchase_info = get_option( 'arm_pkg_data_actvte_respnc', '' );
+        $get_purchased_info = json_decode( $purchase_info, true );
+
+        if ( ! is_array( $get_purchased_info ) ) {
+            return false;
+        }
+
+        $expiry_date = ! empty( $get_purchased_info['expires'] ) ? strtotime( $get_purchased_info['expires'] ) : false;
+
+        if ( false === $expiry_date && $get_purchased_info['expires'] != 'lifetime' && !empty($get_purchased_info['expires'] ) ) {
+            return false;
+        }
+
+        $license_expiry = $get_purchased_info['expires'];
+
+        if ( ! empty( $armember_check_plugin_copy ) ) {
+
+            $posted_arm_pkg_key = get_option( 'arm_pkg_key' );
+
+            $headers = array(
+                'user-agent' => isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '',
+            );
+
+            $api_params = array(
+                'edd_action' => 'check_license',
+                'license'    => $posted_arm_pkg_key,
+            );
+
+            $response = wp_remote_post(
+                ARMADDON_STORE_URL,
+                array(
+                    'timeout' => 15,
+                    'body'    => $api_params,
+                    'headers' => $headers,
+                )
+            );
+
+            if ( is_wp_error( $response ) ) {
+                return false;
+            }
+
+            $license_data = json_decode( wp_remote_retrieve_body( $response ), true );
+
+            if ( ! is_array( $license_data ) ) {
+                return false;
+            }
+
+            $get_purchased_info['expires'] = isset( $license_data['expires'] ) ? $license_data['expires'] : '';
+
+            if ($get_purchased_info['expires'] == 'lifetime') {
+                $created_timestamp = strtotime($get_purchased_info['date_created']);
+
+                if ($created_timestamp !== false) {
+                    $get_purchased_info['expires'] = date( 'Y-m-d H:i:s', strtotime( '+3 years', $created_timestamp ) );
+                }
+            }
+
+            $arm_response_pkg_data = json_encode($get_purchased_info);
+
+            update_option( 'arm_pkg_data_actvte_respnc', $arm_response_pkg_data);
+
+            if ( empty( $get_purchased_info['expires'] ) ) {
+                return false;
+            }
+
+            $updated_expiry_date = strtotime( $get_purchased_info['expires'] );
+
+            if ( false === $updated_expiry_date ) {
+                return false;
+            }
+
+            if ( strtotime( '1970-01-01' ) == strtotime( $get_purchased_info['expires'] ) ) {
+                set_transient( 'arm_pkg_expiry_detais', false, $arm_week_in_second );
+                return false;
+            }
+
+            $is_expired = $updated_expiry_date < strtotime( 'today' );
+
+            set_transient( 'arm_pkg_expiry_detais', $is_expired, $arm_week_in_second );
+
+            return $is_expired;
+        }
+
+        return false;
+    }
+
 
     function armPluginActionLinks($links, $file) {
         global $wp, $wpdb, $ARMember, $arm_slugs;
@@ -1208,7 +1358,7 @@ if (!class_exists('ARMember')) {
 
     function arm_admin_body_class($classes) {
         global $pagenow, $arm_slugs;
-        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
+        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
             $classes .= ' arm_wpadmin_page ';
         }
         return $classes;
@@ -1223,15 +1373,29 @@ if (!class_exists('ARMember')) {
         $arm_is_wizard_complete = get_option('arm_is_wizard_complete');
 
         $place = $this->get_free_menu_position(26.1, 0.3);
-        if (version_compare($GLOBALS['wp_version'], '3.8', '<')) {
-            echo "<style type='text/css'>.toplevel_page_arm_manage_members .wp-menu-image img{margin-top:-4px !important;}.toplevel_page_arm_manage_members .wp-menu-image .wp-menu-name{padding-left:30px !important;;}</style>";
-        }
         if(empty($arm_is_wizard_complete) || $arm_is_wizard_complete == 0)
         {
-            $arm_menu_hook = add_menu_page('ARMember', esc_html__('ARMember', 'ARMember'), 'arm_manage_members', $arm_slugs->arm_setup_wizard, array($this, 'route'), MEMBERSHIPLITE_IMAGES_URL . '/armember_menu_icon.png', $place);
+            if ( ! defined('MEMBERSHIPLITE_IMAGES_URL') )
+            {
+                $arm_menu_icon_img = MEMBERSHIP_IMAGES_URL;
+            }
+            else{
+                $arm_menu_icon_img = MEMBERSHIPLITE_IMAGES_URL;
+            }
+            
+            $arm_menu_hook = add_menu_page('ARMember', esc_html__('ARMember', 'ARMember'), 'arm_manage_members', $arm_slugs->arm_setup_wizard, array($this, 'route'), $arm_menu_icon_img. '/armember_menu_icon.png', $place);
+
         }
         else{
-            $arm_menu_hook = add_menu_page('ARMember', esc_html__('ARMember', 'ARMember'), 'arm_manage_members', $arm_slugs->main, array($this, 'route'), MEMBERSHIPLITE_IMAGES_URL . '/armember_menu_icon.png', $place);
+            if ( ! defined('MEMBERSHIPLITE_IMAGES_URL') )
+            {
+                $arm_menu_icon_img = MEMBERSHIP_IMAGES_URL;
+            }
+            else{
+                $arm_menu_icon_img = MEMBERSHIPLITE_IMAGES_URL;
+            }
+
+            $arm_menu_hook = add_menu_page('ARMember', esc_html__('ARMember', 'ARMember'), 'arm_manage_members', $arm_slugs->main, array($this, 'route'), $arm_menu_icon_img. '/armember_menu_icon.png', $place);
         }
         $admin_menu_items = array(
             $arm_slugs->manage_members => array(
@@ -1405,7 +1569,7 @@ if (!class_exists('ARMember')) {
         if( $arm_to_update == true && $arm_new_version != '' ){
             if( version_compare($arm_current_version, $arm_new_version, '<') && $arm_new_version == '2.0' ){
                 $url = admin_url('admin.php?page=arm_update_page');
-                if( isset($_REQUEST['page']) && $_REQUEST['page'] != 'arm_update_page' ){
+                if( isset($_REQUEST['page']) && $_REQUEST['page'] != 'arm_update_page' ){ //phpcs:ignore
                     wp_redirect($url);
                 }
             }
@@ -1474,14 +1638,14 @@ if (!class_exists('ARMember')) {
      */
     function route() {
         global $wp, $wpdb, $arm_errors, $ARMember, $arm_slugs, $arm_members_class,$arm_subscription_class, $arm_member_forms, $arm_global_settings;
-        if (isset($_REQUEST['page'])) {
+        if (isset($_REQUEST['page'])) { //phpcs:ignore
             $pageWrapperClass = '';
             if (is_rtl()) {
                 $pageWrapperClass = 'arm_page_rtl';
             }
             echo '<div class="arm_page_wrapper ' . esc_attr($pageWrapperClass) . '" id="arm_page_wrapper">'; //phpcs:ignore
             
-            if($_REQUEST['page']!='arm_general_settings' && $_REQUEST['page']!='arm_manage_license' && $_REQUEST['page']!='arm_setup_wizard'){
+            if($_REQUEST['page']!='arm_general_settings' && $_REQUEST['page']!='arm_manage_license' && $_REQUEST['page']!='arm_setup_wizard'){ //phpcs:ignore
                 $arm_admin_notice = '';
 				$arm_admin_notice = apply_filters('arm_admin_notice',$arm_admin_notice);  //phpcs:ignore
 				if(!empty($arm_admin_notice)){
@@ -1489,7 +1653,7 @@ if (!class_exists('ARMember')) {
 				}
             }
 
-            $requested_page = sanitize_text_field($_REQUEST['page']);
+            $requested_page = sanitize_text_field($_REQUEST['page']); //phpcs:ignore
             do_action('arm_admin_messages', $requested_page);
             switch ($requested_page) {
                 case $arm_slugs->main:
@@ -1565,12 +1729,12 @@ if (!class_exists('ARMember')) {
                     }
                     break;
                 case $arm_slugs->email_notifications:
-                    if ( defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_email_notification.php') && empty($_REQUEST['action'])) {
+                    if ( defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_email_notification.php') && empty($_REQUEST['action'])) { //phpcs:ignore
                         include( MEMBERSHIPLITE_VIEWS_DIR . '/arm_email_notification.php');
                     }
                     else
                     {
-                        if ( defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_email_notification.php') && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'advanced_email') {
+                        if ( defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_email_notification.php') && !empty($_REQUEST['action']) && $_REQUEST['action'] == 'advanced_email') { //phpcs:ignore
                             include( MEMBERSHIP_VIEWS_DIR . '/arm_email_notification.php');
                         }   
                     }
@@ -1610,7 +1774,7 @@ if (!class_exists('ARMember')) {
                     }
                     break;
                 case $arm_slugs->profiles_directories:
-                    if (isset($_GET['action']) && ($_GET['action'] == 'add_profile' || $_GET['action'] == 'edit_profile' || $_GET['action'] == "duplicate_profile") && defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_profile_editor.php')) {
+                    if (isset($_GET['action']) && ($_GET['action'] == 'add_profile' || $_GET['action'] == 'edit_profile' || $_GET['action'] == "duplicate_profile") && defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_profile_editor.php')) { //phpcs:ignore
                         include( MEMBERSHIPLITE_VIEWS_DIR . '/arm_profile_editor.php');
                     } else {
                         if ( defined('MEMBERSHIPLITE_VIEWS_DIR') && file_exists(MEMBERSHIPLITE_VIEWS_DIR . '/arm_profiles_directories.php')) {
@@ -1635,12 +1799,12 @@ if (!class_exists('ARMember')) {
                 case $arm_slugs->report_analytics:
                     
 
-                    if (isset($_GET['action']) && in_array($_GET['action'], array('member_report', 'payment_report', 'pay_per_post_report','coupon_report'))) {
+                    if (isset($_GET['action']) && in_array($_GET['action'], array('member_report', 'payment_report', 'pay_per_post_report','coupon_report'))) { //phpcs:ignore
                       
                         if (file_exists(MEMBERSHIP_VIEWS_DIR . '/arm_report_analytics_summary.php')) {
                           include( MEMBERSHIP_VIEWS_DIR . '/arm_report_analytics_summary.php');
                         }
-                    } else if(isset($_GET['action']) && in_array($_GET['action'], array('login_history'))) {
+                    } else if(isset($_GET['action']) && in_array($_GET['action'], array('login_history'))) { //phpcs:ignore
                         if (file_exists(MEMBERSHIP_VIEWS_DIR . '/arm_report_login_history.php')) {
                             include( MEMBERSHIP_VIEWS_DIR . '/arm_report_login_history.php');
                         }
@@ -1674,6 +1838,11 @@ if (!class_exists('ARMember')) {
     function set_css() {
         global $arm_slugs;
         /* Plugin Style */
+
+        if( !defined('MEMBERSHIPLITE_URL') )
+        {
+            return;
+        }
         
         wp_register_style('arm_admin_common_css', MEMBERSHIP_URL . '/css/arm_admin_common.css', array(), MEMBERSHIP_VERSION);
         wp_register_style('armlite_admin_css', MEMBERSHIPLITE_URL . '/css/arm_admin.css', array(), MEMBERSHIP_VERSION);
@@ -1717,7 +1886,7 @@ if (!class_exists('ARMember')) {
 
         wp_register_style( 'arm_admin_model_css', MEMBERSHIP_URL . '/css/arm_admin_model_css.css', array(), MEMBERSHIP_VERSION );
 
-        $arm_admin_page_name = !empty( $_GET['page'] ) ? sanitize_text_field($_GET['page']) : '';
+        $arm_admin_page_name = !empty( $_GET['page'] ) ? sanitize_text_field($_GET['page']) : ''; //phpcs:ignore
         if( !empty($arm_admin_page_name) && (preg_match('/arm_*/', $arm_admin_page_name) || $arm_admin_page_name=='badges_achievements') ) 
         {
             wp_deregister_style( 'datatables' );
@@ -1729,7 +1898,7 @@ if (!class_exists('ARMember')) {
         /* Add Style for menu icon image. */
         wp_enqueue_style('arm_admin_common_css');
         /* Add CSS file only for plugin pages. */
-        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
+        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
             if(defined('MEMBERSHIPLITE_URL'))
             {
                 wp_enqueue_style('armlite_admin_css');
@@ -1741,11 +1910,11 @@ if (!class_exists('ARMember')) {
             wp_enqueue_style( 'arm_lite_admin_model_css' );
             wp_enqueue_style( 'arm_admin_model_css' );
 
-            if (in_array($_REQUEST['page'], array($arm_slugs->manage_members, $arm_slugs->manage_forms ) ) )
+            if (in_array($_REQUEST['page'], array($arm_slugs->manage_members, $arm_slugs->manage_forms ) ) ) //phpcs:ignore
             {
                 wp_enqueue_style('arm-font-awesome-css');
 
-                if ($_REQUEST['page']==$arm_slugs->manage_forms)
+                if ($_REQUEST['page']==$arm_slugs->manage_forms) //phpcs:ignore
                 {
                     wp_enqueue_style('arm_front_components_base-controls');
                     wp_enqueue_style('arm_front_components_form-style_base');
@@ -1764,33 +1933,33 @@ if (!class_exists('ARMember')) {
             else {
                 wp_enqueue_style('arm-font-awesome-mini-css');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_plans,$arm_slugs->membership_setup, $arm_slugs->manage_subscriptions, $arm_slugs->email_notifications, $arm_slugs->coupon_management, $arm_slugs->badges_achievements, $arm_slugs->drip_rules, $arm_slugs->profiles_directories, $arm_slugs->private_content, $arm_slugs->pay_per_post,$arm_slugs->access_rules,$arm_slugs->transactions))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_plans,$arm_slugs->membership_setup, $arm_slugs->manage_subscriptions, $arm_slugs->email_notifications, $arm_slugs->coupon_management, $arm_slugs->badges_achievements, $arm_slugs->drip_rules, $arm_slugs->profiles_directories, $arm_slugs->private_content, $arm_slugs->pay_per_post,$arm_slugs->access_rules,$arm_slugs->transactions))) { //phpcs:ignore
                 wp_enqueue_style('arm_chosen_selectbox');                
             }
-            if($_REQUEST['page'] == $arm_slugs->membership_setup || ($_REQUEST['page'] == $arm_slugs->general_settings && !empty($_REQUEST['action']) && $_REQUEST['action']=='debug_logs')){
+            if($_REQUEST['page'] == $arm_slugs->membership_setup || ($_REQUEST['page'] == $arm_slugs->general_settings && !empty($_REQUEST['action']) && $_REQUEST['action']=='debug_logs')){ //phpcs:ignore
 				wp_enqueue_style( 'arm_lite_admin_model_css' );
                 
 			}
 			if ( in_array( $_REQUEST['page'], array( $arm_slugs->manage_members,  $arm_slugs->manage_plans, $arm_slugs->arm_setup_wizard,$arm_slugs->email_notifications, $arm_slugs->manage_subscriptions,$arm_slugs->profiles_directories, $arm_slugs->access_rules, $arm_slugs->transactions ) ) ) { //phpcs:ignore
 				wp_enqueue_style( 'arm_lite_admin_model_css' );               
 			}
-            if(in_array($_REQUEST['page'],array($arm_slugs->arm_setup_wizard)))
+            if(in_array($_REQUEST['page'],array($arm_slugs->arm_setup_wizard))) //phpcs:ignore
             {
                 wp_enqueue_style('arm_admin_setup_css');
             }
-            if(in_array($_REQUEST['page'], array($arm_slugs->profiles_directories) ) )
+            if(in_array($_REQUEST['page'], array($arm_slugs->profiles_directories) ) ) //phpcs:ignore
             {
                 wp_enqueue_style('arm_directory_popup');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_subscriptions, $arm_slugs->manage_members, $arm_slugs->coupon_management, $arm_slugs->drip_rules, $arm_slugs->transactions, $arm_slugs->private_content, $arm_slugs->report_analytics, $arm_slugs->pay_per_post))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_subscriptions, $arm_slugs->manage_members, $arm_slugs->coupon_management, $arm_slugs->drip_rules, $arm_slugs->transactions, $arm_slugs->private_content, $arm_slugs->report_analytics, $arm_slugs->pay_per_post))) { //phpcs:ignore
                 wp_enqueue_style('arm_bootstrap_all_css');
-                if( !empty($_GET['action']) && $_GET['action']=='opt_ins_options' )
+                if( !empty($_GET['action']) && $_GET['action']=='opt_ins_options' ) //phpcs:ignore
                 {
                     wp_enqueue_style('arm_membership_optins');
                 }
                 wp_enqueue_style( 'arm_lite_admin_model_css' );               
             }
-            if($_REQUEST['page'] == $arm_slugs->manage_members && (isset($_REQUEST['action']) && $_REQUEST['action'] == 'view_member') && (isset($_REQUEST['view_type']) && $_REQUEST['view_type'] == 'popup')) {
+            if($_REQUEST['page'] == $arm_slugs->manage_members && (isset($_REQUEST['action']) && $_REQUEST['action'] == 'view_member') && (isset($_REQUEST['view_type']) && $_REQUEST['view_type'] == 'popup')) { //phpcs:ignore
                 $inline_style = "html.wp-toolbar { padding-top: 0px !important; }
                 #wpcontent{ margin-left: 0 !important; }
                 #wpadminbar { display: none !important; }
@@ -1798,7 +1967,7 @@ if (!class_exists('ARMember')) {
                 .arm_view_member_wrapper { max-width: inherit !important; }";
                 wp_add_inline_style('arm_admin_css', $inline_style);
             }
-            if(in_array($_REQUEST['page'],array($arm_slugs->arm_growth_plugins)))
+            if(in_array($_REQUEST['page'],array($arm_slugs->arm_growth_plugins))) //phpcs:ignore
             {
                 wp_enqueue_style( 'arm_admin_growth_plugins_css' );
             }
@@ -1819,51 +1988,59 @@ if (!class_exists('ARMember')) {
     function set_js() {
         global $wp, $wpdb, $ARMember, $arm_slugs, $arm_global_settings, $arm_ajaxurl,$is_global_var_loaded;
 
+        if( !defined('MEMBERSHIPLITE_URL') )
+        {
+            return;
+        }
+
         /* Plugin JS */
-        wp_register_script('armlite_admin_js', MEMBERSHIPLITE_URL . '/js/arm_admin.js', array(), MEMBERSHIP_VERSION);
-        wp_register_script('arm_admin_js', MEMBERSHIP_URL . '/js/arm_admin.js', array(), MEMBERSHIP_VERSION);
-        wp_register_script('arm_admin_setup_js', MEMBERSHIP_URL . '/js/arm_admin_setup.js', array(), MEMBERSHIP_VERSION);
+        wp_register_script('armlite_admin_js', MEMBERSHIPLITE_URL . '/js/arm_admin.js', array(), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_admin_js', MEMBERSHIP_URL . '/js/arm_admin.js', array(), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_admin_setup_js', MEMBERSHIP_URL . '/js/arm_admin_setup.js', array(), MEMBERSHIP_VERSION,false);
         if(defined('MEMBERSHIPLITE_URL'))
         {
-            wp_register_script('arm_lite_common_js', MEMBERSHIPLITE_URL . '/js/arm_common.js', array(), MEMBERSHIP_VERSION);
+            wp_register_script('arm_lite_common_js', MEMBERSHIPLITE_URL . '/js/arm_common.js', array(), MEMBERSHIP_VERSION,false);
         }
         wp_deregister_script( 'arm_common_js' );
-        wp_register_script('arm_common_js', MEMBERSHIP_URL . '/js/arm_common.js', array(), MEMBERSHIP_VERSION);
-        wp_register_script('arm_bpopup', MEMBERSHIPLITE_URL . '/js/jquery.bpopup.min.js', array('jquery'), MEMBERSHIP_VERSION);
-        wp_register_script('arm_jeditable', MEMBERSHIPLITE_URL . '/js/jquery.jeditable.mini.js', array(), MEMBERSHIP_VERSION);
+        wp_register_script('arm_common_js', MEMBERSHIP_URL . '/js/arm_common.js', array(), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_bpopup', MEMBERSHIPLITE_URL . '/js/jquery.bpopup.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_jeditable', MEMBERSHIPLITE_URL . '/js/jquery.jeditable.mini.js', array(), MEMBERSHIP_VERSION,false);
         //wp_register_script('arm_icheck-js', MEMBERSHIP_URL . '/js/icheck.js', array('jquery'), MEMBERSHIP_VERSION);
-        wp_register_script('arm_colpick-js', MEMBERSHIPLITE_URL . '/js/colpick.min.js', array('jquery'), MEMBERSHIP_VERSION);
-        wp_register_script('arm_codemirror-js', MEMBERSHIP_URL . '/js/arm_codemirror.js', array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_colpick-js', MEMBERSHIPLITE_URL . '/js/colpick.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_codemirror-js', MEMBERSHIP_URL . '/js/arm_codemirror.js', array('jquery'), MEMBERSHIP_VERSION,false);
         /* Tooltip JS */
-        wp_register_script('arm_tipso', MEMBERSHIPLITE_URL . '/js/tipso.min.js', array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_tipso', MEMBERSHIPLITE_URL . '/js/tipso.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
         /* Form Validation */
-        wp_register_script('arm_validate', MEMBERSHIPLITE_URL . '/js/jquery.validate.min.js', array('jquery'), MEMBERSHIP_VERSION);
-        wp_register_script('arm_tojson', MEMBERSHIPLITE_URL . '/js/jquery.json.js', array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_validate', MEMBERSHIPLITE_URL . '/js/jquery.validate.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_tojson', MEMBERSHIPLITE_URL . '/js/jquery.json.js', array('jquery'), MEMBERSHIP_VERSION,false);
         /* For chosen select box */
-        wp_register_script('arm_chosen_jq_min', MEMBERSHIPLITE_URL . '/js/chosen.jquery.min.js', array(), MEMBERSHIP_VERSION);
+        wp_register_script('arm_chosen_jq_min', MEMBERSHIPLITE_URL . '/js/chosen.jquery.min.js', array(), MEMBERSHIP_VERSION,false);
         /* File Upload JS */
-        wp_register_script('arm_filedrag_import_user_js', MEMBERSHIPLITE_URL . '/js/filedrag/filedrag_import_user.js', array(), MEMBERSHIP_VERSION);
+        wp_register_script('arm_filedrag_import_user_js', MEMBERSHIPLITE_URL . '/js/filedrag/filedrag_import_user.js', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_script('arm_file_upload_js',MEMBERSHIP_URL . '/js/arm_file_upload_js.js',array('jquery'), MEMBERSHIP_VERSION);
-        wp_register_script('arm_admin_file_upload_js',MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js',array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_file_upload_js',MEMBERSHIP_URL . '/js/arm_file_upload_js.js',array('jquery'), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_admin_file_upload_js',MEMBERSHIP_URL . '/js/arm_admin_file_upload_js.js',array('jquery'), MEMBERSHIP_VERSION,false);
        
         /* For bootstrap datetime picker js */
-        wp_register_script('arm_bootstrap_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap.min.js', array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_bootstrap_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
         
-        wp_register_script('arm_bootstrap_datepicker_with_locale', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap-datetimepicker-with-locale.js', array('jquery'), MEMBERSHIP_VERSION);
+        wp_register_script('arm_bootstrap_datepicker_with_locale', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap-datetimepicker-with-locale.js', array('jquery'), MEMBERSHIP_VERSION,false);
 
-        wp_register_script('arm_highchart', MEMBERSHIP_URL . '/js/highcharts.js', array(), MEMBERSHIP_VERSION);
-        wp_register_script('arm_admin_chart', MEMBERSHIP_URL . '/js/arm_admin_chart.js', array(), MEMBERSHIP_VERSION);
-        wp_register_script('arm_membership_optins', MEMBERSHIP_URL . '/js/arm_membership_optins.js', array(), MEMBERSHIP_VERSION);
+        wp_register_script('arm_highchart', MEMBERSHIP_URL . '/js/highcharts.js', array(), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_admin_chart', MEMBERSHIP_URL . '/js/arm_admin_chart.js', array(), MEMBERSHIP_VERSION,false);
+        wp_register_script('arm_membership_optins', MEMBERSHIP_URL . '/js/arm_membership_optins.js', array(), MEMBERSHIP_VERSION,false);
 
+        
         if(defined('MEMBERSHIPLITE_URL'))
         {
+            wp_register_script('arm_directory_templates_js', MEMBERSHIPLITE_URL . '/js/arm_directory_templates.js', array('jquery'), MEMBERSHIP_VERSION,false);
+
             wp_register_script( 'arm_lite_admin_model_js', MEMBERSHIPLITE_URL . '/js/arm_admin_model_js.js', array(), MEMBERSHIP_VERSION ); //phpcs:ignore
         }
         wp_register_script( 'arm_admin_model_js', MEMBERSHIP_URL . '/js/arm_admin_model_js.js', array(), MEMBERSHIP_VERSION ); //phpcs:ignore
 
 
-        $arm_admin_page_name = !empty( $_GET['page'] ) ? sanitize_text_field($_GET['page']) : '';
+        $arm_admin_page_name = !empty( $_GET['page'] ) ? sanitize_text_field($_GET['page']) : ''; //phpcs:ignore
         if( !empty($arm_admin_page_name) && (preg_match('/arm_*/', $arm_admin_page_name) || $arm_admin_page_name=='badges_achievements') ) 
         {
             wp_deregister_script('datatables');
@@ -1878,13 +2055,13 @@ if (!class_exists('ARMember')) {
             wp_deregister_script('fourbutton');
             wp_dequeue_script( 'fourbutton' );
 
-            wp_register_script('datatables', MEMBERSHIPLITE_URL . '/datatables/media/js/datatables.js', array(), MEMBERSHIP_VERSION);
-            wp_register_script('buttons-colvis', MEMBERSHIPLITE_URL . '/datatables/media/js/buttons.colVis.js', array(), MEMBERSHIP_VERSION);
-            wp_register_script('fixedcolumns', MEMBERSHIPLITE_URL . '/datatables/media/js/FixedColumns.js', array(), MEMBERSHIP_VERSION);
-            wp_register_script('fourbutton', MEMBERSHIPLITE_URL . '/datatables/media/js/four_button.js', array(), MEMBERSHIP_VERSION);
+            wp_register_script('datatables', MEMBERSHIPLITE_URL . '/datatables/media/js/datatables.js', array(), MEMBERSHIP_VERSION,false);
+            wp_register_script('buttons-colvis', MEMBERSHIPLITE_URL . '/datatables/media/js/buttons.colVis.js', array(), MEMBERSHIP_VERSION,false);
+            wp_register_script('fixedcolumns', MEMBERSHIPLITE_URL . '/datatables/media/js/FixedColumns.js', array(), MEMBERSHIP_VERSION,false);
+            wp_register_script('fourbutton', MEMBERSHIPLITE_URL . '/datatables/media/js/four_button.js', array(), MEMBERSHIP_VERSION,false);
         }
         
-        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
+        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
             wp_enqueue_script('jquery');
             wp_enqueue_script('jquery-ui-core');
             wp_enqueue_script('jquery-ui-datepicker');
@@ -1923,64 +2100,66 @@ if (!class_exists('ARMember')) {
                 $arm_slugs->badges_achievements,
                 $arm_slugs->pay_per_post,
             );
-            if(in_array($_REQUEST['page'],array($arm_slugs->arm_setup_wizard))){
+            if(in_array($_REQUEST['page'],array($arm_slugs->arm_setup_wizard))){ //phpcs:ignore
                 wp_enqueue_script('arm_admin_setup_js');
+                wp_enqueue_style('arm_colpick-css', MEMBERSHIPLITE_URL . '/css/colpick.css', array(), MEMBERSHIP_VERSION);
+                wp_enqueue_script( 'arm_colpick-js', MEMBERSHIPLITE_URL . '/js/colpick.min.js', array( 'jquery' ), MEMBERSHIPLITE_VERSION,false );
             }
-            if (in_array($_REQUEST['page'], $dataTablePages)) {
+            if (in_array($_REQUEST['page'], $dataTablePages)) { //phpcs:ignore
                 wp_enqueue_script('datatables');
                 wp_enqueue_script('buttons-colvis');
                 wp_enqueue_script('fixedcolumns');
                 wp_enqueue_script('fourbutton');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans , $arm_slugs->manage_subscriptions, $arm_slugs->membership_setup, $arm_slugs->manage_forms, $arm_slugs->profiles_directories, $arm_slugs->private_content))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans , $arm_slugs->manage_subscriptions, $arm_slugs->membership_setup, $arm_slugs->manage_forms, $arm_slugs->profiles_directories, $arm_slugs->private_content,$arm_slugs->manage_members))) { //phpcs:ignore
                 wp_enqueue_script('jquery-ui-sortable');
                 wp_enqueue_script('jquery-ui-draggable');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->manage_forms, $arm_slugs->profiles_directories))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->manage_forms, $arm_slugs->profiles_directories))) { //phpcs:ignore
                 wp_enqueue_script('arm_jeditable');
                 wp_enqueue_script('arm_colpick-js');
                 wp_enqueue_style('arm_colpick-css', MEMBERSHIPLITE_URL . '/css/colpick.css', array(), MEMBERSHIP_VERSION);
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->membership_setup, $arm_slugs->profiles_directories))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->membership_setup, $arm_slugs->profiles_directories))) { //phpcs:ignore
                 wp_enqueue_script('arm_colpick-js');
                 wp_enqueue_style('arm_colpick-css', MEMBERSHIPLITE_URL . '/css/colpick.css', array(), MEMBERSHIP_VERSION);
                 wp_enqueue_script('arm_codemirror-js');
                 wp_enqueue_style('arm_codemirror-css', MEMBERSHIP_URL . '/css/arm_codemirror.css', array(), MEMBERSHIP_VERSION);
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->drip_rules))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->drip_rules))) { //phpcs:ignore
                 wp_enqueue_script('jquery-ui-autocomplete');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_forms, $arm_slugs->profiles_directories, $arm_slugs->badges_achievements, $arm_slugs->membership_setup))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_forms, $arm_slugs->profiles_directories, $arm_slugs->badges_achievements, $arm_slugs->membership_setup))) { //phpcs:ignore
                 
                 wp_enqueue_script('arm_admin_file_upload_js');
                 wp_enqueue_script('jquery-ui-autocomplete');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_plans,$arm_slugs->membership_setup, $arm_slugs->manage_subscriptions, $arm_slugs->email_notifications, $arm_slugs->coupon_management, $arm_slugs->badges_achievements, $arm_slugs->profiles_directories, $arm_slugs->drip_rules, $arm_slugs->private_content))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_members,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_plans,$arm_slugs->membership_setup, $arm_slugs->manage_subscriptions, $arm_slugs->email_notifications, $arm_slugs->coupon_management, $arm_slugs->badges_achievements, $arm_slugs->profiles_directories, $arm_slugs->drip_rules, $arm_slugs->private_content))) { //phpcs:ignore
                 wp_enqueue_script('arm_chosen_jq_min');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans,$arm_slugs->membership_setup,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_subscriptions, $arm_slugs->manage_members, $arm_slugs->coupon_management, $arm_slugs->drip_rules, $arm_slugs->transactions, $arm_slugs->private_content, $arm_slugs->report_analytics))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings, $arm_slugs->manage_plans,$arm_slugs->membership_setup,$arm_slugs->arm_setup_wizard, $arm_slugs->manage_subscriptions, $arm_slugs->manage_members, $arm_slugs->coupon_management, $arm_slugs->drip_rules, $arm_slugs->transactions, $arm_slugs->private_content, $arm_slugs->report_analytics))) { //phpcs:ignore
                 wp_enqueue_script('arm_bootstrap_js');
                 wp_enqueue_script('arm_bootstrap_datepicker_with_locale');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->general_settings))) { //phpcs:ignore
                 wp_enqueue_script('arm_filedrag_import_user_js');
                 wp_enqueue_script('sack');
-		if( !empty($_GET['action']) && $_GET['action']=='opt_ins_options' )
-		{
-                	wp_enqueue_script('arm_membership_optins');
-		}
+                if( !empty($_GET['action']) && $_GET['action']=='opt_ins_options' ) //phpcs:ignore
+                {
+                    wp_enqueue_script('arm_membership_optins');
+                }
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->manage_members))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->manage_members))) { //phpcs:ignore
                 wp_enqueue_script('arm_admin_file_upload_js');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->transactions,$arm_slugs->manage_subscriptions))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->transactions,$arm_slugs->manage_subscriptions))) { //phpcs:ignore
                 wp_enqueue_script('jquery-ui-autocomplete');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->report_analytics)) ) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->report_analytics)) ) { //phpcs:ignore
                 wp_enqueue_script('arm_highchart');
                 wp_enqueue_script('arm_admin_chart');
             }
-            if (in_array($_REQUEST['page'], array($arm_slugs->pay_per_post,$arm_slugs->coupon_management))) {
+            if (in_array($_REQUEST['page'], array($arm_slugs->pay_per_post,$arm_slugs->coupon_management))) { //phpcs:ignore
                 wp_enqueue_script('jquery-ui-autocomplete');
             }
 
@@ -2014,18 +2193,18 @@ if (!class_exists('ARMember')) {
         $global_var .= '__ARMSITEURL = "'.ARM_HOME_URL.'";';//phpcs:ignore
         $global_var .= 'arm_activatelicense_msg="'.esc_html__('Please Activate ARMember License','ARMember').'";';
         $global_var .= 'arm_nolicense_msg= "'.esc_html__("Please Activate ARMember License.",'ARMember') .'";';
-        $global_var .= 'loadActivityError = "'.esc_html__("There is an error while loading activities, please try again.", 'ARMember').'";';
+        $global_var .= 'loadActivityError = "'.esc_html__("Failed to load activities. Please try again.", 'ARMember').'";';
         $global_var .= 'pinterestPermissionError = "'. esc_html__("The user has not grant permissions or closed the pop-up", 'ARMember').'";';
         $global_var .= 'pinterestError = "'. esc_html__("Oops, there was a problem for getting account information", 'ARMember').'";';
-        $global_var .= 'clickToCopyError = "'. esc_html__("There is an error while copying, please try again", 'ARMember').'";';
+        $global_var .= 'clickToCopyError = "'. esc_html__("Failed to copy. Please try again.", 'ARMember').'";';
         $global_var .= 'fbUserLoginError = "'. esc_html__("User has cancelled login or did not fully authorize.", 'ARMember').'";';
-        $global_var .= 'closeAccountError = "'. esc_html__("There is an error while closing account, please try again.", 'ARMember').'";';
+        $global_var .= 'closeAccountError = "'. esc_html__("Failed to close the account. Please try again.", 'ARMember').'";';
         $global_var .= 'invalidFileTypeError = "'. esc_html__("Sorry, this file type is not permitted for security reasons.", 'ARMember').'";';
         $global_var .= 'fileSizeError = "'. esc_html__("File is not allowed larger than {SIZE}.", 'ARMember').'";';
-        $global_var .= 'fileUploadError = "'. esc_html__("There is an error in uploading file, Please try again.", 'ARMember').'";';
+        $global_var .= 'fileUploadError = "'. esc_html__("Failed to upload the file. Please try again.", 'ARMember').'";';
         $global_var .= 'coverRemoveConfirm = "'. esc_html__("Are you sure you want to remove cover photo?", 'ARMember').'";';
-        $global_var .= 'profileRemoveConfirm = "'. esc_html__("Are you sure you want to remove profile photo?", 'ARMember').'";';
-        $global_var .= 'errorPerformingAction = "'. esc_html__("There is an error while performing this action, please try again.", 'ARMember').'";';
+        $global_var .= 'profileRemoveConfirm = "'. esc_html__("Are you sure you want to remove the profile photo?", 'ARMember').'";';
+        $global_var .= 'errorPerformingAction = "'. esc_html__("Failed to perform this action. Please try again.", 'ARMember').'";';
         $global_var .= 'userSubscriptionCancel = "'. esc_html__("User's subscription has been canceled", 'ARMember').'";';
         
         $global_var .= 'ARM_Loding = "'. esc_html__("Loading..", 'ARMember').'";';
@@ -2036,87 +2215,87 @@ if (!class_exists('ARMember')) {
         $global_var .= 'bulkActionError = "'. esc_html__("Please select valid action.", 'ARMember').'";';
         $global_var .= 'bulkRecordsError ="'. esc_html__("Please select one or more records.", 'ARMember').'";';
         $global_var .= 'clearLoginAttempts ="'. esc_html__("Login attempts cleared successfully.", 'ARMember').'";';
-        $global_var .= 'clearLoginHistory ="'. esc_html__("Login History cleared successfully.", 'ARMember').'";';
-        $global_var .= 'nopasswordforimport ="'. esc_html__("Password can not be left blank.", 'ARMember').'";';
+        $global_var .= 'clearLoginHistory ="'. esc_html__("Login history cleared successfully.", 'ARMember').'";';
+        $global_var .= 'nopasswordforimport ="'. esc_html__("Password cannot be left blank.", 'ARMember').'";';
         $global_var .= 'delBadgeSuccess ="'. esc_html__("Badge has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delBadgeError ="'. esc_html__("There is an error while deleting Badge, please try again.", 'ARMember').'";';
+        $global_var .= 'delBadgeError ="'. esc_html__("Failed to delete the badge. Please try again.", 'ARMember').'";';
         $global_var .= 'delAchievementBadgeSuccess ="'. esc_html__("Achievement badges has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delAchievementBadgeError ="'. esc_html__("There is an error while deleting achievement badges, please try again.", 'ARMember').'";';
+        $global_var .= 'delAchievementBadgeError ="'. esc_html__("Failed to delete the achievement badges. Please try again.", 'ARMember').'";';
         $global_var .= 'addUserAchievementSuccess ="'. esc_html__("User Achievement Added Successfully.", 'ARMember').'";';
         $global_var .= 'delUserBadgeSuccess ="'. esc_html__("User badge has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delUserBadgeError ="'. esc_html__("There is an error while deleting user badge, please try again.", 'ARMember').'";';
-        $global_var .= 'delPlansSuccess ="'. esc_html__("Plan(s) has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delPlansError ="'. esc_html__("There is an error while deleting Plan(s), please try again.", 'ARMember').'";';
-        $global_var .= 'delPlanError ="'. esc_html__("There is an error while deleting Plan, please try again.", 'ARMember').'";';
+        $global_var .= 'delUserBadgeError ="'. esc_html__("Failed to delete the user badge. Please try again.", 'ARMember').'";';
+        $global_var .= 'delPlansSuccess ="'. esc_html__("Plan(s) have been deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delPlansError ="'. esc_html__("Failed to delete the plan(s). Please try again.", 'ARMember').'";';
+        $global_var .= 'delPlanError ="'. esc_html__("Failed to delete the plan. Please try again.", 'ARMember').'";';
         $global_var .= 'stripePlanIDWarning ="'. esc_html__("If you leave this field blank, stripe will not be available in setup for recurring plan(s).", 'ARMember').'";';
-        $global_var .= 'delSetupsSuccess ="'. esc_html__("Setup(s) has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delSetupsError ="'. esc_html__("There is an error while deleting Setup(s), please try again.", 'ARMember').'";';
-        $global_var .= 'delSetupSuccess ="'. esc_html__("Setup has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delSetupError ="'. esc_html__("There is an error while deleting Setup, please try again.", 'ARMember').'";';
-        $global_var .= 'delFormSetSuccess ="'. esc_html__("Form Set Deleted Successfully.", 'ARMember').'";';
-        $global_var .= 'delFormSetError ="'. esc_html__("There is an error while deleting form set, please try again.", 'ARMember').'";';
+        $global_var .= 'delSetupsSuccess ="'. esc_html__("Setup(s) have been deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delSetupsError ="'. esc_html__("Failed to delete the setup(s). Please try again.", 'ARMember').'";';
+        $global_var .= 'delSetupSuccess ="'. esc_html__("The setup has been deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delSetupError ="'. esc_html__("Failed to delete the setup. Please try again.", 'ARMember').'";';
+        $global_var .= 'delFormSetSuccess ="'. esc_html__("Form set deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delFormSetError ="'. esc_html__("Failed to delete the form set. Please try again.", 'ARMember').'";';
         $global_var .= 'delFormSuccess ="'. esc_html__("Form deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delFormError ="'. esc_html__("There is an error while deleting form, please try again.", 'ARMember').'";';
+        $global_var .= 'delFormError ="'. esc_html__("Failed to delete the form. Please try again.", 'ARMember').'";';
         $global_var .= 'delRuleSuccess ="'. esc_html__("Rule has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delRuleError ="'. esc_html__("There is an error while deleting Rule, please try again.", 'ARMember').'";';
-        $global_var .= 'delRulesSuccess ="'. esc_html__("Rule(s) has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delRulesError ="'. esc_html__("There is an error while deleting Rule(s), please try again.", 'ARMember').'";';
-        $global_var .= 'prevTransactionError ="'. esc_html__("There is an error while generating preview of transaction detail, Please try again.", 'ARMember').'";';
-        $global_var .= 'invoiceTransactionError ="'. esc_html__("There is an error while generating invoice of transaction detail, Please try again.", 'ARMember').'";';
-        $global_var .= 'prevMemberDetailError ="'. esc_html__("There is an error while generating preview of members detail, Please try again.", 'ARMember').'";';
-        $global_var .= 'prevMemberActivityError ="'. esc_html__("There is an error while displaying members activities detail, Please try again.", 'ARMember').'";';
-        $global_var .= 'prevCustomCssError ="'. esc_html__("There is an error while displaying ARMember CSS Class Information, Please Try Again.", 'ARMember').'";';
+        $global_var .= 'delRuleError ="'. esc_html__("Failed to delete the rule. Please try again.", 'ARMember').'";';
+        $global_var .= 'delRulesSuccess ="'. esc_html__("Rule(s) have been deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delRulesError ="'. esc_html__("Failed to delete the rule(s). Please try again.e. Please try again.", 'ARMember').'";';
+        $global_var .= 'prevTransactionError ="'. esc_html__("Failed to generate the transaction details preview. Please try again.", 'ARMember').'";';
+        $global_var .= 'invoiceTransactionError ="'. esc_html__("Failed to generate the transaction invoice. Please try again.", 'ARMember').'";';
+        $global_var .= 'prevMemberDetailError ="'. esc_html__("Failed to generate the member details preview. Please try again.", 'ARMember').'";';
+        $global_var .= 'prevMemberActivityError ="'. esc_html__("Failed to display the member activity details. Please try again.", 'ARMember').'";';
+        $global_var .= 'prevCustomCssError ="'. esc_html__("Failed to display the ARMember CSS class information. Please try again.", 'ARMember').'";';
         $global_var .= 'prevImportMemberDetailError ="'. esc_html__("Please upload appropriate file to import users.", 'ARMember').'";';
         $global_var .= 'delTransactionSuccess ="'. esc_html__("Transaction has been deleted successfully.", 'ARMember').'";';
         $global_var .= 'cancelSubscriptionSuccess ="'. esc_html__("Subscription has been canceled successfully.", 'ARMember').'";';
-        $global_var .= 'delTransactionsSuccess ="'. esc_html__("Transaction(s) has been deleted successfully.", 'ARMember').'";';
+        $global_var .= 'delTransactionsSuccess ="'. esc_html__("Transaction(s) have been deleted successfully.", 'ARMember').'";';
         $global_var .= 'delAutoMessageSuccess ="'. esc_html__("Message has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delAutoMessageError ="'. esc_html__("There is an error while deleting Message, please try again.", 'ARMember').'";';
+        $global_var .= 'delAutoMessageError ="'. esc_html__("Failed to delete the message. Please try again.", 'ARMember').'";';
         $global_var .= 'delAutoMessagesSuccess ="'. esc_html__("Message(s) has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delAutoMessagesError ="'. esc_html__("There is an error while deleting Message(s), please try again.", 'ARMember').'";';
+        $global_var .= 'delAutoMessagesError ="'. esc_html__("Failed to delete the message(s). Please try again.", 'ARMember').'";';
         $global_var .= 'delCouponSuccess ="'. esc_html__("Coupon has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delCouponError ="'. esc_html__("There is an error while deleting Coupon, please try again.", 'ARMember').'";';
+        $global_var .= 'delCouponError ="'. esc_html__("Failed to delete the coupon. Please try again.", 'ARMember').'";';
         $global_var .= 'delCouponsSuccess ="'. esc_html__("Coupon(s) has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delCouponsError ="'. esc_html__("There is an error while deleting Coupon(s), please try again.", 'ARMember').'";';
+        $global_var .= 'delCouponsError ="'. esc_html__("Failed to delete the coupon(s). Please try again.", 'ARMember').'";';
         $global_var .= 'saveSettingsSuccess ="'. esc_html__("Settings has been saved successfully.", 'ARMember').'";';
-        $global_var .= 'saveSettingsError ="'. esc_html__("There is an error while updating settings, please try again.", 'ARMember').'";';
-        $global_var .= 'saveDefaultRuleSuccess ="'. esc_html__("Default Rules Saved Successfully.", 'ARMember').'";';
-        $global_var .= 'saveDefaultRuleError ="'. esc_html__("There is an error while updating rules, please try again.", 'ARMember').'";';
-        $global_var .= 'saveOptInsSuccess ="'. esc_html__("Opt-ins Settings Saved Successfully.", 'ARMember').'";';
-        $global_var .= 'saveOptInsError ="'. esc_html__("There is an error while updating opt-ins settings, please try again.", 'ARMember').'";';
-        $global_var .= 'delOptInsConfirm ="'. esc_html__("Are you sure to delete configuration?", 'ARMember').'";';
-        $global_var .= 'delMemberActivityError ="'. esc_html__("There is an error while deleting member activities, please try again.", 'ARMember').'";';
+        $global_var .= 'saveSettingsError ="'. esc_html__("Failed to update the settings. Please try again.", 'ARMember').'";';
+        $global_var .= 'saveDefaultRuleSuccess ="'. esc_html__("Default rules saved successfully.", 'ARMember').'";';
+        $global_var .= 'saveDefaultRuleError ="'. esc_html__("Failed to update the rules. Please try again.", 'ARMember').'";';
+        $global_var .= 'saveOptInsSuccess ="'. esc_html__("Opt-in settings saved successfully.", 'ARMember').'";';
+        $global_var .= 'saveOptInsError ="'. esc_html__("Failed to update the opt-in settings. Please try again.", 'ARMember').'";';
+        $global_var .= 'delOptInsConfirm ="'. esc_html__("Are you sure you want to delete this configuration?", 'ARMember').'";';
+        $global_var .= 'delMemberActivityError ="'. esc_html__("Failed to delete the member activities. Please try again.", 'ARMember').'";';
         $global_var .= 'noTemplateError ="'. esc_html__("Template not found.", 'ARMember').'";';
-        $global_var .= 'saveTemplateSuccess ="'. esc_html__("Template options has been saved successfully.", 'ARMember').'";';
-        $global_var .= 'saveTemplateError ="'. esc_html__("There is an error while updating template options, please try again.", 'ARMember').'";';
-        $global_var .= 'prevTemplateError ="'. esc_html__("There is an error while generating preview of template, Please try again.", 'ARMember').'";';
+        $global_var .= 'saveTemplateSuccess ="'. esc_html__("Template options have been saved successfully.", 'ARMember').'";';
+        $global_var .= 'saveTemplateError ="'. esc_html__("Failed to update the template options. Please try again.", 'ARMember').'";';
+        $global_var .= 'prevTemplateError ="'. esc_html__("Failed to generate the template preview. Please try again.", 'ARMember').'";';
         $global_var .= 'addTemplateSuccess ="'. esc_html__("Template has been added successfully.", 'ARMember').'";';
-        $global_var .= 'addTemplateError ="'. esc_html__("There is an error while adding template, please try again.", 'ARMember').'";';
+        $global_var .= 'addTemplateError ="'. esc_html__("Failed to add the template. Please try again.", 'ARMember').'";';
         $global_var .= 'delTemplateSuccess ="'. esc_html__("Template has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delTemplateError ="'. esc_html__("There is an error while deleting template, please try again.", 'ARMember').'";';
-        $global_var .= 'saveEmailTemplateSuccess ="'. esc_html__("Email Template Updated Successfully.", 'ARMember').'";';
-        $global_var .= 'saveAutoMessageSuccess ="'. esc_html__("Message Updated Successfully.", 'ARMember').'";';
+        $global_var .= 'delTemplateError ="'. esc_html__("Failed to delete the template. Please try again.", 'ARMember').'";';
+        $global_var .= 'saveEmailTemplateSuccess ="'. esc_html__("Email template updated successfully.", 'ARMember').'";';
+        $global_var .= 'saveAutoMessageSuccess ="'. esc_html__("Message updated successfully.", 'ARMember').'";';
         $global_var .= 'saveBadgeSuccess ="'. esc_html__("Badges Updated Successfully.", 'ARMember').'";';
         $global_var .= 'addAchievementSuccess ="'. esc_html__("Achievements Added Successfully.", 'ARMember').'";';
         $global_var .= 'saveAchievementSuccess ="'. esc_html__("Achievements Updated Successfully.", 'ARMember').'";';
         $global_var .= 'addDripRuleSuccess ="'. esc_html__("Rule Added Successfully.", 'ARMember').'";';
         $global_var .= 'saveDripRuleSuccess ="'. esc_html__("Rule updated Successfully.", 'ARMember').'";';
-        $global_var .= 'pastDateError ="'. esc_html__("Cannot Set Past Dates.", 'ARMember').'";';
-        $global_var .= 'pastStartDateError ="'. esc_html__("Start date can not be earlier than current date.", 'ARMember').'";';
-        $global_var .= 'pastExpireDateError ="'. esc_html__("Expire date can not be earlier than current date.", 'ARMember').'";';
-        $global_var .= 'couponExpireDateError ="'. esc_html__("Expire date can not be earlier than start date.", 'ARMember').'";';
-        $global_var .= 'uniqueformsetname ="'. esc_html__("This Set Name is already exist.", 'ARMember').'";';
-        $global_var .= 'uniquesignupformname ="'. esc_html__("This Form Name is already exist.", 'ARMember').'";';
-        $global_var .= 'installAddonError ="'. esc_html__('There is an error while installing addon, Please try again.', 'ARMember').'";';
+        $global_var .= 'pastDateError ="'. esc_html__("Cannot set past dates.", 'ARMember').'";';
+        $global_var .= 'pastStartDateError ="'. esc_html__("The start date cannot be earlier than the current date.", 'ARMember').'";';
+        $global_var .= 'pastExpireDateError ="'. esc_html__("The expiration date cannot be earlier than the current date.", 'ARMember').'";';
+        $global_var .= 'couponExpireDateError ="'. esc_html__("Expire date cannot be earlier than start date.", 'ARMember').'";';
+        $global_var .= 'uniqueformsetname ="'. esc_html__("This set name already exists.", 'ARMember').'";';
+        $global_var .= 'uniquesignupformname ="'. esc_html__("This form name already exists.", 'ARMember').'";';
+        $global_var .= 'installAddonError ="'. esc_html__('Failed to install the add-on. Please try again.', 'ARMember').'";';
         $global_var .= 'installAddonSuccess ="'. esc_html__('Addon installed successfully.', 'ARMember').'";';
-        $global_var .= 'activeAddonError ="'. esc_html__('There is an error while activating addon, Please try again.', 'ARMember').'";';
+        $global_var .= 'activeAddonError ="'. esc_html__('Failed to activate the add-on. Please try again.', 'ARMember').'";';
         $global_var .= 'activeAddonSuccess ="'. esc_html__('Addon activated successfully.', 'ARMember').'";';
         $global_var .= 'deactiveAddonSuccess ="'. esc_html__('Addon deactivated successfully.', 'ARMember').'";';
-        $global_var .= 'confirmCancelSubscription ="'. esc_html__('Are you sure you want to cancel subscription?', 'ARMember').'";';
-        $global_var .= 'errorPerformingAction ="'. esc_html__("There is an error while performing this action, please try again.", 'ARMember').'";';
+        $global_var .= 'confirmCancelSubscription ="'. esc_html__('Are you sure you want to cancel the subscription?', 'ARMember').'";';
+        $global_var .= 'errorPerformingAction ="'. esc_html__("Failed to perform this action. Please try again.", 'ARMember').'";';
         $global_var .= 'arm_nothing_found ="'. esc_html__('Oops, nothing found.', 'ARMember').'";';
         $global_var .= 'delPaidPostSuccess ="'. esc_html__("Paid Post has been deleted successfully.", 'ARMember').'";';
-        $global_var .= 'delPaidPostError ="'. esc_html__("There is an error while deleting Paid Post, please try again.", 'ARMember').'";';
+        $global_var .= 'delPaidPostError ="'. esc_html__("Failed to delete the paid post. Please try again.", 'ARMember').'";';
         $global_var .= 'armEditCurrency ="'.esc_html__('Edit', 'ARMember').'";';
         $global_var .= 'armCustomCurrency ="'.esc_html__('Custom Currency', 'ARMember').'";';
         $global_var .= 'armFileViewFileTxt ="'.esc_html__('View File', 'ARMember').'";';
@@ -2127,10 +2306,16 @@ if (!class_exists('ARMember')) {
         $global_var .= 'ARMCYCLELABEL = "'.esc_html__('Label', 'ARMember').'";';
         $global_var .= 'LABELERROR = "'.esc_html__('Label should not be blank', 'ARMember').'"';
 
-        wp_add_inline_script( 'armlite-admin-notice-script-js', $global_var);
-        if($is_front_page)
-        {
-            wp_add_inline_script( 'arm_common_js', $global_var);
+        if(wp_script_is('armlite-admin-notice-script-js','registered') || wp_script_is( 'armlite-admin-notice-script-js', 'enqueued' ) ){
+            wp_add_inline_script( 'armlite-admin-notice-script-js', $global_var);
+        }
+
+        if ( wp_script_is( 'arm_common_js', 'registered' ) || wp_script_is( 'arm_common_js', 'enqueued' ) ) {
+            wp_add_inline_script( 'arm_common_js', $global_var );
+        }
+
+        if ( wp_script_is( 'arm_lite_common_js', 'registered' ) || wp_script_is( 'arm_lite_common_js', 'enqueued' ) ) {
+            wp_add_inline_script( 'arm_lite_common_js', $global_var );
         }
 
         return $global_var;
@@ -2141,32 +2326,40 @@ if (!class_exists('ARMember')) {
 
     function set_front_css($isFrontSection = false,$form_style='') {
         global $wp, $wpdb, $wp_query, $ARMember, $arm_slugs, $arm_global_settings, $arm_members_directory, $arm_global_load_js_css_forms;
+
+        if( !defined('MEMBERSHIPLITE_URL') )
+        {
+            return;
+        }
+
         /* Main Plugin CSS */
-        wp_register_style('arm_lite_front_css', MEMBERSHIPLITE_URL . '/css/arm_front.css', array(), MEMBERSHIP_VERSION);
-        wp_register_style('arm_front_css', MEMBERSHIP_URL . '/css/arm_front.css', array(), MEMBERSHIP_VERSION);
-        wp_register_style('arm_lite_form_style_css', MEMBERSHIPLITE_URL . '/css/arm_form_style.css', array(), MEMBERSHIP_VERSION);
-        wp_register_style('arm_form_style_css', MEMBERSHIP_URL . '/css/arm_form_style.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_lite_front_css', MEMBERSHIPLITE_URL . '/css/arm_front.css', array(), MEMBERSHIP_VERSION,false);
+        wp_register_style('arm_front_css', MEMBERSHIP_URL . '/css/arm_front.css', array(), MEMBERSHIP_VERSION,false);
+        wp_register_style('arm_lite_form_style_css', MEMBERSHIPLITE_URL . '/css/arm_form_style.css', array(), MEMBERSHIP_VERSION,false);
+        wp_register_style('arm_form_style_css', MEMBERSHIP_URL . '/css/arm_form_style.css', array(), MEMBERSHIP_VERSION,false);
         /* Font Awesome CSS */
-        wp_register_style('arm_fontawesome_css', MEMBERSHIPLITE_URL . '/css/arm-font-awesome.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_fontawesome_css', MEMBERSHIPLITE_URL . '/css/arm-font-awesome.css', array(), MEMBERSHIP_VERSION,false);
         /* For bootstrap datetime picker */
-        wp_register_style('arm_bootstrap_all_css', MEMBERSHIPLITE_URL . '/bootstrap/css/bootstrap_all.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_bootstrap_all_css', MEMBERSHIPLITE_URL . '/bootstrap/css/bootstrap_all.css', array(), MEMBERSHIP_VERSION,false);
 
 
-        wp_register_style('arm_front_components_base-controls', MEMBERSHIPLITE_URL . '/assets/css/front/components/_base-controls.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_base-controls', MEMBERSHIPLITE_URL . '/assets/css/front/components/_base-controls.css', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_style('arm_front_components_form-style_base', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_base.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_form-style_base', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_base.css', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_style('arm_front_components_form-style__arm-style-default', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-default.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_form-style__arm-style-default', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-default.css', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_style('arm_front_components_form-style__arm-style-material', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-material.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_form-style__arm-style-material', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-material.css', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_style('arm_front_components_form-style__arm-style-outline-material', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-outline-material.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_form-style__arm-style-outline-material', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-outline-material.css', array(), MEMBERSHIP_VERSION,false);
 
-        wp_register_style('arm_front_components_form-style__arm-style-rounded', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-rounded.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_components_form-style__arm-style-rounded', MEMBERSHIPLITE_URL . '/assets/css/front/components/form-style/_arm-style-rounded.css', array(), MEMBERSHIP_VERSION,false);
 
         //wp_register_style('arm-font-awesome', MEMBERSHIP_URL . '/assets/css/front/libs/fontawesome/arm-font-awesome.css', array(), MEMBERSHIP_VERSION);
-        wp_register_style('arm_front_component_css', MEMBERSHIPLITE_URL . '/assets/css/front/arm_front.css', array(), MEMBERSHIP_VERSION);
+        wp_register_style('arm_front_component_css', MEMBERSHIPLITE_URL . '/assets/css/front/arm_front.css', array(), MEMBERSHIP_VERSION,false);
         //wp_register_style('arm_custom_component_css', MEMBERSHIPLITE_URL . '/assets/css/front/arm_custom.css', array(), MEMBERSHIP_VERSION);
+
+        wp_register_style('armlite_front_user_dashboard_css', MEMBERSHIPLITE_URL . '/css/arm_front_dashboard.css', array(), MEMBERSHIPLITE_VERSION,false);
 
         /* Check Current Front-Page is Membership Page. */
         $is_arm_front_page = $this->is_arm_front_page();
@@ -2218,12 +2411,12 @@ if (!class_exists('ARMember')) {
                                                     $setup_form_id = $form_id;
                                                     $sel_query_setup_form_data = $wpdb->prepare("SELECT `arm_setup_modules` FROM `" . $ARMember->tbl_arm_membership_setup . "` WHERE `arm_setup_id`=%d",$setup_form_id); //phpcs:ignore --Reason $ARMember->tbl_arm_membership_setup is a table name
                                                     $get_arm_setup_form_settings = $wpdb->get_var($sel_query_setup_form_data); //phpcs:ignore --Reason $sel_query_setup_form_data is a query
-                                                    $arm_setup_form_settings = maybe_unserialize($get_arm_setup_form_settings);
+                                                    $arm_setup_form_settings = arm_maybe_unserialize($get_arm_setup_form_settings);
                                                     $form_id = isset($arm_setup_form_settings['modules']['forms']) ? $arm_setup_form_settings['modules']['forms'] : 101;
                                                 }
                                                 $sel_query_form_data = $wpdb->prepare("SELECT `arm_form_settings` FROM `" . $ARMember->tbl_arm_forms . "` WHERE `arm_form_id`=%d",$form_id ); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
                                                 $get_arm_form_settings = $wpdb->get_var($sel_query_form_data);//phpcs:ignore --Reason $sel_query_form_data is a query name
-                                                $arm_form_settings = maybe_unserialize($get_arm_form_settings);
+                                                $arm_form_settings = arm_maybe_unserialize($get_arm_form_settings);
                                                 if(!empty($arm_form_settings['style']))
                                                 {
                                                     $get_form_style_layout = !empty($arm_form_settings['style']['form_layout']) ? $arm_form_settings['style']['form_layout'] : 'writer_border';
@@ -2287,7 +2480,7 @@ if (!class_exists('ARMember')) {
 
             /* Print Custom CSS in Front-End Pages (Required `arm_front_css` handle to add inline css) */
             $arm_add_custom_css_flag = "";
-            if ( isset($_GET['_locale']) && $_GET['_locale']=='user' && $this->arm_is_gutenberg_active() ) {
+            if ( isset($_GET['_locale']) && $_GET['_locale']=='user' && $this->arm_is_gutenberg_active() ) { //phpcs:ignore
                 $arm_add_custom_css_flag = "1";
             }
             
@@ -2310,7 +2503,10 @@ if (!class_exists('ARMember')) {
                 wp_enqueue_style('arm_front_components_form-style__arm-style-rounded');
                 wp_enqueue_style('arm_lite_front_component_css');
                 wp_enqueue_style('arm_front_component_css');
-                //wp_enqueue_style('arm_custom_component_css');
+                if($isEnqueueAll == '1')
+                {
+                    wp_enqueue_style('armlite_front_user_dashboard_css');
+                }
 
                 $templates = $arm_members_directory->arm_default_member_templates();
                 if (!empty($templates)) {
@@ -2370,7 +2566,7 @@ if (!class_exists('ARMember')) {
                         }
                         
                         if (is_file(MEMBERSHIP_VIEWS_DIR . '/templates/' . $tempSlug . '.css')) {
-                            wp_enqueue_style('arm_template_style_' . $tempSlug, MEMBERSHIP_VIEWS_URL . '/templates/' . $tempSlug . '.css', array(), MEMBERSHIP_VERSION);
+                            wp_enqueue_style('arm_template_style_' . $tempSlug, MEMBERSHIP_VIEWS_URL . '/templates/' . $tempSlug . '.css', array(), MEMBERSHIP_VERSION,false);
                         }
                     }
                 }
@@ -2408,15 +2604,13 @@ if (!class_exists('ARMember')) {
         $is_arm_front_page = $this->is_arm_front_page();
         $isEnqueueAll = $arm_global_settings->arm_get_single_global_settings('enqueue_all_js_css', 0);
         if (($is_arm_front_page === TRUE || $isEnqueueAll == '1' || $isFrontSection) && !is_admin()) {
-            if (version_compare($GLOBALS['wp_version'], '3.8', '<')) {
-                wp_deregister_script('jquery');
-                wp_dequeue_script('jquery');
-                wp_enqueue_script('jquery', MEMBERSHIP_URL . '/js/jquery_1.12.4.js', array(), MEMBERSHIP_VERSION);
-            } else {
-                wp_enqueue_script('jquery');
+
+            if( !defined('MEMBERSHIPLITE_URL') )
+            {
+                return;
             }
             
-           
+            wp_enqueue_script('jquery');
             
             /* Main Plugin Front-End JS */
             $arm_common_js_dependencies = array( 'jquery' );
@@ -2426,21 +2620,26 @@ if (!class_exists('ARMember')) {
             }
             if(defined('MEMBERSHIPLITE_URL'))
             {
-                wp_register_script('arm_lite_common_js', MEMBERSHIPLITE_URL . '/js/arm_common.js', $arm_common_js_dependencies, MEMBERSHIP_VERSION);
+                wp_register_script('arm_lite_common_js', MEMBERSHIPLITE_URL . '/js/arm_common.js', $arm_common_js_dependencies, MEMBERSHIP_VERSION,false);
+                
+                wp_register_script('arm_directory_templates_js', MEMBERSHIPLITE_URL . '/js/arm_directory_templates.js', array('jquery'), MEMBERSHIP_VERSION,false);
             }
             wp_enqueue_script( 'wp-hooks' );
-            wp_register_script('arm_common_js', MEMBERSHIP_URL . '/js/arm_common.js', $arm_common_js_dependencies, MEMBERSHIP_VERSION);
-            wp_register_script('arm_bpopup', MEMBERSHIPLITE_URL . '/js/jquery.bpopup.min.js', array('jquery'), MEMBERSHIP_VERSION);
+            wp_register_script('arm_common_js', MEMBERSHIP_URL . '/js/arm_common.js', $arm_common_js_dependencies, MEMBERSHIP_VERSION,false);
+            wp_register_script('arm_bpopup', MEMBERSHIPLITE_URL . '/js/jquery.bpopup.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
             /* Tooltip JS */
-            wp_register_script('arm_tipso_front', MEMBERSHIPLITE_URL . '/js/tipso.min.js', array('jquery'), MEMBERSHIP_VERSION);
+            wp_register_script('arm_tipso_front', MEMBERSHIPLITE_URL . '/js/tipso.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
             /* File Upload JS */
-            wp_register_script('arm_file_upload_js', MEMBERSHIP_URL . '/js/arm_file_upload_js.js', array('jquery'), MEMBERSHIP_VERSION);
+            wp_register_script('arm_file_upload_js', MEMBERSHIP_URL . '/js/arm_file_upload_js.js', array('jquery'), MEMBERSHIP_VERSION,false);
             
             /* For bootstrap datetime picker js */
-            wp_register_script('arm_bootstrap_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap.min.js', array('jquery'), MEMBERSHIP_VERSION);
+            wp_register_script('arm_bootstrap_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap.min.js', array('jquery'), MEMBERSHIP_VERSION,false);
 
-            wp_register_script('arm_bootstrap_datepicker_with_locale_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap-datetimepicker-with-locale.js', array('jquery'), MEMBERSHIP_VERSION);
-           
+            wp_register_script('arm_bootstrap_datepicker_with_locale_js', MEMBERSHIPLITE_URL . '/bootstrap/js/bootstrap-datetimepicker-with-locale.js', array('jquery'), MEMBERSHIP_VERSION,false);
+
+            wp_register_script('armlite_front_dashboard_js', MEMBERSHIPLITE_URL . '/js/arm_front_dashboard.js', array('jquery'), MEMBERSHIP_VERSION,false);
+            
+            
             /* Enqueue Javascripts */
             wp_enqueue_script('jquery-ui-core');
             if (!wp_script_is('arm_bpopup', 'enqueued')) {
@@ -2466,14 +2665,21 @@ if (!class_exists('ARMember')) {
                 }
 
                 if (!wp_script_is('arm_membership_card_template_style_1-css', 'enqueued')) {
-                    wp_enqueue_style( 'arm_membership_card_template_style_1-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard1.css",array(),MEMBERSHIP_VERSION);
+                    wp_enqueue_style( 'arm_membership_card_template_style_1-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard1.css",array(),MEMBERSHIP_VERSION,false);
                 }
                 if (!wp_script_is('arm_membership_card_template_style_2-css', 'enqueued')) {
-                    wp_enqueue_style( 'arm_membership_card_template_style_2-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard2.css",array(),MEMBERSHIP_VERSION);
+                    wp_enqueue_style( 'arm_membership_card_template_style_2-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard2.css",array(),MEMBERSHIP_VERSION,false);
                 }
                 if (!wp_script_is('arm_membership_card_template_style_3-css', 'enqueued')) {
-                    wp_enqueue_style( 'arm_membership_card_template_style_3-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard3.css",array(),MEMBERSHIP_VERSION);
+                    wp_enqueue_style( 'arm_membership_card_template_style_3-css', (MEMBERSHIP_VIEWS_URL)."/templates/membershipcard3.css",array(),MEMBERSHIP_VERSION,false);
                 }
+                if (!wp_script_is('armlite_front_dashboard_js', 'enqueued')) {
+                    wp_enqueue_script('armlite_front_dashboard_js');
+                }
+                if (!wp_script_is('arm_directory_templates_js', 'enqueued')) {
+                    wp_enqueue_script('arm_directory_templates_js');
+                }
+                
             }
             if(!wp_script_is( 'arm_lite_common_js', 'enqueued' ))
             {
@@ -2497,6 +2703,12 @@ if (!class_exists('ARMember')) {
 
     function enqueue_angular_script($include_card_validation = false) {
         global $wp, $wpdb, $post, $arm_errors, $ARMember, $arm_ajaxurl;
+
+        if( !defined('MEMBERSHIPLITE_URL') )
+        {
+            return;
+        }
+
         /* Design CSS */
         wp_register_style('arm_angular_material_css', MEMBERSHIPLITE_URL . '/materialize/arm_materialize.css', array(), MEMBERSHIP_VERSION);
         wp_enqueue_style('arm_angular_material_css');
@@ -2527,11 +2739,12 @@ if (!class_exists('ARMember')) {
         if (!is_admin()) {
             $found_matches = array();
             $pattern = '\[(\[?)(arm.*)(?![\w-])([^\]\/]*(?:\/(?!\])[^\]\/]*)*?)(?:(\/)\]|\](?:([^\[]*+(?:\[(?!\/\2\])[^\[]*+)*+)\[\/\2\])?)(\]?)';
+            $pattern_2     = '\[(\[?)(arm[\w-]*)(?![\w-])([^\]\/]*(?:\/(?!\])[^\]\/]*)*?)(?:(\/)\]|\](?:([^\[]*+(?:\[(?!\/\2\])[^\[]*+)*+)\[\/\2\])?)(\]?)';
             $arm_posts = $wp_query->posts;
             if (is_array($arm_posts)) {
                 foreach ($arm_posts as $arm_post) {
                     $arm_post_post_content = isset($arm_post->post_content) ? $arm_post->post_content : '';
-                    if (preg_match_all('/' . $pattern . '/s', $arm_post_post_content, $matches) > 0) {
+                    if ( preg_match_all( '/' . $pattern_2 . '/s', $arm_post_post_content, $matches ) > 0 || preg_match_all( '/' . $pattern . '/s', $arm_post_post_content, $matches ) > 0 ) {
                         $found_matches[] = $matches;
                     }
                 }
@@ -2699,7 +2912,7 @@ if (!class_exists('ARMember')) {
         {
             return true;
         } */
-        if( (!empty($_REQUEST['action']) && $_REQUEST['action']!='elementor_ajax' ) || !empty($_REQUEST['elementor-preview']) )
+        if( (!empty($_REQUEST['action']) && $_REQUEST['action']!='elementor_ajax' ) || !empty($_REQUEST['elementor-preview']) ) //phpcs:ignore
         {
             return true;
         }
@@ -2744,7 +2957,7 @@ if (!class_exists('ARMember')) {
             $_version = get_option('arm_version');
             if (empty($_version) || $_version == '') {
                 require_once(ABSPATH . 'wp-admin/includes/upgrade.php');
-                @set_time_limit(0);
+                @set_time_limit(0); //phpcs:ignore --Reason set_time_limit is used to avoid timeout
                 global $wpdb, $arm_version, $arm_global_settings;
                 $arm_global_settings->arm_set_ini_for_access_rules();
                 $charset_collate = '';
@@ -2773,6 +2986,7 @@ if (!class_exists('ARMember')) {
                 update_option('arm_is_gutenberg_block_restriction_feature', 0);
                 update_option('arm_is_mycred_feature', 0);
 		update_option('arm_is_plan_limit_feature', 0);
+		update_option('arm_is_cancellation_feedback_feature', 0);
                 update_option('arm_is_beaver_builder_restriction_feature', 0);
                 update_option('arm_is_divi_builder_restriction_feature', 0);
                 update_option('arm_is_wpbakery_page_builder_restriction_feature', 0);
@@ -2906,6 +3120,19 @@ if (!class_exists('ARMember')) {
                 ) {$charset_collate};";
                 $arm_dbtbl_create[$tbl_arm_debug_general_log] = dbDelta($sql_table);
 
+                global $arm_member_subscriptions;
+                if(is_object($arm_member_subscriptions))
+                {
+                    $arm_member_subscriptions->arm_create_subscription_tables();
+                    $arm_member_subscriptions->arm_init_subscription_migration(); /* Lite was installed before: members may exist. */
+
+                    $armember_check_db_permission = $ARMember->armember_check_db_permission();
+                    if(!empty($armember_check_db_permission))
+                    {
+                        $arm_member_subscriptions->arm_add_subscription_tables_index();
+                    }
+                }
+
 
                 if(version_compare($armemberlite_version, '2.1', '<')) 
                 {
@@ -2963,11 +3190,11 @@ if (!class_exists('ARMember')) {
                         $bt_payment_log = $wpdb->get_results($btquery, ARRAY_A); //phpcs:ignore --Reason $btquery is a query without where clause
                         if(count($bt_payment_log)>0){
                             foreach ($bt_payment_log as $bt_payment_log_data) {
-                                $arm_first_name=get_user_meta($bt_payment_log_data["arm_user_id"],'first_name',true);
-                                $arm_last_name=get_user_meta($bt_payment_log_data["arm_user_id"],'last_name',true);
+                                $arm_first_name = arm_get_user_meta($bt_payment_log_data["arm_user_id"],'first_name',true);
+                                $arm_last_name = arm_get_user_meta($bt_payment_log_data["arm_user_id"],'last_name',true);
                                 $arm_payment_mode=(!empty($bt_payment_log_data["arm_payment_mode"]))? $bt_payment_log_data["arm_payment_mode"]:'one_time';
                                 $arm_payment_type=(!empty($bt_payment_log_data["arm_payment_mode"]) && $bt_payment_log_data["arm_payment_mode"]=='manual_subscription')?'subscription':'one_time';
-                                $bt_insert_result=$wpdb->insert($arm_pt_log_table, array(
+                                $arm_payment_log_arr = array(
                                     'arm_invoice_id' => $bt_payment_log_data["arm_invoice_id"],
                                     'arm_user_id' => $bt_payment_log_data["arm_user_id"],
                                     'arm_first_name' => $arm_first_name,
@@ -2996,7 +3223,8 @@ if (!class_exists('ARMember')) {
                                     'arm_display_log' => $bt_payment_log_data["arm_display_log"],
                                     'arm_payment_date' => $bt_payment_log_data["arm_created_date"],
                                     'arm_created_date'=> $bt_payment_log_data["arm_created_date"],
-                                ));
+                                );
+                                $bt_insert_result=$wpdb->insert($arm_pt_log_table, $arm_payment_log_arr); //phpcs:ignore --Reason $arm_pt_log_table is a table name
                             }
                         }
                     }
@@ -3036,7 +3264,7 @@ if (!class_exists('ARMember')) {
                         $wpdb->query("ALTER TABLE `{$arm_subscription_plans_table}` ADD `arm_subscription_plan_post_id` BIGINT(20) NOT NULL DEFAULT '0' AFTER `arm_subscription_plan_role`");//phpcs:ignore --Reason $arm_subscription_plans_table is a table 
                     }
 
-                    $arm_add_activity_post_id = $wpdb->get_results( $wpdb->prepare("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=%s AND TABLE_NAME = %s AND column_name = %s",DB_NAME,$arm_activity_table,'arm_paid_post_id') );
+                    $arm_add_activity_post_id = $wpdb->get_results( $wpdb->prepare("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=%s AND TABLE_NAME = %s AND column_name = %s",DB_NAME,$arm_activity_table,'arm_paid_post_id') ); //phpcs:ignore --Reason $arm_activity_table is a table name
                     if(empty($arm_add_activity_post_id)){
                         $wpdb->query("ALTER TABLE `{$arm_activity_table}` ADD `arm_paid_post_id` BIGINT(20) NOT NULL DEFAULT '0' AFTER `arm_item_id`"); //phpcs:ignore --Reason $arm_activity_table is a table 
                     }
@@ -3169,6 +3397,78 @@ if (!class_exists('ARMember')) {
                     }
                 }
 
+                if(version_compare($armemberlite_version,'6.1','<')){
+                    global $wpdb, $wp, $ARMember;
+                    
+                    $armember_check_db_permission = $ARMember->armember_check_db_permission();
+                    if($armember_check_db_permission)
+                    {
+                        $tbl_arm_login_history = $ARMember->tbl_arm_login_history;
+                        $tbl_arm_members_activity = $ARMember->tbl_arm_activity;
+                        $tbl_arm_entries = $ARMember->tbl_arm_entries;
+                        $tbl_arm_fail_attempts = $ARMember->tbl_arm_fail_attempts;
+                        $tbl_arm_lockdown = $ARMember->tbl_arm_lockdown;
+                        $tbl_arm_members = $ARMember->tbl_arm_members;
+                        $tbl_arm_payment_log = $ARMember->tbl_arm_payment_log;
+
+                        $arm_login_history_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_login_history." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_login_history is a table name
+                        if(empty($arm_login_history_add_index_arm_user_id))
+                        {
+                            $wpdb->query("ALTER TABLE `{$tbl_arm_login_history}` ADD INDEX `arm-user-id` (`arm_user_id`)"); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $arm_members_table is a table name
+                        }
+                        $arm_activity_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members_activity." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members_activity is a table name
+                        if(empty($arm_activity_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_members_activity."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_activity_add_index_arm_item_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members_activity." where Key_name=%s", 'arm-item-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members_activity is a table name
+
+                        if(empty($arm_activity_add_index_arm_item_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_members_activity."` ADD KEY `arm-item-id` (`arm_item_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_entries_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_entries." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_entries is a table name
+                        if(empty($arm_entries_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_entries."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_entries_add_index_arm_created_date = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_entries." where Key_name=%s", 'arm-created-date')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_entries is a table name
+
+                        if(empty($arm_entries_add_index_arm_created_date))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_entries."` ADD KEY `arm-created-date` (`arm_created_date`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_failed_attemp_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_fail_attempts." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_fail_attempts is a table name
+
+                        if(empty($arm_failed_attemp_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_fail_attempts."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_lockdown_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_lockdown." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_lockdown is a table name
+                        if(empty($arm_lockdown_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_lockdown."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+
+                        $arm_members_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members is a table name
+                        if(empty($arm_members_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_members."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }	
+
+                        $arm_payment_log_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_payment_log." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_payment_log is a table name
+                        if(empty($arm_payment_log_add_index_arm_user_id))
+                        {
+                            $wpdb->query( "ALTER TABLE `".$tbl_arm_payment_log."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+                        }
+                    }
+                }
+
                 
                 $buddypress_settings_array = array('avatar_map'=> 1, 'profile_cover_map' => 1, 'show_armember_profile' => 0);
                 $serialized_buddypress_options = $buddypress_settings_array;
@@ -3177,6 +3477,9 @@ if (!class_exists('ARMember')) {
                 /* Plugin Action Hook After Install Process */
                 do_action('arm_after_activation_hook');
                 do_action('arm_after_install');
+
+                /* Adding Paid Post Tab  */
+                $ARMember->add_default_member_panel_tab();
 
                 add_option('armember_pro_install_date', current_time('mysql') );
                 $armlite_is_wizard_complete = get_option('arm_lite_is_wizard_complete');
@@ -3221,7 +3524,7 @@ if (!class_exists('ARMember')) {
             $_version = get_option('arm_version');
             if (empty($_version) || $_version == '') {
                 require_once(ABSPATH . 'wp-admin/includes/upgrade.php');
-                @set_time_limit(0);
+                @set_time_limit(0); //phpcs:ignore --Reason - Need to set time limit to avoid timeout issue during update process
                 global $wpdb, $arm_version, $arm_global_settings;
                 $arm_global_settings->arm_set_ini_for_access_rules();
                 $charset_collate = '';
@@ -3251,6 +3554,7 @@ if (!class_exists('ARMember')) {
                 update_option('arm_is_gutenberg_block_restriction_feature', 0);
                 update_option('arm_is_mycred_feature', 0);
 		update_option('arm_is_plan_limit_feature', 0);
+		update_option('arm_is_cancellation_feedback_feature', 0);
                 update_option('arm_is_beaver_builder_restriction_feature', 0);
                 update_option('arm_is_divi_builder_restriction_feature', 0);
                 update_option('arm_is_wpbakery_page_builder_restriction_feature', 0);
@@ -3362,6 +3666,7 @@ if (!class_exists('ARMember')) {
                     `arm_form_id` int(11) DEFAULT NULL,
                     `arm_user_id` bigint(20) DEFAULT NULL,
                     `arm_plan_id` int(11) DEFAULT NULL,
+                    `arm_subscription_id` INT(11) UNSIGNED NOT NULL DEFAULT '0',
                     `arm_is_post_entry` TINYINT(1) NOT NULL DEFAULT '0',
                     `arm_paid_post_id` BIGINT(20) NOT NULL DEFAULT '0',
                     `arm_is_gift_entry` TINYINT(1) NOT NULL DEFAULT '0',
@@ -3664,6 +3969,19 @@ if (!class_exists('ARMember')) {
                 ) {$charset_collate};";
                 $arm_dbtbl_create[$tbl_arm_debug_general_log] = dbDelta($sql_table);
 
+                global $arm_member_subscriptions;
+                if(is_object($arm_member_subscriptions))
+                {
+                    $arm_member_subscriptions->arm_create_subscription_tables();
+                    $arm_member_subscriptions->arm_skip_subscription_migration(); /* Fresh install: no members to migrate. */
+
+                    $armember_check_db_permission = $ARMember->armember_check_db_permission();
+                    if(!empty($armember_check_db_permission))
+                    {
+                        $arm_member_subscriptions->arm_add_subscription_tables_index();
+                    }
+                }
+
                 /* Install Default Template Forms & Fields */
                 $ARMember->install_default_templates();
                 $wpdb->query("ALTER TABLE `{$tbl_arm_forms}` AUTO_INCREMENT = 101"); //phpcs:ignore --Reason $tbl_arm_forms is a table name
@@ -3675,6 +3993,8 @@ if (!class_exists('ARMember')) {
                 $ARMember->update_default_pages_for_templates();
                 /* Create Custom User Role & Capabilities. */
                 $ARMember->add_user_role_and_capabilities();
+                /* Adding Paid Post Tab  */
+                $ARMember->add_default_member_panel_tab();
 
                 $arm_access_rules->install_redirection_settings();
 
@@ -3819,13 +4139,13 @@ if (!class_exists('ARMember')) {
         $raw_response = wp_remote_post( $arm_api_url, $request_string );
     
         if( !is_wp_error( $raw_response ) && ( $raw_response['response']['code'] == 200 ) ){
-            $response = @unserialize( $raw_response['body'] );
+            $response = arm_maybe_unserialize( $raw_response['body'] );
         }
         
         
         if( isset( $response['access_request'] ) && !empty( $response['access_request'] ) && 'success' == $response['access_request'] ){
             if( isset( $response['access_package'] ) && !empty( $response['access_package'] ) ){
-                $update_package = @unserialize( $response['access_package'] );
+                $update_package = arm_maybe_unserialize( $response['access_package'] );
                 if( isset( $update_package ) && is_array( $update_package ) && !empty( $update_package ) ){
                     $version = $update_package['version'];
                     
@@ -4014,7 +4334,7 @@ if (!class_exists('ARMember')) {
     function armember_check_db_permission()
     {
         global $wpdb;
-        $results = $wpdb->get_results("SHOW GRANTS FOR CURRENT_USER;");
+        $results = $wpdb->get_results("SHOW GRANTS FOR CURRENT_USER;"); //phpcs:ignore --Reason This is a direct query to check database permissions which is necessary for the plugin to function properly.
         $allowed_index = 0;
         foreach($results as $result)
         {
@@ -4071,7 +4391,7 @@ if (!class_exists('ARMember')) {
 	            if(!empty($value)) {      
 	                $arm_get_all_form_settings = $wpdb->get_results( $wpdb->prepare("SELECT `arm_form_settings` FROM `" . $ARMember->tbl_arm_forms . "` WHERE `arm_form_slug`=%s AND `arm_is_default` = %d ",$value,1), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
 	                if(!empty($arm_get_all_form_settings[0]['arm_form_settings']) ) {
-	                    $arm_form_settings= maybe_unserialize($arm_get_all_form_settings[0]['arm_form_settings']);            
+	                    $arm_form_settings= arm_maybe_unserialize($arm_get_all_form_settings[0]['arm_form_settings']);            
 	                    if(!empty($arm_form_settings['style'])) {  
 	                        if($value == 'template-registration') {
 	                            $arm_form_settings['style'] = $arm_form_style_settings['registration_template1'];                    
@@ -4097,7 +4417,7 @@ if (!class_exists('ARMember')) {
 	                        }elseif($value == 'template-login-5' || $value == 'template-change-password-5' || $value == 'template-forgot-password-5') {
 	                            $arm_form_settings['style'] = $arm_form_style_settings['login_template5'];
 	                        }
-	                        $update_id = $wpdb->update($ARMember->tbl_arm_forms, array('arm_form_settings' => maybe_serialize($arm_form_settings)), array('arm_form_slug' => $value,'arm_is_default' => '1'));
+	                        $update_id = $wpdb->update($ARMember->tbl_arm_forms, array('arm_form_settings' => maybe_serialize($arm_form_settings)), array('arm_form_slug' => $value,'arm_is_default' => '1')); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
 	                    }
 	                }
 	            }    
@@ -4108,20 +4428,20 @@ if (!class_exists('ARMember')) {
     function update_default_pages_for_templates() {
         global $wpdb, $ARMember;
         $global_settings = get_option('arm_global_settings');
-        $arm_settings = maybe_unserialize($global_settings);
+        $arm_settings = arm_maybe_unserialize($global_settings);
         $page_settings = $arm_settings['page_settings'];
         $template_slugs_query = $wpdb->prepare(" WHERE (`arm_form_slug` LIKE %s OR `arm_form_slug` LIKE %s OR `arm_form_slug` LIKE %s OR `arm_form_slug` LIKE %s) AND arm_is_template = %d",'template-login%','template-registration%','template-forgot%','template-change%',1);
         $forms = $wpdb->get_results("SELECT * FROM `" . $ARMember->tbl_arm_forms . "` {$template_slugs_query}"); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
         if (count($forms) > 0) {
             foreach ($forms as $key => $value) {
                 $form_id = $value->arm_form_id;
-                $form_settings = maybe_unserialize($value->arm_form_settings);
+                $form_settings = arm_maybe_unserialize($value->arm_form_settings);
                 $form_settings['redirect_page'] = $page_settings['edit_profile_page_id'];
                 $form_settings['registration_link_type_page'] = $page_settings['register_page_id'];
                 $form_settings['forgot_password_link_type_page'] = $page_settings['forgot_password_page_id'];
                 $form_settings = maybe_serialize($form_settings);
                 $formData = array('arm_form_settings' => $form_settings);
-                $form_update = $wpdb->update($ARMember->tbl_arm_forms, $formData, array('arm_form_id' => $form_id));
+                $form_update = $wpdb->update($ARMember->tbl_arm_forms, $formData, array('arm_form_id' => $form_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
             }
         }
     }
@@ -4215,10 +4535,11 @@ if (!class_exists('ARMember')) {
                 $arm_primary_status = 1;
                 $arm_secondary_status = 0;
                 if ($i == 1) {
-                    $chunked_values .= "(" . $arm_user_id . ",\"" . $arm_user_login . "\",\"" . $arm_user_nicename . "\",\"" . $arm_user_email . "\",\"\",\"" . $arm_user_registered . "\",\"" . $arm_user_activation_key . "\"," . $arm_user_status . ",\"" . $arm_display_name . "\",0,1,0)";
+                    $chunked_values .= $wpdb->prepare("(%d,%s,%s,%s,%s,%s,%s,%d,%s,0,1,0)", $arm_user_id, $arm_user_login, $arm_user_nicename, $arm_user_email, '', $arm_user_registered, $arm_user_activation_key, $arm_user_status, $arm_display_name);
                 } else {
-                    $chunked_values .= ",(" . $arm_user_id . ",\"" . $arm_user_login . "\",\"" . $arm_user_nicename . "\",\"" . $arm_user_email . "\",\"\",\"" . $arm_user_registered . "\",\"" . $arm_user_activation_key . "\"," . $arm_user_status . ",\"" . $arm_display_name . "\",0,1,0)";
+                    $chunked_values .= ',' . $wpdb->prepare("(%d,%s,%s,%s,%s,%s,%s,%d,%s,0,1,0)", $arm_user_id, $arm_user_login, $arm_user_nicename, $arm_user_email, '', $arm_user_registered, $arm_user_activation_key, $arm_user_status, $arm_display_name);
                 }
+
                 if ($i == $chunk_size && (!empty($chunked_values) || $chunked_values != '')) {
                     $wpdb->query('INSERT INTO `' . $ARMember->tbl_arm_members . '` (arm_user_id, arm_user_login, arm_user_nicename, arm_user_email, arm_user_url,arm_user_registered, arm_user_activation_key, arm_user_status,arm_display_name, arm_user_type, arm_primary_status,arm_secondary_status) VALUES ' . $chunked_values);//phpcs:ignore -- Reason $ARMember->tbl_arm_members is a table name
                     $i = 0;
@@ -4298,9 +4619,9 @@ if (!class_exists('ARMember')) {
                 $arm_primary_status = 1;
                 $arm_secondary_status = 0;
                 if ($i == 1) {
-                    $chunked_values .= "(" . $arm_user_id . ",\"" . $arm_user_login . "\",\"" . $arm_user_nicename . "\",\"" . $arm_user_email . "\",\"\",\"" . $arm_user_registered . "\",\"" . $arm_user_activation_key . "\"," . $arm_user_status . ",\"" . $arm_display_name . "\",0,1,0)";
+                    $chunked_values .= $wpdb->prepare("(%d,%s,%s,%s,%s,%s,%s,%d,%s,0,1,0)", $arm_user_id, $arm_user_login, $arm_user_nicename, $arm_user_email, '', $arm_user_registered, $arm_user_activation_key, $arm_user_status, $arm_display_name);
                 } else {
-                    $chunked_values .= ",(" . $arm_user_id . ",\"" . $arm_user_login . "\",\"" . $arm_user_nicename . "\",\"" . $arm_user_email . "\",\"\",\"" . $arm_user_registered . "\",\"" . $arm_user_activation_key . "\"," . $arm_user_status . ",\"" . $arm_display_name . "\",0,1,0)";
+                    $chunked_values .= ',' . $wpdb->prepare("(%d,%s,%s,%s,%s,%s,%s,%d,%s,0,1,0)", $arm_user_id, $arm_user_login, $arm_user_nicename, $arm_user_email, '', $arm_user_registered, $arm_user_activation_key, $arm_user_status, $arm_display_name);
                 }
                 if ($i == $chunk_size && $chunked_values != '') {
                     $wpdb->query('INSERT INTO `' . $ARMember->tbl_arm_members . '` (arm_user_id, arm_user_login, arm_user_nicename, arm_user_email, arm_user_url,arm_user_registered, arm_user_activation_key, arm_user_status,arm_display_name, arm_user_type, arm_primary_status,arm_secondary_status) VALUES ' . $chunked_values);//phpcs:ignore --Reason $ARMember->tbl_arm_members is a table name
@@ -4348,12 +4669,12 @@ if (!class_exists('ARMember')) {
                 'arm_set_name' => $arm_set_name,
                 'arm_set_id' => $arm_set_id,
                 'arm_ref_template' => '1',
-                'arm_form_updated_date' => date('Y-m-d H:i:s'),
-                'arm_form_created_date' => date('Y-m-d H:i:s'),
+                'arm_form_updated_date' => current_time('mysql'), //phpcs:ignore
+                'arm_form_created_date' => current_time('mysql'), //phpcs:ignore
                 'arm_form_settings' => maybe_serialize($val['settings'])
             );
             /* Insert Form Data */
-            $wpdb->insert($tbl_arm_forms, $form_data);
+            $wpdb->insert($tbl_arm_forms, $form_data); //phpcs:ignore --Reason $tbl_arm_forms is a table name
             $form_id = $wpdb->insert_id;
             if (!empty($val['fields'])) {
                 $i = 1;
@@ -4366,11 +4687,11 @@ if (!class_exists('ARMember')) {
                         'arm_form_field_form_id' => $form_id,
                         'arm_form_field_order' => $i,
                         'arm_form_field_slug' => isset($field['meta_key']) ? $field['meta_key'] : '',
-                        'arm_form_field_created_date' => date('Y-m-d H:i:s'),
+                        'arm_form_field_created_date' => current_time('mysql'), //phpcs:ignore
                         'arm_form_field_option' => maybe_serialize($field)
                     );
                     /* Insert Form Fields. */
-                    $wpdb->insert($tbl_arm_form_field, $form_field_data);
+                    $wpdb->insert($tbl_arm_form_field, $form_field_data); //phpcs:ignore --Reason $tbl_arm_form_field is a table name
                     $insert_field_id = $wpdb->insert_id;
                     $insertedFields[$key][$fid] = $insert_field_id;
                     $i++;
@@ -4386,6 +4707,11 @@ if (!class_exists('ARMember')) {
         global $wp, $wpdb, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings;
         /* Default Global Settings */
         $arm_settings = $arm_global_settings->arm_default_global_settings();
+
+        $arm_default_invoice_template = $arm_global_settings->arm_get_default_invoice_template();
+
+        $arm_settings['general_settings']['arm_invoice_template'] = $arm_default_invoice_template;
+
         /* Default Pages */
         $arm_pages = $arm_global_settings->arm_default_pages_content();
         if (!empty($arm_pages)) {
@@ -4426,7 +4752,7 @@ if (!class_exists('ARMember')) {
                     }
                     if ($isFormUpdate) {
                         $formData = array('arm_form_settings' => maybe_serialize($form_settings));
-                        $form_update = $wpdb->update($ARMember->tbl_arm_forms, $formData, array('arm_form_id' => $form_id));
+                        $form_update = $wpdb->update($ARMember->tbl_arm_forms, $formData, array('arm_form_id' => $form_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_forms is a table name
                     }
                 }
             }
@@ -4434,6 +4760,43 @@ if (!class_exists('ARMember')) {
         /* Update Security Settings */
         $securitySettings = $arm_global_settings->arm_get_all_block_settings();
         update_option('arm_block_settings', $securitySettings);
+    }
+
+    function add_default_member_panel_tab(){
+        global $arm_global_settings;
+    
+        $arm_existing_member_panel_settings = $arm_global_settings->arm_get_member_panel_settings();
+    
+        $arm_new_member_panel_settings = $arm_global_settings->arm_default_member_panel_settings();
+    
+        if (!is_array($arm_existing_member_panel_settings)) {
+            $arm_existing_member_panel_settings = array();
+        }
+    
+        if (!isset($arm_existing_member_panel_settings['tab_settings']) || !is_array($arm_existing_member_panel_settings['tab_settings'])) {
+            $arm_existing_member_panel_settings['tab_settings'] = array();
+        }
+    
+        if (!empty($arm_new_member_panel_settings['tab_settings'])) {
+            foreach ($arm_new_member_panel_settings['tab_settings'] as $new_tab) {
+                $exists = false;    
+                foreach ($arm_existing_member_panel_settings['tab_settings'] as $existing_tab) {
+                    if (isset($existing_tab['id']) && $existing_tab['id'] === $new_tab['id']) {
+                        $exists = true;
+                        break;
+                    }
+                }
+                if (!$exists) {
+                    $arm_existing_member_panel_settings['tab_settings'][] = $new_tab;
+                }
+            }
+        }
+    
+        if (!isset($arm_existing_member_panel_settings['appearance_settings']) || (isset($arm_existing_member_panel_settings['appearance_settings']) && empty($arm_existing_member_panel_settings['appearance_settings']))) {
+            $arm_existing_member_panel_settings['appearance_settings'] = $arm_new_member_panel_settings['appearance_settings'];
+        }
+    
+        update_option('arm_member_panel_settings', $arm_existing_member_panel_settings);
     }
 
     public static function uninstall() {
@@ -4449,7 +4812,7 @@ if (!class_exists('ARMember')) {
             }
         }
         if (is_multisite()) {
-            $blogs = $wpdb->get_results("SELECT blog_id FROM {$wpdb->blogs}", ARRAY_A);
+            $blogs = $wpdb->get_results("SELECT blog_id FROM {$wpdb->blogs}", ARRAY_A); //phpcs:ignore --Reason $wpdb->blogs is a table name
             if ($blogs) {
                 foreach ($blogs as $blog) {
                     switch_to_blog($blog['blog_id']);
@@ -4471,6 +4834,7 @@ if (!class_exists('ARMember')) {
                     delete_option('arm_is_pay_per_post_feature');
                     delete_option('arm_is_api_service_feature');
                     delete_option('arm_is_plan_limit_feature');
+                    delete_option('arm_is_cancellation_feedback_feature');
                     delete_option('arm_is_beaver_builder_restriction_feature');
                     delete_option('arm_is_divi_builder_restriction_feature');
                     delete_option('arm_is_wpbakery_page_builder_restriction_feature');
@@ -4478,7 +4842,8 @@ if (!class_exists('ARMember')) {
                     delete_option('arm_is_oxygen_builder_restriction_feature');
                     delete_option('arm_is_siteorigin_builder_restriction_feature');
                     delete_option('arm_is_bricks_builder_restriction_feature');
-                    
+                    delete_option('armember_pro_install_date');
+                    delete_option('armember_lite_install_date');
                 }
                 restore_current_blog();
             }
@@ -4499,6 +4864,7 @@ if (!class_exists('ARMember')) {
             delete_option('arm_is_pay_per_post_feature');
             delete_option('arm_is_api_service_feature');
             delete_option('arm_is_plan_limit_feature');
+            delete_option('arm_is_cancellation_feedback_feature');
 	    delete_option('arm_is_beaver_builder_restriction_feature');
 	    delete_option('arm_is_divi_builder_restriction_feature');
 	    delete_option('arm_is_wpbakery_page_builder_restriction_feature');
@@ -4506,6 +4872,8 @@ if (!class_exists('ARMember')) {
 	    delete_option('arm_is_oxygen_builder_restriction_feature');
 	    delete_option('arm_is_siteorigin_builder_restriction_feature');
 	    delete_option('arm_is_bricks_builder_restriction_feature');
+            delete_option('armember_pro_install_date');
+            delete_option('armember_lite_install_date');
         }
         /* Plugin Action Hook After Uninstall Process */
         do_action('arm_after_uninstall');
@@ -4581,6 +4949,9 @@ if (!class_exists('ARMember')) {
                 $wpdb->prefix . 'arm_debug_payment_log',
                 $wpdb->prefix . 'arm_debug_general_log',
                 $wpdb->prefix . 'arm_dripped_contents',
+                $wpdb->prefix . 'arm_members_plan_detail',
+                $wpdb->prefix . 'arm_subscriptions',
+                $wpdb->prefix . 'arm_subscriptions_meta',
             );
             foreach ($blog_tables as $table) {
                 $wpdb->query( "DROP TABLE IF EXISTS ".$table );//phpcs:ignore --Reason: $table is a table name. False Positive Alarm
@@ -4664,11 +5035,11 @@ if (!class_exists('ARMember')) {
         }
 
         return array(
-            'userAgent' => $u_agent,
-            'name' => $bname,
-            'version' => $version,
-            'platform' => $platform,
-            'pattern' => $pattern
+            'userAgent' => sanitize_text_field($u_agent),
+            'name' => sanitize_text_field($bname),
+            'version' => sanitize_text_field($version),
+            'platform' => sanitize_text_field($platform),
+            'pattern' => sanitize_text_field($pattern)
         );
     }
 
@@ -4676,25 +5047,35 @@ if (!class_exists('ARMember')) {
      * Get Current IP Address of User/Guest
      */
     function arm_get_ip_address() {
-        $ipaddress = '';
-        if (isset($_SERVER['HTTP_CLIENT_IP']) && !empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ipaddress = $_SERVER['HTTP_CLIENT_IP']; //phpcs:ignore
-        } else if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ipaddress = $_SERVER['HTTP_X_FORWARDED_FOR']; //phpcs:ignore
-        } else if (isset($_SERVER['HTTP_X_FORWARDED']) && !empty($_SERVER['HTTP_X_FORWARDED'])) {
-            $ipaddress = $_SERVER['HTTP_X_FORWARDED']; //phpcs:ignore
-        } else if (isset($_SERVER['HTTP_FORWARDED_FOR']) && !empty($_SERVER['HTTP_FORWARDED_FOR'])) {
-            $ipaddress = $_SERVER['HTTP_FORWARDED_FOR']; //phpcs:ignore
-        } else if (isset($_SERVER['HTTP_FORWARDED']) && !empty($_SERVER['HTTP_FORWARDED'])) {
-            $ipaddress = $_SERVER['HTTP_FORWARDED']; //phpcs:ignore
-        } else if (isset($_SERVER['REMOTE_ADDR']) && !empty($_SERVER['REMOTE_ADDR'])) {
-            $ipaddress = $_SERVER['REMOTE_ADDR']; //phpcs:ignore
-        } else {
-            $ipaddress = 'UNKNOWN';
+        $arm_remote_addr = ( ! empty( $_SERVER['REMOTE_ADDR'] ) && filter_var( $_SERVER['REMOTE_ADDR'], FILTER_VALIDATE_IP ) )
+            ? sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) //phpcs:ignore
+            : '';
+        if ( ! apply_filters( 'arm_trust_proxy_ip_headers', false ) ) {
+            return ( '' !== $arm_remote_addr ) ? $arm_remote_addr : 'UNKNOWN';
         }
-        /* For Public IP Address. */
-        /* $publicIP = trim(shell_exec("dig +short myip.opendns.com @resolver1.opendns.com")); */
-        return $ipaddress;
+
+        $ip_keys = array(
+            'HTTP_CF_CONNECTING_IP',
+            'HTTP_X_FORWARDED_FOR',
+            'HTTP_CLIENT_IP',
+            'HTTP_X_FORWARDED',
+            'HTTP_FORWARDED_FOR',
+            'HTTP_FORWARDED',
+            'REMOTE_ADDR',
+        );
+
+        foreach ($ip_keys as $key) {
+            if (!empty($_SERVER[$key])) {
+                $ips = explode(',', $_SERVER[$key]); //phpcs:ignore -- Reason $_SERVER is a superglobal variable
+                foreach ($ips as $ip) {
+                    $ip = trim($ip);
+                    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                        return sanitize_text_field($ip);
+                    }
+                }
+            }
+        }
+        return 'UNKNOWN';
     }
 
     function arm_write_response($response_data, $file_name = '') {
@@ -4761,7 +5142,7 @@ if (!class_exists('ARMember')) {
             );
             
             //If reference id empty then insert log.
-            $wpdb->insert($tbl_arm_debug_payment_log, $arm_database_log_data);
+            $wpdb->insert($tbl_arm_debug_payment_log, $arm_database_log_data); //phpcs:ignore -- Reason $tbl_arm_debug_payment_log is a table name
             $inserted_id = $wpdb->insert_id;
             if(empty($arm_ref_id))
             {
@@ -4821,7 +5202,7 @@ if (!class_exists('ARMember')) {
                 'arm_general_log_added_date' => current_time('mysql'),  
             );
             
-            $wpdb->insert($tbl_arm_debug_general_log, $arm_database_log_data);
+            $wpdb->insert($tbl_arm_debug_general_log, $arm_database_log_data); //phpcs:ignore -- Reason $tbl_arm_debug_general_log is a table name
             $inserted_id = $wpdb->insert_id;
         }
         
@@ -4850,7 +5231,7 @@ if (!class_exists('ARMember')) {
             }
         }
         $arm_debug_file_path = MEMBERSHIP_DIR . '/log/restriction_response.txt';
-        $date = "[ " . date(get_option('date_format') . ' ' . get_option('time_format')) . " ]";
+        $date = "[ " . date(get_option('date_format') . ' ' . get_option('time_format')) . " ]"; //phpcs:ignore
         if (file_exists(ABSPATH . 'wp-admin/includes/file.php')) {
             require_once(ABSPATH . 'wp-admin/includes/file.php');
             if (false === ($creds = request_filesystem_credentials($arm_debug_file_path, '', false, false) )) {
@@ -4891,7 +5272,7 @@ if (!class_exists('ARMember')) {
         $error_msgs = '';
         $ARMember->arm_session_start();
         if (isset($_SESSION['arm_message']) && !empty($_SESSION['arm_message'])) {
-            foreach ($_SESSION['arm_message'] as $snotice) {
+            foreach ($_SESSION['arm_message'] as $snotice) { //phpcs:ignore
                 if ($snotice['type'] == 'success') {
                     $success_msgs .= $snotice['message'];
                 } else {
@@ -4901,13 +5282,13 @@ if (!class_exists('ARMember')) {
             if (!empty($success_msgs)) {
                 ?>
                 <script type="text/javascript">jQuery(window).on("load", function () {
-                        armToast('<?php echo $snotice['message']; //phpcs:ignore?>', 'success');
+                        armToast('<?php echo $snotice['message']; //phpcs:ignore ?>', 'success');
                     });</script>
                 <?php
             } elseif (!empty($error_msgs)) {
                 ?>
                 <script type="text/javascript">jQuery(window).on("load", function () {
-                        armToast('<?php echo $snotice['message']; //phpcs:ignore?>', 'error');
+                        armToast('<?php echo $snotice['message']; //phpcs:ignore ?>', 'error');
                     });</script>
                 <?php
             }
@@ -4916,14 +5297,14 @@ if (!class_exists('ARMember')) {
         ?>
         <div class="armclear"></div>
         <div class="arm_message arm_success_message" id="arm_success_message">
-            <div class="arm_message_text"><?php echo $success_msgs; //phpcs:ignore?></div>
+            <div class="arm_message_text"><?php echo $success_msgs; //phpcs:ignore ?></div>
         </div>
         <div class="arm_message arm_error_message" id="arm_error_message">
-            <div class="arm_message_text"><?php echo $error_msgs; //phpcs:ignore?></div>
+            <div class="arm_message_text"><?php echo $error_msgs; //phpcs:ignore ?></div>
         </div>
         <div class="armclear"></div>
         <div class="arm_toast_container" id="arm_toast_container"></div>
-        <div class="arm_loading" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func();?></div>
+        <div class="arm_loading" style="display: none;"><?php echo $arm_common_lite->arm_loader_img_func(); //phpcs:ignore ?></div>
         <?php
     }
 
@@ -4943,7 +5324,7 @@ if (!class_exists('ARMember')) {
         $popupData = '';
         $slugs = json_encode($arm_slugs);
         $arm_slugs = json_decode(json_encode($arm_slugs), true);
-        if ( isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_slugs) && $arm_slugs['arm_setup_wizard'] != $_REQUEST['page'] ) {
+        if ( isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_slugs) && $arm_slugs['arm_setup_wizard'] != $_REQUEST['page'] ) { //phpcs:ignore
             $now = strtotime(current_time('mysql'));
             $show_document_video = get_option('arm_show_document_video', 0);
             $show_document_video_on = get_option('arm_show_document_video_on', strtotime(current_time('mysql')));
@@ -5017,7 +5398,7 @@ if (!class_exists('ARMember')) {
     function arm_add_new_version_release_note() {
         global $wp, $wpdb, $ARMember, $pagenow, $arm_slugs, $arm_version;
         $popupData = '';
-        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
+        if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
 
             if(is_multisite())
             {
@@ -5030,73 +5411,6 @@ if (!class_exists('ARMember')) {
             if ($show_document_video == '0') {
                 return;
             }
-
-
-            /*changes for dynamic addon listing */
-            //$plugins = get_plugins();
-            /*$installed_plugins = array();
-            foreach ($plugins as $key => $plugin) {
-                $is_active = is_plugin_active($key);
-                $installed_plugin = array("plugin" => $key, "name" => $plugin["Name"], "is_active" => $is_active);
-                $installed_plugin["activation_url"] = $is_active ? "" : wp_nonce_url("plugins.php?action=activate&plugin={$key}", "activate-plugin_{$key}");
-                $installed_plugin["deactivation_url"] = !$is_active ? "" : wp_nonce_url("plugins.php?action=deactivate&plugin={$key}", "deactivate-plugin_{$key}");
-
-                $installed_plugins[] = $installed_plugin;
-            }*/
-
-            /*global $arm_version, $arm_social_feature;
-            $bloginformation = array();
-            $str = $arm_social_feature->get_rand_alphanumeric(10);
-
-            if (is_multisite())
-                $multisiteenv = "Multi Site";
-            else
-                $multisiteenv = "Single Site";
-
-            $addon_listing = 1;
-
-            $bloginformation[] = get_bloginfo('name');
-            $bloginformation[] = get_bloginfo('description');
-            $bloginformation[] = ARM_HOME_URL;
-            $bloginformation[] = get_bloginfo('admin_email');
-            $bloginformation[] = get_bloginfo('version');
-            $bloginformation[] = get_bloginfo('language');
-            $bloginformation[] = $arm_version;
-            $bloginformation[] = $_SERVER['REMOTE_ADDR'];
-            $bloginformation[] = $str;
-            $bloginformation[] = $multisiteenv;
-            $bloginformation[] = $addon_listing;
-
-            $valstring = implode("||", $bloginformation);
-            $encodedval = base64_encode($valstring);*/
-
-            $urltopost = 'https://www.armemberplugin.com/armember_addons/addon_whatsnew_list.php?arm_version='.$arm_version.'&arm_list_type=whatsnew_list';
-
-            $raw_response = wp_remote_post($urltopost, array(
-                'method' => 'POST',
-                'timeout' => 45,
-                'redirection' => 5,
-                'httpversion' => '1.0',
-                'blocking' => true,
-                'headers' => array(),
-                //'body' => array('plugins' => urlencode(serialize($installed_plugins)), 'wpversion' => $encodedval),
-                'cookies' => array()
-                    )
-            );
-            $addon_list_html = "";
-            $arm_whtsnew_wrapper_width = "";
-            if (is_wp_error($raw_response) || $raw_response['response']['code'] != 200) {
-                $addon_list_html .= "<div class='error_message' style='margin-top:100px; padding:20px;'>" . esc_html__("Add-On listing is currently unavailable. Please try again later.", 'ARMember') . "</div>";
-            } else {
-                $addon_list = json_decode($raw_response['body']);
-                $addon_count = count($addon_list);
-                $arm_whtsnew_wrapper_width = $addon_count * 141;
-                foreach ( $addon_list as $list) {
-
-                    $addon_list_html .= '<div class="arm_add_on"><a href="'.$list->addon_url.'" target="_blank"><img src="' . $list->addon_icon_url . '" /></a><div class="arm_add_on_text"><a href="'.$list->addon_url.'" target="_blank">'.$list->addon_name.'</a></div></div>';
-                }
-            }
-            /*complete changes*/
 
             $popupData = '<div id="arm_update_note" class="popup_wrapper arm_update_note">';
             $popupData .= '<span class="arm_top_bg_ellipse_1112">';
@@ -5219,12 +5533,15 @@ if (!class_exists('ARMember')) {
 
         $arm_change_log = array(
             'show_critical_title' => 1,
-            'update_version' => '7.1',
+            'update_version' => '8.2',
             'critical_title' =>'Version',
             'critical' =>array(
-	    	"Improved ARMember Admin panel UI.",
-                "Other minor Bug fixes.",
-                ),
+                "Added: AI integration support through the WordPress Abilities API.",
+                "Added: Sorting of Member Directory by Custom Fields (First Name, Last Name, Email, etc.).",
+                "Added: Manage Members filter to list members without a membership plan.",
+                "Fixed: The correct form shown when a password reset link is invalid or expired.",
+                "Minor bug fixes and improvements."
+            ),
             'show_major_title' => 0,
             'major_title' =>'Major Changes',
             'major' => array( ),
@@ -5247,7 +5564,7 @@ if (!class_exists('ARMember')) {
             $get_det = $updt_det = 0;
             if(is_multisite()) 
             {
-                $blogs = $wpdb->get_results("SELECT blog_id FROM {$wpdb->blogs}", ARRAY_A);
+                $blogs = $wpdb->get_results("SELECT blog_id FROM {$wpdb->blogs}", ARRAY_A); //phpcs:ignore --Reason:We need to get all blogs for multisite to update the site option
                 if($blogs)
                 {
                     foreach($blogs as $blog)
@@ -5272,20 +5589,20 @@ if (!class_exists('ARMember')) {
 
     function arm_front_alert_messages() {
         $alertMessages = array(
-            'loadActivityError' => esc_html__("There is an error while loading activities, please try again.", 'ARMember'),
+            'loadActivityError' => esc_html__("Failed to load activities. Please try again.", 'ARMember'),
             'pinterestPermissionError' => esc_html__("The user has not grant permissions or closed the pop-up", 'ARMember'),
             'pinterestError' => esc_html__("Oops, there was a problem for getting account information", 'ARMember'),
-            'clickToCopyError' => esc_html__("There is an error while copying, please try again", 'ARMember'),
+            'clickToCopyError' => esc_html__("Failed to copy. Please try again.", 'ARMember'),
             'fbUserLoginError' => esc_html__("User has cancelled login or did not fully authorize.", 'ARMember'),
-            'closeAccountError' => esc_html__("There is an error while closing account, please try again.", 'ARMember'),
+            'closeAccountError' => esc_html__("Failed to close the account. Please try again.", 'ARMember'),
             'invalidFileTypeError' => esc_html__("Sorry, this file type is not permitted for security reasons.", 'ARMember'),
             'fileSizeError' => esc_html__("File is not allowed larger than {SIZE}.", 'ARMember'),
-            'fileUploadError' => esc_html__("There is an error in uploading file, Please try again.", 'ARMember'),
+            'fileUploadError' => esc_html__("Failed to upload the file. Please try again.", 'ARMember'),
             'coverRemoveConfirm' => esc_html__("Are you sure you want to remove cover photo?", 'ARMember'),
-            'profileRemoveConfirm' => esc_html__("Are you sure you want to remove profile photo?", 'ARMember'),
-            'errorPerformingAction' => esc_html__("There is an error while performing this action, please try again.", 'ARMember'),
+            'profileRemoveConfirm' => esc_html__("Are you sure you want to remove the profile photo?", 'ARMember'),
+            'errorPerformingAction' => esc_html__("Failed to perform this action. Please try again.", 'ARMember'),
             'userSubscriptionCancel' => esc_html__("User's subscription has been canceled", 'ARMember'),
-            'cancelSubscriptionAlert' => esc_html__("Are you sure you want to cancel subscription?", 'ARMember'),
+            'cancelSubscriptionAlert' => esc_html__("Are you sure you want to cancel the subscription?", 'ARMember'),
             'ARM_Loding' => esc_html__("Loading..", 'ARMember')
         );
         return $alertMessages;
@@ -5297,90 +5614,90 @@ if (!class_exists('ARMember')) {
             'bulkActionError' => esc_html__("Please select valid action.", 'ARMember'),
             'bulkRecordsError' => esc_html__("Please select one or more records.", 'ARMember'),
             'clearLoginAttempts' => esc_html__("Login attempts cleared successfully.", 'ARMember'),
-            'clearLoginHistory' => esc_html__("Login History cleared successfully.", 'ARMember'),
-            'nopasswordforimport' => esc_html__("Password can not be left blank.", 'ARMember'),
+            'clearLoginHistory' => esc_html__("Login history cleared successfully.", 'ARMember'),
+            'nopasswordforimport' => esc_html__("Password cannot be left blank.", 'ARMember'),
             'delBadgeSuccess' => esc_html__("Badge has been deleted successfully.", 'ARMember'),
-            'delBadgeError' => esc_html__("There is an error while deleting Badge, please try again.", 'ARMember'),
+            'delBadgeError' => esc_html__("Failed to delete the badge. Please try again.", 'ARMember'),
             'delAchievementBadgeSuccess' => esc_html__("Achievement badges has been deleted successfully.", 'ARMember'),
-            'delAchievementBadgeError' => esc_html__("There is an error while deleting achievement badges, please try again.", 'ARMember'),
+            'delAchievementBadgeError' => esc_html__("Failed to delete the achievement badges. Please try again.", 'ARMember'),
             'addUserAchievementSuccess' => esc_html__("User Achievement Added Successfully.", 'ARMember'),
             'delUserBadgeSuccess' => esc_html__("User badge has been deleted successfully.", 'ARMember'),
-            'delUserBadgeError' => esc_html__("There is an error while deleting user badge, please try again.", 'ARMember'),
-            'delPlansSuccess' => esc_html__("Plan(s) has been deleted successfully.", 'ARMember'),
-            'delPlansError' => esc_html__("There is an error while deleting Plan(s), please try again.", 'ARMember'),
+            'delUserBadgeError' => esc_html__("Failed to delete the user badge. Please try again.", 'ARMember'),
+            'delPlansSuccess' => esc_html__("Plan(s) have been deleted successfully.", 'ARMember'),
+            'delPlansError' => esc_html__("Failed to delete the plan(s). Please try again.", 'ARMember'),
             'delPlanSuccess' => esc_html__("Plan has been deleted successfully.", 'ARMember'),
-            'delPlanError' => esc_html__("There is an error while deleting Plan, please try again.", 'ARMember'),
+            'delPlanError' => esc_html__("Failed to delete the plan. Please try again.", 'ARMember'),
             'stripePlanIDWarning' => esc_html__("If you leave this field blank, stripe will not be available in setup for recurring plan(s).", 'ARMember'),
-            'delSetupsSuccess' => esc_html__("Setup(s) has been deleted successfully.", 'ARMember'),
-            'delSetupsError' => esc_html__("There is an error while deleting Setup(s), please try again.", 'ARMember'),
-            'delSetupSuccess' => esc_html__("Setup has been deleted successfully.", 'ARMember'),
-            'delSetupError' => esc_html__("There is an error while deleting Setup, please try again.", 'ARMember'),
-            'delFormSetSuccess' => esc_html__("Form Set Deleted Successfully.", 'ARMember'),
-            'delFormSetError' => esc_html__("There is an error while deleting form set, please try again.", 'ARMember'),
+            'delSetupsSuccess' => esc_html__("Setup(s) have been deleted successfully.", 'ARMember'),
+            'delSetupsError' => esc_html__("Failed to delete the setup(s). Please try again.", 'ARMember'),
+            'delSetupSuccess' => esc_html__("The setup has been deleted successfully.", 'ARMember'),
+            'delSetupError' => esc_html__("Failed to delete the setup. Please try again.", 'ARMember'),
+            'delFormSetSuccess' => esc_html__("Form set deleted successfully.", 'ARMember'),
+            'delFormSetError' => esc_html__("Failed to delete the form set. Please try again.", 'ARMember'),
             'delFormSuccess' => esc_html__("Form deleted successfully.", 'ARMember'),
-            'delFormError' => esc_html__("There is an error while deleting form, please try again.", 'ARMember'),
+            'delFormError' => esc_html__("Failed to delete the form. Please try again.", 'ARMember'),
             'delRuleSuccess' => esc_html__("Rule has been deleted successfully.", 'ARMember'),
-            'delRuleError' => esc_html__("There is an error while deleting Rule, please try again.", 'ARMember'),
-            'delRulesSuccess' => esc_html__("Rule(s) has been deleted successfully.", 'ARMember'),
-            'delRulesError' => esc_html__("There is an error while deleting Rule(s), please try again.", 'ARMember'),
-            'prevTransactionError' => esc_html__("There is an error while generating preview of transaction detail, Please try again.", 'ARMember'),
-            'invoiceTransactionError' => esc_html__("There is an error while generating invoice of transaction detail, Please try again.", 'ARMember'),
-            'prevMemberDetailError' => esc_html__("There is an error while generating preview of members detail, Please try again.", 'ARMember'),
-            'prevMemberActivityError' => esc_html__("There is an error while displaying members activities detail, Please try again.", 'ARMember'),
-            'prevCustomCssError' => esc_html__("There is an error while displaying ARMember CSS Class Information, Please Try Again.", 'ARMember'),
+            'delRuleError' => esc_html__("Failed to delete the rule. Please try again.", 'ARMember'),
+            'delRulesSuccess' => esc_html__("Rule(s) have been deleted successfully.", 'ARMember'),
+            'delRulesError' => esc_html__("Failed to delete the rule(s). Please try again.e. Please try again.", 'ARMember'),
+            'prevTransactionError' => esc_html__("Failed to generate the transaction details preview. Please try again.", 'ARMember'),
+            'invoiceTransactionError' => esc_html__("Failed to generate the transaction invoice. Please try again.", 'ARMember'),
+            'prevMemberDetailError' => esc_html__("Failed to generate the member details preview. Please try again.", 'ARMember'),
+            'prevMemberActivityError' => esc_html__("Failed to display the member activity details. Please try again.", 'ARMember'),
+            'prevCustomCssError' => esc_html__("Failed to display the ARMember CSS class information. Please try again.", 'ARMember'),
             'prevImportMemberDetailError' => esc_html__("Please upload appropriate file to import users.", 'ARMember'),
             'delTransactionSuccess' => esc_html__("Transaction has been deleted successfully.", 'ARMember'),
-            'delTransactionsSuccess' => esc_html__("Transaction(s) has been deleted successfully.", 'ARMember'),
+            'delTransactionsSuccess' => esc_html__("Transaction(s) have been deleted successfully.", 'ARMember'),
             'delAutoMessageSuccess' => esc_html__("Message has been deleted successfully.", 'ARMember'),
-            'delAutoMessageError' => esc_html__("There is an error while deleting Message, please try again.", 'ARMember'),
+            'delAutoMessageError' => esc_html__("Failed to delete the message. Please try again.", 'ARMember'),
             'delAutoMessagesSuccess' => esc_html__("Message(s) has been deleted successfully.", 'ARMember'),
-            'delAutoMessagesError' => esc_html__("There is an error while deleting Message(s), please try again.", 'ARMember'),
+            'delAutoMessagesError' => esc_html__("Failed to delete the message(s). Please try again.", 'ARMember'),
             'delCouponSuccess' => esc_html__("Coupon has been deleted successfully.", 'ARMember'),
-            'delCouponError' => esc_html__("There is an error while deleting Coupon, please try again.", 'ARMember'),
+            'delCouponError' => esc_html__("Failed to delete the coupon. Please try again.", 'ARMember'),
             'delCouponsSuccess' => esc_html__("Coupon(s) has been deleted successfully.", 'ARMember'),
-            'delCouponsError' => esc_html__("There is an error while deleting Coupon(s), please try again.", 'ARMember'),
+            'delCouponsError' => esc_html__("Failed to delete the coupon(s). Please try again.", 'ARMember'),
             'saveSettingsSuccess' => esc_html__("Settings has been saved successfully.", 'ARMember'),
-            'saveSettingsError' => esc_html__("There is an error while updating settings, please try again.", 'ARMember'),
-            'saveDefaultRuleSuccess' => esc_html__("Default Rules Saved Successfully.", 'ARMember'),
-            'saveDefaultRuleError' => esc_html__("There is an error while updating rules, please try again.", 'ARMember'),
-            'saveOptInsSuccess' => esc_html__("Opt-ins Settings Saved Successfully.", 'ARMember'),
-            'saveOptInsError' => esc_html__("There is an error while updating opt-ins settings, please try again.", 'ARMember'),
-            'delOptInsConfirm' => esc_html__("Are you sure to delete configuration?", 'ARMember'),
-            'delMemberActivityError' => esc_html__("There is an error while deleting member activities, please try again.", 'ARMember'),
+            'saveSettingsError' => esc_html__("Failed to update the settings. Please try again.", 'ARMember'),
+            'saveDefaultRuleSuccess' => esc_html__("Default rules saved successfully.", 'ARMember'),
+            'saveDefaultRuleError' => esc_html__("Failed to update the rules. Please try again.", 'ARMember'),
+            'saveOptInsSuccess' => esc_html__("Opt-in settings saved successfully.", 'ARMember'),
+            'saveOptInsError' => esc_html__("Failed to update the opt-in settings. Please try again.", 'ARMember'),
+            'delOptInsConfirm' => esc_html__("Are you sure you want to delete this configuration?", 'ARMember'),
+            'delMemberActivityError' => esc_html__("Failed to delete the member activities. Please try again.", 'ARMember'),
             'noTemplateError' => esc_html__("Template not found.", 'ARMember'),
-            'saveTemplateSuccess' => esc_html__("Template options has been saved successfully.", 'ARMember'),
-            'saveTemplateError' => esc_html__("There is an error while updating template options, please try again.", 'ARMember'),
-            'prevTemplateError' => esc_html__("There is an error while generating preview of template, Please try again.", 'ARMember'),
+            'saveTemplateSuccess' => esc_html__("Template options have been saved successfully.", 'ARMember'),
+            'saveTemplateError' => esc_html__("Failed to update the template options. Please try again.", 'ARMember'),
+            'prevTemplateError' => esc_html__("Failed to generate the template preview. Please try again.", 'ARMember'),
             'addTemplateSuccess' => esc_html__("Template has been added successfully.", 'ARMember'),
-            'addTemplateError' => esc_html__("There is an error while adding template, please try again.", 'ARMember'),
+            'addTemplateError' => esc_html__("Failed to add the template. Please try again.", 'ARMember'),
             'delTemplateSuccess' => esc_html__("Template has been deleted successfully.", 'ARMember'),
-            'delTemplateError' => esc_html__("There is an error while deleting template, please try again.", 'ARMember'),
-            'saveEmailTemplateSuccess' => esc_html__("Email Template Updated Successfully.", 'ARMember'),
-            'saveAutoMessageSuccess' => esc_html__("Message Updated Successfully.", 'ARMember'),
+            'delTemplateError' => esc_html__("Failed to delete the template. Please try again.", 'ARMember'),
+            'saveEmailTemplateSuccess' => esc_html__("Email template updated successfully.", 'ARMember'),
+            'saveAutoMessageSuccess' => esc_html__("Message updated successfully.", 'ARMember'),
             'saveBadgeSuccess' => esc_html__("Badges Updated Successfully.", 'ARMember'),
             'addAchievementSuccess' => esc_html__("Achievements Added Successfully.", 'ARMember'),
             'saveAchievementSuccess' => esc_html__("Achievements Updated Successfully.", 'ARMember'),
             'addDripRuleSuccess' => esc_html__("Rule Added Successfully.", 'ARMember'),
             'saveDripRuleSuccess' => esc_html__("Rule updated Successfully.", 'ARMember'),
-            'pastDateError' => esc_html__("Cannot Set Past Dates.", 'ARMember'),
-            'pastStartDateError' => esc_html__("Start date can not be earlier than current date.", 'ARMember'),
-            'pastExpireDateError' => esc_html__("Expire date can not be earlier than current date.", 'ARMember'),
-            'couponExpireDateError' => esc_html__("Expire date can not be earlier than start date.", 'ARMember'),
-            'uniqueformsetname' => esc_html__("This Set Name is already exist.", 'ARMember'),
-            'uniquesignupformname' => esc_html__("This Form Name is already exist.", 'ARMember'),
-            'installAddonError' => esc_html__('There is an error while installing addon, Please try again.', 'ARMember'),
+            'pastDateError' => esc_html__("Cannot set past dates.", 'ARMember'),
+            'pastStartDateError' => esc_html__("The start date cannot be earlier than the current date.", 'ARMember'),
+            'pastExpireDateError' => esc_html__("The expiration date cannot be earlier than the current date.", 'ARMember'),
+            'couponExpireDateError' => esc_html__("Expire date cannot be earlier than start date.", 'ARMember'),
+            'uniqueformsetname' => esc_html__("This set name already exists.", 'ARMember'),
+            'uniquesignupformname' => esc_html__("This form name already exists.", 'ARMember'),
+            'installAddonError' => esc_html__('Failed to install the add-on. Please try again.', 'ARMember'),
             'installAddonSuccess' => esc_html__('Addon installed successfully.', 'ARMember'),
-            'activeAddonError' => esc_html__('There is an error while activating addon, Please try agina.', 'ARMember'),
+            'activeAddonError' => esc_html__('Failed to activate the add-on. Please try again.', 'ARMember'),
             'activeAddonSuccess' => esc_html__('Addon activated successfully.', 'ARMember'),
             'deactiveAddonSuccess' => esc_html__('Addon deactivated successfully.', 'ARMember'),
             'pwdstrength_vweak' => esc_html__('Strength: Very Weak', 'ARMember'),
             'pwdstrength_weak' => esc_html__('Strength: Weak', 'ARMember'),
             'pwdstrength_good' => esc_html__('Strength: Good', 'ARMember'),
             'pwdstrength_vgood' => esc_html__('Strength: Strong', 'ARMember'),
-            'confirmCancelSubscription' => esc_html__('Are you sure you want to cancel subscription?', 'ARMember'),
-            'errorPerformingAction' => esc_html__("There is an error while performing this action, please try again.", 'ARMember'),
+            'confirmCancelSubscription' => esc_html__('Are you sure you want to cancel the subscription?', 'ARMember'),
+            'errorPerformingAction' => esc_html__("Failed to perform this action. Please try again.", 'ARMember'),
             'userSubscriptionCancel' => esc_html__("User's subscription has been canceled", 'ARMember'),
-            'cancelSubscriptionAlert' => esc_html__("Are you sure you want to cancel subscription?", 'ARMember'),
+            'cancelSubscriptionAlert' => esc_html__("Are you sure you want to cancel the subscription?", 'ARMember'),
             'ARM_Loding' => esc_html__("Loading..", 'ARMember'),
             'arm_nothing_found' => esc_html__('Oops, nothing found.', 'ARMember')
         );
@@ -5503,7 +5820,7 @@ if (!class_exists('ARMember')) {
                         'https://www.google.com/recaptcha/api.js'
                     );
                     
-                    wp_enqueue_script('arm-google-recaptcha',$arm_google_recaptcha_url, array('jquery'), MEMBERSHIP_VERSION);
+                    wp_enqueue_script('arm-google-recaptcha',$arm_google_recaptcha_url, array('jquery'), MEMBERSHIP_VERSION,false);
                 }
             }
         }
@@ -5524,11 +5841,11 @@ if (!class_exists('ARMember')) {
     }
 
     function arm_perform_update_function(){
-        @set_time_limit(0);
+        @set_time_limit(0); //phpcs:ignore --Reason: prevent timeout
         global $wp, $wpdb, $ARMember, $arm_global_settings, $arm_access_rules, $arm_members_class, $arm_payment_gateways, $arm_member_forms, $arm_members_directory,$arm_newdbversion,$arm_subscription_plans,$arm_capabilities_global;
-        $date = date('Y-m-d H:i:s');
+        $date = current_time('mysql'); //phpcs:ignore
         update_option('armember_update_started', $date);
-        $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_members']);
+        $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_members'],0,1);
         /* 1) Whole badge image url was stored in database, now only image name will be stored in database */
         $sql = $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_badges_achievements . "` WHERE `arm_badges_type` = 'badge' ORDER BY `arm_badges_id` DESC"); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
         $results = $wpdb->get_results($sql);//phpcs:ignore --Reason $sql is a query name
@@ -5549,7 +5866,7 @@ if (!class_exists('ARMember')) {
                 $badgeicon = end($badge_arr);
                 $badges_data = array('arm_badges_icon' => $badgeicon);
                 $where = array('arm_badges_id' => $badge->arm_badges_id);
-                $wpdb->update($ARMember->tbl_arm_badges_achievements, $badges_data, $where);
+                $wpdb->update($ARMember->tbl_arm_badges_achievements, $badges_data, $where); //phpcs:ignore --Reason $ARMember->tbl_arm_badges_achievements is a table name
 
                 if( $wpdb->last_error != "" ){
                 	$first_step_data['info_2'] = 'Whole badge image url was stored in database, now only image name will be stored in database';
@@ -5622,13 +5939,9 @@ if (!class_exists('ARMember')) {
 
         if (!empty($form_field_data)) {
             foreach ($form_field_data as $form_field_option) {
-                $arm_form_field_option = maybe_unserialize($form_field_option->arm_form_field_option);
+                $arm_form_field_option = arm_maybe_unserialize($form_field_option->arm_form_field_option);
                 $arm_buddypress_map_field = (isset($arm_form_field_option['mapfield']) && !empty($arm_form_field_option['mapfield'])) ? $arm_form_field_option['mapfield'] : 0;
-                $wpdb->update(
-                        $ARMember->tbl_arm_form_field, array(
-                            'arm_form_field_bp_field_id' => $arm_buddypress_map_field, // string
-                        ), array('arm_form_field_id' => $form_field_option->arm_form_field_id), array('%d'), array('%d')
-                );
+                $wpdb->update( $ARMember->tbl_arm_form_field, array( 'arm_form_field_bp_field_id' => $arm_buddypress_map_field, ), array('arm_form_field_id' =>  $form_field_option->arm_form_field_id), array('%d'), array('%d') ); //phpcs:ignore --Reason $ARMember->tbl_arm_form_field is a table name
 
                 if( $wpdb->last_error != "" ){
                 	$fourth_step_data['info_2'] = 'store old mapped fields in columns';
@@ -5820,7 +6133,7 @@ if (!class_exists('ARMember')) {
         if (!empty($amTotalUsers)) {
             foreach ($amTotalUsers as $usr) {
                 $user_id = $usr->ID;
-                $arm_secondary_status = get_user_meta($user_id, 'arm_secondary_status', true);
+                $arm_secondary_status = arm_get_user_meta($user_id, 'arm_secondary_status', true);
                 arm_set_member_status($user_id, 1, $arm_secondary_status); // activate user
 
                 if( $wpdb->last_error != "" ){
@@ -5830,12 +6143,12 @@ if (!class_exists('ARMember')) {
                 }
 
                 if (in_array($arm_secondary_status, array('2', '5'))) { //if user payment is failed or suspended status 
-                    $arm_user_plan_id = get_user_meta($user_id, 'arm_user_plan', true);
+                    $arm_user_plan_id = arm_get_user_meta($user_id, 'arm_user_plan', true);
                     if (!empty($arm_user_plan_id)) {
 
                         //Update suspended meta id 
                         $suspended_plan_ids = array($arm_user_plan_id);
-                        update_user_meta($user_id, 'arm_user_suspended_plan_ids', $suspended_plan_ids);
+                        arm_update_user_meta($user_id, 'arm_user_suspended_plan_ids', $suspended_plan_ids);
 
                         if( $wpdb->last_error != "" ){
                         	$seventh_step_data['info_3'] = 'Add suspended plan into users who have failed or suspended status';
@@ -5843,16 +6156,16 @@ if (!class_exists('ARMember')) {
                         	$seventh_step_data['error_3'] = $wpdb->last_error;
                         }
                                 
-                        $plan_expire_date = get_user_meta($user_id, 'arm_expire_plan_' . $arm_user_plan_id, true);
+                        $plan_expire_date = arm_get_user_meta($user_id, 'arm_expire_plan_' . $arm_user_plan_id, true);
                         $now = current_time('mysql');
 
 
                         if (empty($plan_expire_date) || $plan_expire_date > strtotime($now)) { //if plan is not expired
-                            $arm_next_due_date = get_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan_id, true);
-                            $arm_completed_recurring = get_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan_id, true);
-                            $arm_payment_mode = get_user_meta($user_id, 'arm_selected_payment_mode', true);
-                            $arm_current_plan_detail = get_user_meta($user_id, 'arm_current_plan_detail', true);
-                            $plan_data = maybe_unserialize($arm_current_plan_detail);
+                            $arm_next_due_date = arm_get_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan_id, true);
+                            $arm_completed_recurring = arm_get_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan_id, true);
+                            $arm_payment_mode = arm_get_user_meta($user_id, 'arm_selected_payment_mode', true);
+                            $arm_current_plan_detail = arm_get_user_meta($user_id, 'arm_current_plan_detail', true);
+                            $plan_data = arm_maybe_unserialize($arm_current_plan_detail);
                             $plan_amount = $plan_data['arm_subscription_plan_amount'];
                             $user_detail = get_userdata($user_id);
                             $payer_email = $user_detail->user_email;
@@ -5873,7 +6186,7 @@ if (!class_exists('ARMember')) {
                                         'arm_transaction_payment_type' => 'subscription',
                                         'arm_transaction_status' => 'failed',
                                         'arm_payment_mode' => 'manual_subscription',
-                                        'arm_payment_date' => date('Y-m-d H:i:s', $arm_next_due_date),
+                                        'arm_payment_date' => date('Y-m-d H:i:s', $arm_next_due_date), //phpcs:ignore
                                         'arm_amount' => $plan_amount,
                                         'arm_extra_vars' => maybe_serialize($extraParam),
                                     );
@@ -5888,7 +6201,7 @@ if (!class_exists('ARMember')) {
 
 
                                     $arm_completed_recurring++;
-                                    update_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan_id, $arm_completed_recurring);
+                                    arm_update_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan_id, $arm_completed_recurring);
 
                                     if( $wpdb->last_error != "" ){
                                     	$seventh_step_data['info_4'] = 'Updating user meta for auto complete recurring';
@@ -5908,7 +6221,7 @@ if (!class_exists('ARMember')) {
                                 }
 
                                 if (!empty($arm_next_due_date)) {
-                                    update_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan_id, $arm_next_due_date);
+                                    arm_update_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan_id, $arm_next_due_date);
 
                                     if( $wpdb->last_error != "" ){
                                     	$seventh_step_data['info_6'] = 'Updating user meta for next due payment';
@@ -5934,11 +6247,7 @@ if (!class_exists('ARMember')) {
             foreach ($arm_payment_log_data as $log_data) {
                 $i++;
                 $arm_log_id = $log_data->arm_log_id;
-                $wpdb->update(
-                        $arm_tbl_arm_payment_log, array(
-                    		'arm_invoice_id' => $i, // string
-                        ), array('arm_log_id' => $arm_log_id), array('%d'), array('%d')
-                );
+                $wpdb->update( $arm_tbl_arm_payment_log, array( 'arm_invoice_id' => $i, ), array('arm_log_id' => $arm_log_id), array('%d'), array('%d') ); //phpcs:ignore --Reason $arm_tbl_arm_payment_log is a table name
                 if( $wpdb->last_error != "" ){
                     $eighth_step_data['info_1_'.$i] = 'Update old users invoice ID and store last invoice id in wp-option table with `arm_last_invoice_id` meta';
                 	$eighth_step_data['query_1_'.$i] = $wpdb->last_query;
@@ -5954,11 +6263,7 @@ if (!class_exists('ARMember')) {
             foreach ($arm_bank_log_data as $bank_log_data) {
                 $i++;
                 $arm_bank_log_id = $bank_log_data->arm_log_id;
-                $wpdb->update(
-                        $arm_tbl_bank_transfer_log, array(
-                    'arm_invoice_id' => $i, // string
-                        ), array('arm_log_id' => $arm_bank_log_id), array('%d'), array('%d')
-                );
+                $wpdb->update( $arm_tbl_bank_transfer_log, array( 'arm_invoice_id' => $i, ), array('arm_log_id' => $arm_bank_log_id), array('%d'), array('%d') ); //phpcs:ignore --Reason $arm_tbl_bank_transfer_log is a table name
 
                 if( $wpdb->last_error != "" ){
                 	$eighth_step_data['info_2'] = 'Update old users invoice ID and store last invoice id in wp-option table with `arm_last_invoice_id` meta for bank transfer log';
@@ -5997,29 +6302,29 @@ if (!class_exists('ARMember')) {
             $cn = 1;
             foreach ($amTotalUsers as $usr) {
                 $user_id = $usr->ID;
-                $arm_user_plan = get_user_meta($user_id, 'arm_user_plan', true);
-                /*$arm_current_plan_detail = get_user_meta($user_id, 'arm_current_plan_detail', true);
-                $arm_start_plan = get_user_meta($user_id, 'arm_start_plan_' . $arm_user_plan, true);
-                $arm_expire_plan = get_user_meta($user_id, 'arm_expire_plan_' . $arm_user_plan, true);
-                $arm_is_user_in_trial = get_user_meta($user_id, 'arm_is_plan_trial_' . $arm_user_plan, true);
-                $arm_trial_start = get_user_meta($user_id, 'arm_trial_start_date', true);
-                $arm_trial_end = get_user_meta($user_id, 'arm_expire_plan_trial', true);
-                $arm_payment_mode = get_user_meta($user_id, 'arm_selected_payment_mode', true);
-                $arm_payment_cycle = get_user_meta($user_id, 'arm_selected_payment_cycle', true);
-                $arm_is_user_in_grace = get_user_meta($user_id, 'arm_is_grace_period', true);
-                $arm_grace_period_end = get_user_meta($user_id, 'arm_grace_period_end', true);
-                $arm_grace_period_action = get_user_meta($user_id, 'arm_grace_period_action', true);
-                $arm_subscr_effective = get_user_meta($user_id, 'arm_subscr_effective', true);
-                $arm_change_plan_to = get_user_meta($user_id, 'arm_change_plan_to', true);
-                $arm_user_gateway = get_user_meta($user_id, 'arm_using_gateway_' . $arm_user_plan, true);
-                $arm_gateway = get_user_meta($user_id, 'arm_' . $arm_user_gateway . '_' . $arm_user_plan, true);
-                $arm_subscr_id = get_user_meta($user_id, 'arm_subscr_id_' . $arm_user_plan, true);
-                $arm_next_due_payment = get_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan, true);
-                $arm_completed_recurring = get_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan, true);
-                $arm_sent_msgs = get_user_meta($user_id, 'arm_sent_msgs_' . $arm_user_plan, true);
-                $arm_cancelled_plan = get_user_meta($user_id, 'arm_cencelled_plan_' . $arm_user_plan, true);*/
+                $arm_user_plan = arm_get_user_meta($user_id, 'arm_user_plan', true);
+                /*$arm_current_plan_detail = arm_get_user_meta($user_id, 'arm_current_plan_detail', true);
+                $arm_start_plan = arm_get_user_meta($user_id, 'arm_start_plan_' . $arm_user_plan, true);
+                $arm_expire_plan = arm_get_user_meta($user_id, 'arm_expire_plan_' . $arm_user_plan, true);
+                $arm_is_user_in_trial = arm_get_user_meta($user_id, 'arm_is_plan_trial_' . $arm_user_plan, true);
+                $arm_trial_start = arm_get_user_meta($user_id, 'arm_trial_start_date', true);
+                $arm_trial_end = arm_get_user_meta($user_id, 'arm_expire_plan_trial', true);
+                $arm_payment_mode = arm_get_user_meta($user_id, 'arm_selected_payment_mode', true);
+                $arm_payment_cycle = arm_get_user_meta($user_id, 'arm_selected_payment_cycle', true);
+                $arm_is_user_in_grace = arm_get_user_meta($user_id, 'arm_is_grace_period', true);
+                $arm_grace_period_end = arm_get_user_meta($user_id, 'arm_grace_period_end', true);
+                $arm_grace_period_action = arm_get_user_meta($user_id, 'arm_grace_period_action', true);
+                $arm_subscr_effective = arm_get_user_meta($user_id, 'arm_subscr_effective', true);
+                $arm_change_plan_to = arm_get_user_meta($user_id, 'arm_change_plan_to', true);
+                $arm_user_gateway = arm_get_user_meta($user_id, 'arm_using_gateway_' . $arm_user_plan, true);
+                $arm_gateway = arm_get_user_meta($user_id, 'arm_' . $arm_user_gateway . '_' . $arm_user_plan, true);
+                $arm_subscr_id = arm_get_user_meta($user_id, 'arm_subscr_id_' . $arm_user_plan, true);
+                $arm_next_due_payment = arm_get_user_meta($user_id, 'arm_next_due_payment_' . $arm_user_plan, true);
+                $arm_completed_recurring = arm_get_user_meta($user_id, 'arm_completed_recurring_' . $arm_user_plan, true);
+                $arm_sent_msgs = arm_get_user_meta($user_id, 'arm_sent_msgs_' . $arm_user_plan, true);
+                $arm_cancelled_plan = arm_get_user_meta($user_id, 'arm_cencelled_plan_' . $arm_user_plan, true);*/
 
-                /*$arm_user_plan_array['arm_current_plan_detail'] = maybe_unserialize($arm_current_plan_detail);
+                /*$arm_user_plan_array['arm_current_plan_detail'] = arm_maybe_unserialize($arm_current_plan_detail);
                 $arm_user_plan_array['arm_start_plan'] = $arm_start_plan;
                 $arm_user_plan_array['arm_expire_plan'] = $arm_expire_plan;
                 $arm_user_plan_array['arm_is_trial_plan'] = $arm_is_user_in_trial;
@@ -6037,7 +6342,7 @@ if (!class_exists('ARMember')) {
                 $arm_user_plan_array['arm_subscr_id'] = $arm_subscr_id;
                 $arm_user_plan_array['arm_next_due_payment'] = $arm_next_due_payment;
                 $arm_user_plan_array['arm_completed_recurring'] = $arm_completed_recurring;
-                $arm_user_plan_array['arm_sent_msgs'] = maybe_unserialize($arm_sent_msgs);
+                $arm_user_plan_array['arm_sent_msgs'] = arm_maybe_unserialize($arm_sent_msgs);
                 $arm_user_plan_array['arm_cencelled_plan'] = $arm_cancelled_plan;*/
                 
 
@@ -6081,7 +6386,7 @@ if (!class_exists('ARMember')) {
                         case 'arm_user_plan':
                             break;
                         case 'arm_current_plan_detail':
-                            $arm_user_plan_array['arm_current_plan_detail'] = maybe_unserialize($meta_value);
+                            $arm_user_plan_array['arm_current_plan_detail'] = arm_maybe_unserialize($meta_value);
                             break;
                         case 'arm_start_plan_'.$arm_user_plan:
                             $arm_user_plan_array['arm_start_plan'] = $meta_value;
@@ -6122,7 +6427,7 @@ if (!class_exists('ARMember')) {
                         case 'arm_using_gateway_'.$arm_user_plan:
                             $arm_user_plan_array['arm_user_gateway'] = $meta_value;
                             $arm_user_gateway = $meta_value;
-                            $arm_user_plan_array['arm_'.$arm_user_gateway] = get_user_meta($user_id,'arm_'.$arm_user_gateway.'_'.$arm_user_plan,true);
+                            $arm_user_plan_array['arm_'.$arm_user_gateway] = arm_get_user_meta($user_id,'arm_'.$arm_user_gateway.'_'.$arm_user_plan,true);
                             break;
                         case 'arm_subscr_id_'.$arm_user_plan:
                             $arm_user_plan_array['arm_subscr_id'] = $meta_value;
@@ -6134,7 +6439,7 @@ if (!class_exists('ARMember')) {
                             $arm_user_plan_array['arm_completed_recurring'] = $meta_value;
                             break;
                         case 'arm_sent_msgs_'.$arm_user_plan:
-                            $arm_user_plan_array['arm_sent_msgs'] = maybe_unserialize($meta_value);
+                            $arm_user_plan_array['arm_sent_msgs'] = arm_maybe_unserialize($meta_value);
                             break;
                         case 'arm_cencelled_plan_'.$arm_user_plan:
                             $arm_user_plan_array['arm_cencelled_plan'] = $meta_value;
@@ -6146,21 +6451,21 @@ if (!class_exists('ARMember')) {
 
                 $arm_user_plan_array = shortcode_atts($default_plan_array,$arm_user_plan_array);
 
-                update_user_meta($user_id, 'arm_user_plan_ids', $arm_user_plan_id_array);
+                arm_update_user_meta($user_id, 'arm_user_plan_ids', $arm_user_plan_id_array);
                 if( $wpdb->last_error != "" ){
                 	$ninth_step_data['info_' . $cn . '_1'] = 'Updating arm_user_plan_ids';
                 	$ninth_step_data['query_' . $cn . '_1'] = $wpdb->last_query;
                 	$ninth_step_data['error_' . $cn . '_1'] = $wpdb->last_error;
                 }
 
-                update_user_meta($user_id, 'arm_user_last_plan', $arm_user_plan);
+                arm_update_user_meta($user_id, 'arm_user_last_plan', $arm_user_plan);
                 if( $wpdb->last_error != "" ){
                 	$ninth_step_data['info_' . $cn . '_2'] = 'Updating arm_user_last_plan';
                 	$ninth_step_data['query_' . $cn . '_2'] = $wpdb->last_query;
                 	$ninth_step_data['error_' . $cn . '_2'] = $wpdb->last_error;
                 }
 
-                update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan, $arm_user_plan_array);
+                arm_update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan, $arm_user_plan_array);
                 if( $wpdb->last_error != "" ){
                 	$ninth_step_data['info_' . $cn . '_3'] = 'Updating arm_user_plan_' . $arm_user_plan;
                 	$ninth_step_data['query_' . $cn . '_3'] = $wpdb->last_query;
@@ -6215,7 +6520,7 @@ if (!class_exists('ARMember')) {
 
 
         $arm_email_template_formate = array('%s', '%s', '%s', '%s', '%d');
-        $wpdb->insert($ARMember->tbl_arm_email_templates, $arm_manual_email_notification, $arm_email_template_formate);
+        $wpdb->insert($ARMember->tbl_arm_email_templates, $arm_manual_email_notification, $arm_email_template_formate); //phpcs:ignore --Reason $ARMember->tbl_arm_email_templates is a table name
 
         $tenth_step_data = array();
 
@@ -6226,7 +6531,7 @@ if (!class_exists('ARMember')) {
         }
 
 
-        $wpdb->delete($ARMember->tbl_arm_auto_message,array('arm_message_type' => 'on_menual_activation'));
+        $wpdb->delete($ARMember->tbl_arm_auto_message,array('arm_message_type' => 'on_menual_activation')); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
         if( $wpdb->last_error != "" ){
 	        $tenth_step_data['info_2'] = 'deleting on manual activation mail from `arm_auto_message` table';
 	        $tenth_step_data['query_2'] = $wpdb->last_query;
@@ -6235,14 +6540,6 @@ if (!class_exists('ARMember')) {
 
         $arm_db_logs .= " Step 10 => ". json_encode($tenth_step_data). " === ";
         update_option('armember_update_logs',$arm_db_logs);
-
-        /* 11) Login form redirections, sign up form redirections, setup redirection, default redirection are moved to General Settings->Redirection Rules tab
-
-          Login - redirection settings of Login form which is used in mapped login page will be saved
-          sign up - form wise redirection will be saved
-          setup - thank you page
-
-         */
 
         $arm_redirection_settings = array();
         /* ----------------sign up  ------------------------ */
@@ -6477,7 +6774,7 @@ if (!class_exists('ARMember')) {
         if (!empty($paypal_pro_array)) {
             foreach ($paypal_pro_array as $log_id => $payment_date) {
                 $new_payment_date = substr($payment_date, 4, 4) . "-" . substr($payment_date, 0, 2) . "-" . substr($payment_date, 2, 2) . " 00:00:00";
-                $wpdb->update($arm_tbl_arm_payment_log, array('arm_payment_date' => $new_payment_date), array('arm_log_id' => $log_id), array('%s'), array('%d'));
+                $wpdb->update($arm_tbl_arm_payment_log, array('arm_payment_date' => $new_payment_date), array('arm_log_id' => $log_id), array('%s'), array('%d')); //phpcs:ignore --Reason $arm_tbl_arm_payment_log is a table name
             }
         }
 
@@ -6501,11 +6798,11 @@ if (!class_exists('ARMember')) {
         if (!empty($amTotalUsers)) {
             foreach ($amTotalUsers as $usr) {
                 $user_id = $usr->ID;
-                $arm_user_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                $arm_user_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                 $arm_user_plan_ids = !empty($arm_user_plan_ids) ? $arm_user_plan_ids : array();
                 if (!empty($arm_user_plan_ids)) {
                     foreach ($arm_user_plan_ids as $arm_user_plan_id) {
-                        $user_plan_data = get_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, true);
+                        $user_plan_data = arm_get_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, true);
 
                         $planDetail = $user_plan_data['arm_current_plan_detail'];
                         if (!empty($planDetail)) {
@@ -6527,14 +6824,14 @@ if (!class_exists('ARMember')) {
                                 $plan_start_date = '';
                                 if (!empty($actual_plan_start_date)) {
                                     $plan_start_date = strtotime("-30 Minutes", $actual_plan_start_date);
-                                    $plan_start_date = date('Y-m-d H:i:s', $plan_start_date);
+                                    $plan_start_date = date('Y-m-d H:i:s', $plan_start_date); //phpcs:ignore
                                 }
 
 
                                 $trial_start_date = '';
                                 if (!empty($actual_trial_start_date)) {
                                     $trial_start_date = strtotime("-30 Minutes", $actual_trial_start_date);
-                                    $trial_start_date = date('Y-m-d H:i:s', $trial_start_date);
+                                    $trial_start_date = date('Y-m-d H:i:s', $trial_start_date); //phpcs:ignore
                                 }
 
                                 $arm_user_payment_cycle = $user_plan_data['arm_payment_cycle'];
@@ -6557,11 +6854,11 @@ if (!class_exists('ARMember')) {
                                     $allow_trial = false;
                                 }
                                 $user_plan_data['arm_completed_recurring'] = $total_completed_recurrence;
-                                update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, $user_plan_data);
+                                arm_update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, $user_plan_data);
 
                                 $arm_next_payment_date = $arm_members_class->arm_get_next_due_date($user_id, $arm_user_plan_id, $allow_trial, $arm_user_payment_cycle);
                                 $user_plan_data['arm_next_due_payment'] = $arm_next_payment_date;
-                                update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, $user_plan_data);
+                                arm_update_user_meta($user_id, 'arm_user_plan_' . $arm_user_plan_id, $user_plan_data);
                             }
                         }
                     }
@@ -6642,7 +6939,7 @@ if (!class_exists('ARMember')) {
         if (!empty($users)) {
             $un = 1;
             foreach ($users as $user) {
-                $user_update = update_user_meta($user, 'arm_firsttime_login', 1);
+                $user_update = arm_update_user_meta($user, 'arm_firsttime_login', 1);
                 if( $wpdb->last_error != "" ){
 	                $fiftinth_step_data['info_1_' . $un] = 'update existing all users meta `arm_firsttime_login` for first time login';
 	                $fiftinth_step_data['query_1_' . $un] = $wpdb->last_query;
@@ -6687,7 +6984,7 @@ if (!class_exists('ARMember')) {
 
         /* 18) update user profile field labels in profile template options in database */
         $profile_data = $wpdb->get_row($wpdb->prepare('SELECT `arm_options` FROM `' . $arm_member_template_tbl . '` WHERE arm_id = %d', 1));//phpcs:ignore --Reason $arm_member_template_tbl is table name
-        $options = maybe_unserialize($profile_data->arm_options);
+        $options = arm_maybe_unserialize($profile_data->arm_options);
         $profile_fields = $options['profile_fields'];
         $dbProfileFields = $arm_members_directory->arm_template_profile_fields();
         $labels = array();
@@ -6695,7 +6992,7 @@ if (!class_exists('ARMember')) {
             $labels[$k] = isset($dbProfileFields[$k]) ? $dbProfileFields[$k]['label'] : '';
         }
         $options['label'] = $labels;
-        $wpdb->update($arm_member_template_tbl, array('arm_options' => maybe_serialize($options)), array('arm_id' => 1));
+        $wpdb->update($arm_member_template_tbl, array('arm_options' => maybe_serialize($options)), array('arm_id' => 1)); //phpcs:ignore --Reason $arm_member_template_tbl is table name
         $eighteen_step_data = array();
         if( $wpdb->last_error != "" ){
 	        $eighteen_step_data['info_1'] = 'update user profile field labels in profile template options in database';
@@ -6707,7 +7004,7 @@ if (!class_exists('ARMember')) {
 
         /* 19) Migrate for display admin users field */
         $profile_temp_data = $wpdb->get_row($wpdb->prepare("SELECT `arm_options`,`arm_slug` FROM `" . $arm_member_template_tbl . "` WHERE arm_id = %d", 1));//phpcs:ignore --Reason $arm_member_template_tbl is table name
-        $options = maybe_unserialize($profile_temp_data->arm_options);
+        $options = arm_maybe_unserialize($profile_temp_data->arm_options);
         $profileTemplateOptions = $options;
         $templateSlug = $profile_temp_data->arm_slug;
         $display_admin_users = isset($options['show_admin_users']) ? $options['show_admin_users'] : 0;
@@ -6715,7 +7012,7 @@ if (!class_exists('ARMember')) {
             $profileTemplateOptions['default_cover_photo'] = 1;
         }
         $profileTemplateOptions['hide_empty_profile_fields'] = 1;
-        $wpdb->update($arm_member_template_tbl, array('arm_options' => maybe_serialize($profileTemplateOptions)), array('arm_id' => 1));
+        $wpdb->update($arm_member_template_tbl, array('arm_options' => maybe_serialize($profileTemplateOptions)), array('arm_id' => 1)); //phpcs:ignore --Reason $arm_member_template_tbl is table name
         $ninteen_step_data = array();
         if( $wpdb->last_error != "" ){
 	        $ninteen_step_data['info_1'] = 'pdate user profile field options in profile template options in database';
@@ -6723,7 +7020,7 @@ if (!class_exists('ARMember')) {
 	        $ninteen_step_data['error_1'] = $wpdb->last_error;
         }
 
-        $wpdb->update($arm_member_template_tbl, array('arm_enable_admin_profile' => $display_admin_users), array('arm_id' => 1));
+        $wpdb->update($arm_member_template_tbl, array('arm_enable_admin_profile' => $display_admin_users), array('arm_id' => 1)); //phpcs:ignore --Reason $arm_member_template_tbl is table name
 
         if( $wpdb->last_error != "" ){
 	        $ninteen_step_data['info_2'] = 'update show_admin_profile option in database';
@@ -6965,7 +7262,7 @@ if (!class_exists('ARMember')) {
         </div><div class="armclear"></div>';
         }
 
-        $wpdb->update($arm_member_template_tbl, array('arm_template_html' => $arm_template_html), array('arm_id' => 1));
+        $wpdb->update($arm_member_template_tbl, array('arm_template_html' => $arm_template_html), array('arm_id' => 1)); //phpcs:ignore --Reason $arm_member_template_tbl is table name
         $twenty_step_data = array();
         if( $wpdb->last_error != "" ){
 	        $twenty_step_data['info_1'] = 'update profile template html in database';
@@ -6975,7 +7272,7 @@ if (!class_exists('ARMember')) {
         $arm_db_logs .= " Step 20 => ". json_encode($twenty_step_data). " === ";
         update_option('armember_update_logs',$arm_db_logs);
 
-        $date = date('Y-m-d H:i:s');
+        $date = current_time('mysql'); //phpcs:ignore
         update_option('armember_update_end', $date);
 
         delete_option('arm_update_to_new_version');
@@ -6994,9 +7291,9 @@ if (!class_exists('ARMember')) {
 
         $errors = array();
         $message = "";
-        if($is_ajax_call==true || $is_ajax_call=='1' || $is_ajax_call==1)
+        if(!empty($arm_capabilities) || $is_ajax_call==true || $is_ajax_call=='1' || $is_ajax_call==1)
         {
-            if (!current_user_can($arm_capabilities)) 
+            if (!current_user_can($arm_capabilities))
             {
                 $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                 $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
@@ -7007,22 +7304,22 @@ if (!class_exists('ARMember')) {
             }
         }
         
-        $wpnonce = isset($_REQUEST['_wpnonce']) ? sanitize_text_field($_REQUEST['_wpnonce']) : '';
+        $wpnonce = isset($_REQUEST['_wpnonce']) ? sanitize_text_field($_REQUEST['_wpnonce']) : ''; //phpcs:ignore
         if(empty($wpnonce))
         {
-            $wpnonce = isset($_REQUEST['arm_wp_nonce']) ? sanitize_text_field($_REQUEST['arm_wp_nonce']) : '';
+            $wpnonce = isset($_REQUEST['arm_wp_nonce']) ? sanitize_text_field($_REQUEST['arm_wp_nonce']) : ''; //phpcs:ignore
         }
         $arm_verify_nonce_flag = wp_verify_nonce( $wpnonce, 'arm_wp_nonce' );
         if( empty( $wpnonce) && $check_nonce == 1 )
         {
-            $errors[]                = esc_html__( 'Sorry, Your request can not process due to nonce not found.', 'ARMember' );
+            $errors[]                = esc_html__( 'Sorry, Your request cannot process due to nonce not found.', 'ARMember' );
             $return_array            = $arm_global_settings->handle_return_messages( $errors, $message );
             $return_array['message'] = $return_array['msg'];
             echo json_encode( $return_array );
             exit;
         }
         else if( !$arm_verify_nonce_flag && $check_nonce == 1 ) {
-            $errors[]                = esc_html__( 'Sorry, Your request can not process due to security reason.', 'ARMember' );
+            $errors[]                = esc_html__( 'Sorry, Your request cannot process due to security reason.', 'ARMember' );
             $return_array            = $arm_global_settings->handle_return_messages( $errors, $message );
             $return_array['message'] = $return_array['msg'];
             echo json_encode($return_array);
@@ -7055,6 +7352,9 @@ if (!class_exists('ARMember')) {
          */
         $arm_session_id = session_id();
         if( empty($arm_session_id) || $force == true ) {
+            if ( ! headers_sent() ) {
+                @session_cache_limiter( '' ); //phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+            }
             //if(!isset($_SESSION)){
                 @session_start();
             //}            
@@ -7204,6 +7504,8 @@ if (!class_exists('ARMember')) {
             'ul' => $this->armember_global_attributes(),
         );
 
+        $arm_allowed_html = apply_filters('armember_allowed_html_tags_external', $arm_allowed_html);
+        
         return $arm_allowed_html;
     }
 
@@ -7284,7 +7586,7 @@ if (!class_exists('ARMember')) {
 	}
 
     function armember_global_attributes(){
-        return array(
+        $arm_global_attributes = array(
             'class' => array(),
             'id' => array(),
             'title' => array(),
@@ -7292,10 +7594,13 @@ if (!class_exists('ARMember')) {
             'lang' => array(),
             'style' => array(),
         );
+
+        $arm_global_attributes = apply_filters('armember_global_allowed_html_attributes_external', $arm_global_attributes);
+        return $arm_global_attributes;
     }
 
     function armember_visible_tag_attributes(){
-        return array(
+         $armember_visible_tag_attributes = array(
             /* 'onblur' => array(),
             'onchange' => array(),
             'onclick' => array(),
@@ -7327,6 +7632,8 @@ if (!class_exists('ARMember')) {
             'onselect' => array(),
             'onwheel' => array() */
         );
+        $armember_visible_tag_attributes = apply_filters('armember_visible_tag_allowed_html_attributes_external', $armember_visible_tag_attributes);
+        return $armember_visible_tag_attributes;
     }
 
     function arm_receive_heartbeat_func($response, $data) {
@@ -7349,10 +7656,9 @@ if (!class_exists('ARMember')) {
                 $stored_cookie = $_COOKIE['arm_cookie_' . $user_id]; //phpcs:ignore
                 $inserted_id = explode('||', $stored_cookie);
                 $session_id = trim($inserted_id[0]);
-                $wp_insert_id = trim($inserted_id[1]);
+                $wp_insert_id = intval(trim($inserted_id[1]));
 
-                $login_date_res = $wpdb->get_row("SELECT `arm_history_id`, `arm_logged_in_date` FROM `" . $ARMember->tbl_arm_login_history . "` WHERE `arm_history_id`=".$wp_insert_id, ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_login_history is a table name
-                //$login_date_res = $wpdb->get_row("SELECT `arm_history_id`, `arm_logged_in_date` FROM `" . $ARMember->tbl_arm_login_history . "` WHERE `arm_user_id`=".$user_id." AND arm_user_current_status=1 ORDER BY arm_history_id desc", ARRAY_A);
+                $login_date_res = $wpdb->get_row( $wpdb->prepare( "SELECT `arm_history_id`, `arm_logged_in_date` FROM `{$ARMember->tbl_arm_login_history}` WHERE `arm_history_id` = %d", $wp_insert_id), ARRAY_A); //phpcs:ignore --Reason $ARMember->tbl_arm_login_history is a table name
                 
                 if(!empty($login_date_res)) {
                     $login_date = $login_date_res['arm_logged_in_date'];
@@ -7360,19 +7666,14 @@ if (!class_exists('ARMember')) {
 
                     if($login_history_id != 0 && $login_date != "0000-00-00 00:00:00") {
 
-                        //$arm_current_time = date('Y-m-d H:i:s');
                         $arm_current_time = current_time('timestamp');
-                        $arm_current_time_date_time = date('Y-m-d H:i:s',$arm_current_time);
+                        $arm_current_time_date_time = date('Y-m-d H:i:s',$arm_current_time); //phpcs:ignore
 
 
                         $login_duration = $arm_current_time - strtotime($login_date);
-                        $arm_login_duration = date('H:i:s', $login_duration);
+                        $arm_login_duration = date('H:i:s', $login_duration);  //phpcs:ignore
 
-                        $wpdb->update(
-                            $ARMember->tbl_arm_login_history,
-                            array('arm_logout_date'=>$arm_current_time_date_time, 'arm_login_duration'=>$arm_login_duration),
-                            array('arm_history_id'=>$login_history_id)
-                        );
+                        $wpdb->update( $ARMember->tbl_arm_login_history, array('arm_logout_date'=>$arm_current_time_date_time,  'arm_login_duration'=>$arm_login_duration), array('arm_history_id'=>$login_history_id), array('%s', '%s'), array('%d') ); //phpcs:ignore --Reason $ARMember->tbl_arm_login_history is a table name
                         $response['arm_user_logout_status_updated'] = '1';
 
                     }
@@ -7435,18 +7736,18 @@ if (!class_exists('ARMember')) {
 
     function arm_get_need_help_content_func($param) {
         
-        $wpnonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( $_REQUEST['_wpnonce'] ) : '';
+        $wpnonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( $_REQUEST['_wpnonce'] ) : ''; //phpcs:ignore
         $arm_verify_nonce_flag = wp_verify_nonce( $wpnonce, 'arm_wp_nonce' );//phpcs:ignore --Reason:Verifying nonce
         if ( ! $arm_verify_nonce_flag ) {
             $response['status'] = 'error';
             $response['title'] = esc_html__( 'Error', 'ARMember' );
-            $response['msg'] = esc_html__( 'Sorry, Your request can not process due to security reason.', 'ARMember' );
+            $response['msg'] = esc_html__( 'Sorry, Your request cannot process due to security reason.', 'ARMember' );
             wp_send_json( $response );
             die();
         }
         $arm_doc_content = "";
-        if ( !empty($_POST['action']) && $_POST['action'] == 'arm_get_need_help_content' && !empty($_POST['page']) ) {
-            $help_page = sanitize_text_field( $_POST['page'] );
+        if ( !empty($_POST['action']) && $_POST['action'] == 'arm_get_need_help_content' && !empty($_POST['page']) ) { //phpcs:ignore
+            $help_page = sanitize_text_field( $_POST['page'] ); //phpcs:ignore
             $arm_get_data_url = 'https://www.armemberplugin.com/';
                 $arm_get_data_params = array(
                     'method' => 'POST',
@@ -7478,11 +7779,19 @@ if (!class_exists('ARMember')) {
                     //Replace the URL if it not strats with 'https' or 'http'.
                     if(extension_loaded('xml')){
                         $arm_xml_obj = new DOMDocument();
-                        $arm_xml_obj->loadHTML($arm_json_paresed_data);
+                        libxml_use_internal_errors(true); 
+                        $arm_xml_obj->loadHTML( '<?xml encoding="UTF-8">' . $arm_json_paresed_data, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD ); 
+                        libxml_clear_errors(); 
+                        libxml_use_internal_errors(false);
                         foreach($arm_xml_obj->getElementsByTagName('a') as $arm_anchor_tag_data){
                             $arm_anchor_href = $arm_anchor_tag_data->getAttribute('href');
+                            $arm_anchor_target = $arm_anchor_tag_data->getAttribute('target');
                             if( false === strpos($arm_anchor_href, 'https://') && false === strpos($arm_anchor_href, 'http://') ){
                                 $arm_anchor_tag_data->setAttribute('href', $arm_doc_url.$arm_anchor_href);
+                            }
+
+                            if( false === strpos($arm_anchor_target, '_blank') ){
+                                $arm_anchor_tag_data->setAttribute('target', '_blank');
                             }
                         }
 
@@ -7531,8 +7840,8 @@ if (!class_exists('ARMember')) {
             $forms['arm_is_template'] = 1;
             $forms['arm_ref_template'] = 6;
             $forms['arm_set_id'] = 0;
-            $forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-            $forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+            $forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+            $forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
     
             $form_settings = array(
                 'redirect_type' => 'page',
@@ -7620,7 +7929,7 @@ if (!class_exists('ARMember')) {
             );
     
             $forms['arm_form_settings'] = maybe_serialize($form_settings);
-            $wpdb->insert($ARMember->tbl_arm_forms, $forms);
+            $wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
             $form_id = $wpdb->insert_id;
     
             $field_options = array(
@@ -7631,7 +7940,7 @@ if (!class_exists('ARMember')) {
                 'meta_key' => 'user_login',
                 'required' => '1',
                 'hide_username' => '0',
-                'blank_message' => esc_html__('Username can not be left blank','ARMember'),
+                'blank_message' => esc_html__('Username cannot be left blank','ARMember'),
                 'invalid_message' => esc_html__('Please enter valid username','ARMember'),
                 'default_field' => '1',
             );
@@ -7642,10 +7951,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_login',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7658,7 +7967,7 @@ if (!class_exists('ARMember')) {
                 'meta_key' => 'first_name',
                 'required' => '1',
                 'hide_firstname' => '0',
-                'blank_message' => esc_html__('First Name can not be left blank.','ARMember'),
+                'blank_message' => esc_html__('First Name cannot be left blank.','ARMember'),
                 'default_field' => '1'
             );
     
@@ -7668,10 +7977,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'first_name',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
                 );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7684,7 +7993,7 @@ if (!class_exists('ARMember')) {
                 'meta_key' => 'last_name',
                 'required' => '1',
                 'hide_lastname' => '0',
-                'blank_message' => esc_html__('Last Name can not be left blank.','ARMember'),
+                'blank_message' => esc_html__('Last Name cannot be left blank.','ARMember'),
                 'default_field' => '1'
             );
     
@@ -7694,10 +8003,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'last_name',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7709,7 +8018,7 @@ if (!class_exists('ARMember')) {
                 'type' => 'email',
                 'meta_key' => 'user_email',
                 'required' => '1',
-                'blank_message' => esc_html__('Email Address can not be left blank.','ARMember'),
+                'blank_message' => esc_html__('Email Address cannot be left blank.','ARMember'),
                 'invalid_message' => esc_html__('Please enter valid email address.','ARMember'),
                 'default_field' => '1'
             );
@@ -7720,10 +8029,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_email',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7745,7 +8054,7 @@ if (!class_exists('ARMember')) {
                 ),
                 'meta_key' => 'user_pass',
                 'required' => '1',
-                'blank_message' => esc_html__('Password can not be left blank.','ARMember'),
+                'blank_message' => esc_html__('Password cannot be left blank.','ARMember'),
                 'invalid_message' => esc_html__('Please enter valid password.','ARMember')
             );
     
@@ -7755,10 +8064,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_pass',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);//phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7776,10 +8085,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => '',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => '1',
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $fields);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $fields); //phpcs:ignore
     
             unset($field_options);
             unset($fields);
@@ -7802,8 +8111,8 @@ if (!class_exists('ARMember')) {
             $forms['arm_is_template'] = '1';
             $forms['arm_ref_template'] = 6;
             $forms['arm_set_id'] = '-6';
-            $forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-            $forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+            $forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+            $forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
     
             $form_template_settings = array();
             $form_settings = array();
@@ -7945,7 +8254,7 @@ if (!class_exists('ARMember')) {
             $form_template_settings = $form_settings;
             $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
     
-            $wpdb->insert($ARMember->tbl_arm_forms, $forms);
+            $wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
             $form_id = $wpdb->insert_id;
             $field_options = array(
                 'id' => 'user_login',
@@ -7959,7 +8268,7 @@ if (!class_exists('ARMember')) {
                 ),
                 'required' => '1',
                 'meta_key' => 'user_login',
-                'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+                'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
                 'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
                 'prefix' => '',
                 'suffix' => '',
@@ -7972,10 +8281,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_login',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -7998,7 +8307,7 @@ if (!class_exists('ARMember')) {
                 ),
                 'meta_key' => 'user_pass',
                 'required' => '1',
-                'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+                'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
                 'invalid_message' => esc_html__('Please enter valid password', 'ARMember')
             );
     
@@ -8008,10 +8317,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_pass',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8032,10 +8341,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'rememberme',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8054,10 +8363,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => '',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8077,8 +8386,8 @@ if (!class_exists('ARMember')) {
             $forms['arm_is_template'] = '1';
             $forms['arm_ref_template'] = 6;
             $forms['arm_set_id'] = '-6';
-            $forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-            $forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+            $forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+            $forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
     
     
             $form_template_settings['redirect_type'] = 'message';
@@ -8087,7 +8396,7 @@ if (!class_exists('ARMember')) {
     
             $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
     
-            $wpdb->insert($ARMember->tbl_arm_forms, $forms);
+            $wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
             $form_id = $wpdb->insert_id;
     
             $field_options = array(
@@ -8102,7 +8411,7 @@ if (!class_exists('ARMember')) {
                 ),
                 'required' => '1',
                 'meta_key' => 'user_login',
-                'blank_message' => esc_html__('Username can not be left blank.', 'ARMember'),
+                'blank_message' => esc_html__('Username cannot be left blank.', 'ARMember'),
                 'invalid_message' => esc_html__('Please enter valid username.', 'ARMember'),
                 'prefix' => '',
                 'suffix' => '',
@@ -8115,10 +8424,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_login',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8137,10 +8446,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => '',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8160,8 +8469,8 @@ if (!class_exists('ARMember')) {
             $forms['arm_is_template'] = '1';
             $forms['arm_ref_template'] = 6;
             $forms['arm_set_id'] = '-6';
-            $forms['arm_form_updated_date'] = date('Y-m-d H:i:s');
-            $forms['arm_form_created_date'] = date('Y-m-d H:i:s');
+            $forms['arm_form_updated_date'] = current_time('mysql'); //phpcs:ignore
+            $forms['arm_form_created_date'] = current_time('mysql'); //phpcs:ignore
     
             $form_template_settings['redirect_type'] = 'message';
             $form_template_settings['message'] = esc_html__('Your password changed successfully.','ARMember');
@@ -8169,7 +8478,7 @@ if (!class_exists('ARMember')) {
     
             $forms['arm_form_settings'] = maybe_serialize($form_template_settings);
     
-            $wpdb->insert($ARMember->tbl_arm_forms, $forms);
+            $wpdb->insert($ARMember->tbl_arm_forms, $forms); //phpcs:ignore
             $form_id = $wpdb->insert_id;
     
             $field_options = array(
@@ -8189,7 +8498,7 @@ if (!class_exists('ARMember')) {
                 ),
                 'required' => '1',
                 'meta_key' => 'user_pass',
-                'blank_message' => esc_html__('Password can not be left blank.', 'ARMember'),
+                'blank_message' => esc_html__('Password cannot be left blank.', 'ARMember'),
                 'prefix' => '',
                 'suffix' => '',
                 'ref_field_id' => '0'
@@ -8201,10 +8510,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'user_pass',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
             $form_field_id = $wpdb->insert_id;
             unset($form_field_data);
             unset($field_options);
@@ -8216,7 +8525,7 @@ if (!class_exists('ARMember')) {
                 'label' => esc_html__('Confirm Password', 'ARMember'),
                 'required' => '1',
                 'meta_key' => 'repeat_pass',
-                'blank_message' => esc_html__('Confirm Password can not be left blank.', 'ARMember'),
+                'blank_message' => esc_html__('Confirm Password cannot be left blank.', 'ARMember'),
                 'invalid_message' => esc_html__('Passwords don\'t match.','ARMember'),
                 'prefix' => '',
                 'suffix' => '',
@@ -8229,9 +8538,9 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => 'repeat_pass',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
             $form_field_id = $wpdb->insert_id;
             unset($form_field_data);
             unset($field_options);
@@ -8251,10 +8560,10 @@ if (!class_exists('ARMember')) {
                 'arm_form_field_slug' => '',
                 'arm_form_field_option' => maybe_serialize($field_options),
                 'arm_form_field_status' => 1,
-                'arm_form_field_created_date' => date('Y-m-d H:i:s')
+                'arm_form_field_created_date' => current_time('mysql') //phpcs:ignore
             );
     
-            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data);
+            $wpdb->insert($ARMember->tbl_arm_form_field, $form_field_data); //phpcs:ignore
     
             unset($form_field_data);
             unset($field_options);
@@ -8458,6 +8767,7 @@ if (!class_exists('ARMember')) {
                     update_option('arm_is_bricks_builder_restriction_feature', 0);
                     update_option('arm_is_pay_per_post_feature', 0);
                     update_option('arm_is_api_service_feature', 0);
+                    update_option('arm_is_cancellation_feedback_feature', 0);
             
                     delete_option("armIsSorted");
                     delete_option("armSortOrder");
@@ -8485,6 +8795,7 @@ if (!class_exists('ARMember')) {
                     delete_site_option('arm_pkg_data_actvte_respnc');
                     delete_site_option('arm_pkg_dmn');
                     delete_option('arm_licence_dismiss_notice');
+                    delete_transient( 'arm_pkg_expiry_detais' );
 
                     $this->armember_deactivate_addons();
                     
@@ -8514,7 +8825,7 @@ if (!class_exists('ARMember')) {
             $armember_addons_list = array();
             $resp = explode("|^^|", $armember_addons);
             if ($resp[0] == 1) {
-                $armember_addons_list = unserialize(base64_decode($resp[1]));
+                $armember_addons_list = unserialize( base64_decode( $resp[1] ), array( 'allowed_classes' => false ) );
             }
             if (!empty($armember_addons_list)) {
                 foreach ( $armember_addons_list as $armember_addons_key => $armember_addon_data_arr ) {
@@ -8544,15 +8855,30 @@ if (!class_exists('ARMember')) {
             $arm_package_dactvte_style='display:block';        
         }
         $hostname = isset( $_SERVER["SERVER_NAME"] ) ? $_SERVER["SERVER_NAME"] : ''; //phpcs:ignore
-        $arm_admin_form_cls = empty( $form_flag ) ? " arm_admin_form" : '';
+        $arm_admin_form_cls = " arm_admin_form";
         $arm_admin_form_btn_style = "width:180px; border:0px; color:#FFFFFF; height:40px; border-radius:3px;cursor:pointer;line-height: 15px;margin-bottom: 10px;";
         $arm_admin_form_link_position = "";
         if( !empty( $form_flag ) )
         {
-            $arm_admin_form_btn_style = "width:150px;cursor:pointer;background-color:#53ba73;border:0px;color:#FFFFFF;height:40px;border-radius:3px;";
+            $arm_admin_form_btn_style = "";
             $arm_admin_form_link_position = "<br><br>";
         }
-        $arm_license_armember_content .='<form method="post" action="#" id="arm_armember_license_settings" class="arm_license_settings'.$arm_admin_form_cls.'" onsubmit="return false;">
+        $arm_license_armember_content .='<style>
+            #arm_armember_license_settings .arm-form-table-label{ text-align:left; padding-left:0; padding-right:0; margin-left:0; margin-right:0; }
+            #arm_armember_license_settings .arm-form-table-label label{ padding-left:0; margin-left:0; }
+            #arm_armember_license_settings .arm_license_field_box{ text-align:left; }
+            #arm_armember_license_settings .arm_license_field_box input[type="text"]{ width:100%; max-width:100%; margin:0; }
+            #arm_armember_license_settings .arm_license_link_wrapper{ font-size:15px; }
+            #arm_armember_license_settings a.arm_license_link{ font-size:15px; }
+            #arm_armember_license_settings #arm_armember-verify-purchase-code{ box-sizing:border-box; display:inline-block; border:none; border-radius:var(--arm-radius-8px); background-color:var(--arm-pt-theme-blue); color:var(--arm-cl-white); font-size:16px; font-weight:500; padding:10px 24px; text-decoration:none; cursor:pointer; transition:color 100ms ease 0s, background-color 100ms ease 0s; -webkit-transition:color 100ms ease 0s, background-color 100ms ease 0s; }
+            #arm_armember_license_settings #arm_armember-verify-purchase-code:hover,
+            #arm_armember_license_settings #arm_armember-verify-purchase-code:focus{ background-color:var(--arm-pt-theme-blue-darker); color:var(--arm-cl-white); }
+            #arm_armember_license_settings #arm_armember-verify-purchase-code:focus{ box-shadow:2px 4px 12px rgba(0,90,238,0.28); }
+            #arm_armember_license_settings .arm_license_field_box input[type="text"]:hover{ border:1px var(--arm-pt-theme-blue-focus) solid !important; outline:0 !important; background-color:var(--arm-cl-white); }
+            #arm_armember_license_settings .arm_license_field_box input[type="text"]:focus{ border:1px var(--arm-pt-theme-blue-focus) solid !important; outline:0 !important; box-shadow:0px 0px 0px 2px rgba(0,119,255,0.2); background-color:var(--arm-cl-white); }
+            #arm_armember_license_settings .arm_license_field_box input[type="text"].arm_invalid:focus{ border-color:var(--arm-sc-error) !important; box-shadow:0px 0px 0px 2px rgba(255,59,59,0.2); }
+        </style>
+        <form method="post" action="#" id="arm_armember_license_settings" class="arm_license_settings'.$arm_admin_form_cls.'" onsubmit="return false;">
             <div class="form-table">
                 <div class="form-field">
                     <div class="arm-form-table-content">
@@ -8560,7 +8886,7 @@ if (!class_exists('ARMember')) {
                     
                         $arm_license_armember_content .='<div id="licenseactivatedmessage" class="arm_armember_remove_license_section" style="width:300px; vertical-align:top;padding:5px;'.$arm_package_dactvte_style.'">'.$arm_pkg_key.'</div>';
                     
-                        $arm_license_armember_content .='<div class="arm_armember_add_license_section" style="'.$arm_license_active_style.'"><input type="text" name="cust_name" id="li_customer_name" value="'.$arm_pkg_key.'" autocomplete="off" /><div class="arperrmessage" id="li_customer_name_error" style="display:none;">'. esc_html('Please enter customer name.', 'ARMember').'</div></div>'; 
+                        $arm_license_armember_content .='<div class="arm_armember_add_license_section arm_license_field_box" style="'.$arm_license_active_style.'"><input type="text" name="cust_name" id="li_customer_name" value="'.$arm_pkg_key.'" autocomplete="off" /><span class="arm_error_msg" id="li_customer_name_error" style="display:none;">'. esc_html('Please enter customer name.', 'ARMember').'</span></div>';
 
                     $arm_license_armember_content .='</div>
                 </div>
@@ -8570,7 +8896,7 @@ if (!class_exists('ARMember')) {
                     
                         $arm_license_armember_content .='<div id="licenseactivatedmessage" class="arm_armember_remove_license_section" style="width:300px; vertical-align:top;padding:5px;'.$arm_package_dactvte_style.'">'.$arm_pkg_key.'</div>';
                     
-                        $arm_license_armember_content .='<div class="arm_armember_add_license_section" style="'.$arm_license_active_style.'"><input type="text" name="cust_email" id="li_customer_email" value="'.$arm_pkg_key.'" autocomplete="off" /><div class="arperrmessage" id="li_customer_email_error" style="display:none;">'. esc_html('Please enter customer email.', 'ARMember').'</div></div>'; 
+                        $arm_license_armember_content .='<div class="arm_armember_add_license_section arm_license_field_box" style="'.$arm_license_active_style.'"><input type="text" name="cust_email" id="li_customer_email" value="'.$arm_pkg_key.'" autocomplete="off" /><span class="arm_error_msg" id="li_customer_email_error" style="display:none;">'. esc_html('Please enter customer email.', 'ARMember').'</span></div>';
 
                     $arm_license_armember_content .='</div>
                 </div>
@@ -8580,7 +8906,7 @@ if (!class_exists('ARMember')) {
                     
                         $arm_license_armember_content .='<div id="licenseactivatedmessage" class="arm_armember_remove_license_section" style="width:300px; vertical-align:top;padding:5px;'.$arm_package_dactvte_style.'">'.$arm_pkg_key.'</div>';
                     
-                        $arm_license_armember_content .='<div class="arm_armember_add_license_section" style="'.$arm_license_active_style.'"><input type="text" name="arm_license_key" id="arm_license_key" value="'.$arm_pkg_key.'" autocomplete="off" /><div class="arperrmessage" id="arm_license_key_error" style="display:none;">'. esc_html('Please enter purchase code.', 'ARMember').'</div></div>'; 
+                        $arm_license_armember_content .='<div class="arm_armember_add_license_section arm_license_field_box" style="'.$arm_license_active_style.'"><input type="text" name="arm_license_key" id="arm_license_key" value="'.$arm_pkg_key.'" autocomplete="off" /><span class="arm_error_msg" id="arm_license_key_error" style="display:none;">'. esc_html('Please enter purchase code.', 'ARMember').'</span></div>';
 
                     $arm_license_armember_content .='</div>
                 </div>
@@ -8602,7 +8928,7 @@ if (!class_exists('ARMember')) {
                         $arm_license_armember_content .='<span id="license_link" class="arm_armember_remove_license_section" style="'.$arm_package_dactvte_style.'"><button type="button" id="arm_armember-remove-verify-purchase-code" name="arm_armember_remove_license" style="width:170px; border:0px; color:#FFFFFF; height:40px; border-radius:6px;" class="red_remove_license_btn">'.esc_html('Remove License', 'ARMember').'</button></span>';
 
                         $arm_license_armember_content .='<span id="license_link" class="arm_armember_add_license_section" style="'.$arm_license_active_style.'"><button type="button" id="arm_armember-verify-purchase-code" name="arm_armember_activate_license" style="'.$arm_admin_form_btn_style.'" class="greensavebtn">'.esc_html('Activate License', 'ARMember').'</button><span id="license_loader" style="display:none;"><img src="'.MEMBERSHIP_IMAGES_URL.'/loading_activation.gif" height="15" /></span>
-                        <span id="license_error" style="display:none;">&nbsp;</span>
+                        <span id="license_error" class="arm_error_msg" style="display:none;">&nbsp;</span>
                         <span class="arm_license_link_wrapper"><a class="arm_license_link" href="https://www.armemberplugin.com/documents/how-to-manage-armember-license/#ARMemberWebsiteLicense" target="_blank" title="Get Your Purchase Code">Where can I find my Purchase Code?</a></span>
                         <span class="arm_license_link_wrapper">Don\'t have direct license yet? <a class="arm_license_link" href="https://www.armemberplugin.com/pricing" target="_blank" title="Purchase ARMember License">Purchase ARMember license.</a></span></span>';
                     
@@ -8688,7 +9014,7 @@ class ARM_rename_wp{
 
         function __construct(){
 
-        	if( isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_logout_after_rename_wp' ){
+        	if( isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_logout_after_rename_wp' ){ //phpcs:ignore
         		wp_destroy_current_session();
 		        wp_clear_auth_cookie();
 		        $_REQUEST['redirect_to'] = $redirect_to = wp_login_url();
@@ -8698,7 +9024,7 @@ class ARM_rename_wp{
 
             $global_settings = get_option('arm_global_settings');
 
-            $all_settings = maybe_unserialize($global_settings);
+            $all_settings = arm_maybe_unserialize($global_settings);
             
             $all_settings = $all_settings['general_settings'];
 
@@ -8798,14 +9124,14 @@ class ARM_rename_wp{
 
         function arm_enqueue_gutenberg_assets(){
             global $arm_version,$arm_subscription_plans, $arm_gutenberg_block_restriction;
-            $server_php_self = isset($_SERVER['PHP_SELF']) ? basename(sanitize_text_field($_SERVER['PHP_SELF'])) : '';
+            $server_php_self = isset($_SERVER['PHP_SELF']) ? basename(sanitize_text_field($_SERVER['PHP_SELF'])) : ''; //phpcs:ignore
             if( !in_array( $server_php_self, array( 'site-editor.php', 'widgets.php' ) ) ) {
                 $all_membership_plans = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');
 
                 $all_plan_values_and_labels = array(
                     array('value' => 'any_plan' , 'label' => esc_html__('Any Plan', 'ARMember')),
-                    array('value' => 'unregistered' , 'label' => esc_html__('Non Loggedin Users', 'ARMember')),
-                    array('value' => 'registered' , 'label' => esc_html__('Loggedin Users', 'ARMember'))
+                    array('value' => 'unregistered' , 'label' => esc_html__('Non Logged-In Users', 'ARMember')),
+                    array('value' => 'registered' , 'label' => esc_html__('Logged-In Users', 'ARMember'))
                 );
                 if(!empty($all_membership_plans)) { 
                     foreach( $all_membership_plans as $plan ) {        
@@ -8813,15 +9139,15 @@ class ARM_rename_wp{
                     }
                 }
 
-                wp_register_script('arm_gutenberg_script',MEMBERSHIP_URL.'/js/arm_gutenberg_script.js',array('wp-blocks','wp-element', 'wp-i18n', 'wp-components','wp-editor','wp-block-editor'),$arm_version);
+                wp_register_script('arm_gutenberg_script',MEMBERSHIP_URL.'/js/arm_gutenberg_script.js',array('wp-blocks','wp-element', 'wp-i18n', 'wp-components','wp-editor','wp-block-editor'),$arm_version); //phpcs:ignore
                 wp_enqueue_script('arm_gutenberg_script');
 
                 if(defined('MEMBERSHIPLITE_URL')){
-                    wp_register_script('arm_lite_gutenberg_script',MEMBERSHIPLITE_URL.'/js/arm_gutenberg_script.js',array('wp-blocks','wp-element', 'wp-i18n', 'wp-components','wp-editor','wp-block-editor'),$arm_version);
+                    wp_register_script('arm_lite_gutenberg_script',MEMBERSHIPLITE_URL.'/js/arm_gutenberg_script.js',array('wp-blocks','wp-element', 'wp-i18n', 'wp-components','wp-editor','wp-block-editor'),$arm_version,false);
                     wp_enqueue_script('arm_lite_gutenberg_script');
                 }
                 
-                $is_gutenberg_block_restriction_feature = $arm_gutenberg_block_restriction->isGutenbergBlockRestrictionFeature;
+                $is_gutenberg_block_restriction_feature = $arm_gutenberg_block_restriction->isGutenbergBlockRestrictionFeature; //phpcs:ignore
                 $arm_block_esc_html = array();
                 $arm_block_esc_html['membership_shortcodes'] = array(
                     'block_title' => esc_html__('Membership Shortcodes', 'ARMember'),
@@ -8849,6 +9175,7 @@ class ARM_rename_wp{
                     'all_membership_plans' => $all_plan_values_and_labels,
                     'arm_gutenberg_block_restriction_feature' => $is_gutenberg_block_restriction_feature,
                     'arm_block_esc_html' => $arm_block_esc_html,
+                    'apiVersion' => version_compare( get_bloginfo( 'version' ), '6.9', '>=' ) ? 3 : 2,
                 ));
 
                 wp_register_style('arm_gutenberg_style',MEMBERSHIPLITE_URL.'/css/arm_gutenberg_style.css',array(), $arm_version);
@@ -8893,18 +9220,15 @@ class ARM_rename_wp{
             
             if(is_customize_preview()) return;
             
-            wp_enqueue_script('arm-admin-dismissible-notices', MEMBERSHIP_URL . '/js/dismiss_admin_notice.js', array(), MEMBERSHIP_VERSION);
+            wp_enqueue_script('arm-admin-dismissible-notices', MEMBERSHIP_URL . '/js/dismiss_admin_notice.js', array(), MEMBERSHIP_VERSION);//phpcs:ignore
 
-            wp_localize_script(
-                'dismissible-notices',
-                'dismissible_notice',
-                array(
-                    'nonce' => wp_create_nonce( 'dismissible-notice' ),
-                )
-            );
+            wp_localize_script( 'dismissible-notices', 'dismissible_notice', array( 'nonce' =>  wp_create_nonce( 'dismissible-notice' ),) ); //phpcs:ignore
         }
 
         function arm_dismiss_admin_notice() {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_die( '', '', array( 'response' => 403 ) );
+            }
             $option_name        = sanitize_text_field( $_POST['option_name'] ); //phpcs:ignore 
             $dismissible_length = sanitize_text_field( $_POST['dismissible_length'] ); //phpcs:ignore
             $transient          = 0;
@@ -8916,8 +9240,10 @@ class ARM_rename_wp{
 
                 $transient          = time() + ($dismissible_length * MONTH_IN_SECONDS);
                 $dismissible_length = strtotime( absint( $dismissible_length ) . ' month' );
+            }           
+            if ( 0 !== strpos( $option_name, 'arm' ) ) {
+                wp_die( '', '', array( 'response' => 400 ) );
             }
-            //check_ajax_referer( 'dismissible-notice', 'nonce' );
             $return = set_site_transient( $option_name, $dismissible_length, $transient );
             wp_die();
         }
@@ -9015,8 +9341,8 @@ class ARM_rename_wp{
                     }
                 }
                 
-                if( isset($_GET['arm_license_deactivate']) && isset($_GET['arm_deactivate_plugin']) && $_GET['arm_deactivate_plugin'] != ''){
-                    $arm_deactivate_plugin = sanitize_text_field($_GET['arm_deactivate_plugin']);
+                if( isset($_GET['arm_license_deactivate']) && isset($_GET['arm_deactivate_plugin']) && $_GET['arm_deactivate_plugin'] != ''){ //phpcs:ignore
+                    $arm_deactivate_plugin = sanitize_text_field($_GET['arm_deactivate_plugin']); //phpcs:ignore
                     $arm_license_notice .= "<div class='armember_notice_warning red arm_auto_deactivate_addon_plugin'>".sprintf(esc_html__('Please activate %s license to enable %s','ARMember'),'ARMember',$arm_deactivate_plugin)."</div>";//phpcs:ignore
                     unset($_GET['arm_deactivate_plugin']);
                 }
@@ -9027,7 +9353,7 @@ class ARM_rename_wp{
 
         function arm_flush_rules(){
             global $wp_rewrite,$arm_global_settings;
-            $new_settings = maybe_unserialize(get_option('arm_global_settings'));
+            $new_settings = arm_maybe_unserialize(get_option('arm_global_settings'));
             $arm_general_settings = $new_settings['general_settings'];
             if( $arm_general_settings['rename_wp_admin'] == 1 ){
                 $new_wp_admin_name = $arm_general_settings['new_wp_admin_path'];
@@ -9075,7 +9401,7 @@ class ARM_rename_wp{
             $home_path = get_home_path();
             $htaccess_file = $home_path . '.htaccess';
 
-            if ((!file_exists($htaccess_file) && is_writable($home_path) && $wp_rewrite->using_mod_rewrite_permalinks()) || is_writable($htaccess_file)) {
+            if ((!file_exists($htaccess_file) && is_writable($home_path) && $wp_rewrite->using_mod_rewrite_permalinks()) || is_writable($htaccess_file)) { //phpcs:ignore
                 if (got_mod_rewrite()) {
                     return true;
                 }
@@ -9208,7 +9534,7 @@ class ARM_rename_wp{
 
         function arm_wp_logout(){
             
-            if( !isset($_REQUEST['action']) ){
+            if( !isset($_REQUEST['action']) ){ //phpcs:ignore
                 wp_destroy_current_session();
                 wp_clear_auth_cookie();
                 // $_REQUEST['redirect_to'] = $redirect_to = network_site_url();

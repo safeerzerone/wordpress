@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_Admin_mycred_feature'))
 {
     class ARM_Admin_mycred_feature 
@@ -76,7 +78,7 @@ if (!class_exists('ARM_Admin_mycred_feature'))
         ?>
 
             <div class="form-field">
-                <div class="arm-form-table-label"><label><?php echo sprintf(esc_html__('%d Point', 'ARMember'), 1);//phpcs:ignore?> = </label></div>
+                <div class="arm-form-table-label"><label><?php echo sprintf(esc_html__('%d Point', 'ARMember'), 1);//phpcs:ignore ?> = </label></div>
                 <div class="arm-form-table-content">
                     <input type="text" class="arm_active_payment_<?php echo esc_attr(strtolower($gateway_name));?> arm_margin_top_12" id="arm_mycred_point_exchange" name="payment_gateway_settings[mycred][point_exchange]" value="<?php echo esc_attr($point_exchange); ?>">
                 </div>
@@ -99,7 +101,7 @@ if (!class_exists('ARM_Admin_mycred_feature'))
                 $entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($entry_id);
                 
                 $gateway_options = get_option('arm_payment_gateway_settings');
-                $pgoptions = maybe_unserialize($gateway_options);
+                $pgoptions = arm_maybe_unserialize($gateway_options);
 
                 $current_payment_gateway = (isset($posted_data['payment_gateway'])) ? $posted_data['payment_gateway'] : '';
                 if ($current_payment_gateway == '') 
@@ -127,7 +129,7 @@ if (!class_exists('ARM_Admin_mycred_feature'))
                     $payment_cycle = $entry_values['arm_selected_payment_cycle']; 
 
                     $tax_percentage =  isset($entry_values['tax_percentage']) ? $entry_values['tax_percentage'] : 0;
-                    $user_country = get_user_meta($user_id, 'country', true );
+                    $user_country = arm_get_user_meta($user_id, 'country', true );
                     
                     $arm_user_old_plan = (isset($entry_values['arm_user_old_plan']) && !empty($entry_values['arm_user_old_plan'])) ? explode(",",$entry_values['arm_user_old_plan']) : array();
                     $setup_id = (isset($entry_values['setup_id']) && !empty($entry_values['setup_id'])) ? $entry_values['setup_id'] : 0 ;
@@ -188,7 +190,7 @@ if (!class_exists('ARM_Admin_mycred_feature'))
                             $is_recurring_payment = $arm_subscription_plans->arm_is_recurring_payment_of_user($user_id, $plan_id, $payment_mode);
                             if($is_recurring_payment){
                                 $plan_action = 'recurring_payment';
-                                $planData = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                                 $oldPlanDetail = $planData['arm_current_plan_detail'];
                                 if (!empty($oldPlanDetail)) {
                                     $plan = new ARM_Plan(0);
@@ -222,7 +224,7 @@ if (!class_exists('ARM_Admin_mycred_feature'))
                         $allow_trial = true;
                         if (is_user_logged_in()) {
                             $user_id = get_current_user_id();
-                            $user_plan = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                            $user_plan = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
                             /*if(!empty($user_plan)) {
                                 $allow_trial = false;
                             }*/

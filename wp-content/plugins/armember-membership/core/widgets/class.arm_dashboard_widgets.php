@@ -1,4 +1,7 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 	class armLiteAdminDashboardWidgets {
 
@@ -76,7 +79,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 				$arm_dashboard_add_ons_list      = wp_remote_get( $arm_dashboard_add_ons_list_url, $arm_dashboard_add_ons_list_args );
 
 				if ( is_wp_error( $arm_dashboard_add_ons_list ) ) {
-					printf( esc_html__( '%1$sThere is something error to retrieve the %2$s add-ons list. Please try again later.%3$s', 'armember-membership' ), "<div class='arm_add_ons_msg'>", 'armember-membership', '</div>' ); //phpcs:ignore
+					printf( esc_html__( '%1$sThere was an error retrieving the %2$s add-ons list. Please try again later.%3$s', 'armember-membership' ), "<div class='arm_add_ons_msg'>", 'armember-membership', '</div>' ); //phpcs:ignore
 				} else {
 					$arm_dashboard_add_ons_list = json_decode( $arm_dashboard_add_ons_list['body'] );
 					$arm_all_addons_list        = apply_filters( 'arm_dashboard_add_more_add_ons', $arm_dashboard_add_ons_list );
@@ -126,7 +129,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 									$arm_addons_last_tr_counter++;
 								} else {
 									$arm_add_on_td_class = '';
-									if ( $arm_addons_list_counter % 5 == 0 ) {
+									if ( $arm_addons_list_counter % 6 == 0 ) {
 										$arm_add_on_td_class = ' arm_dashboard_addon_list_no_border';
 									}
 									?>
@@ -137,7 +140,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 										</td>			                        
 									<?php
 								}
-								if ( $arm_addons_list_counter % 5 == 0 && $arm_addons_list_counter < $arm_total_addons ) {
+								if ( $arm_addons_list_counter % 6 == 0 && $arm_addons_list_counter < $arm_total_addons ) {
 									echo '</tr>';
 									$arm_addons_list_tr_class = ( $arm_addons_list_tr_class == 'even' ) ? 'odd' : 'even';
 									$arm_addons_row_counter++;
@@ -198,7 +201,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 								<td><?php echo esc_html($m->user_email); ?></td>
 								<td>
 								<?php
-								$plan_ids  = get_user_meta( $m->ID, 'arm_user_plan_ids', true );
+								$plan_ids  = arm_get_user_meta( $m->ID, 'arm_user_plan_ids', true );
 								$plan_name = $arm_subscription_plans->arm_get_comma_plan_names_by_ids( $plan_ids );
 								echo ( ! empty( $plan_name ) ) ? $plan_name : '<span class="arm_empty">--</span>'; //phpcs:ignore
 								?>
@@ -215,7 +218,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 				<?php
 			} else {
 				?>
-				<div class="arm_dashboard_error_box"><?php esc_html_e( 'There is no any recent members found.', 'armember-membership' ); ?></div>
+				<div class="arm_dashboard_error_box"><?php esc_html_e( 'No recent members were found.', 'armember-membership' ); ?></div>
 				<?php
 			}
 		}
@@ -303,7 +306,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 									}
 									?>
 								</td>
-								<td class="arm_center arm_table_status"><?php echo $arm_transaction->arm_get_transaction_status_text($t->arm_transaction_status); //phpcs:ignore?></td>
+								<td class="arm_center arm_table_status"><?php echo $arm_transaction->arm_get_transaction_status_text($t->arm_transaction_status); //phpcs:ignore ?></td>
 							</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -316,7 +319,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
 				<?php
 			} else {
 				?>
-				<div class="arm_dashboard_error_box"><?php esc_html_e( 'There is no any recent transactions found.', 'armember-membership' ); ?></div>
+				<div class="arm_dashboard_error_box"><?php esc_html_e( 'No recent transactions were found.', 'armember-membership' ); ?></div>
 				<?php
 			}
 		}
@@ -375,7 +378,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             <div class="arm_member_summary_count_wrapper">
                                 <div class="arm_member_summary_count"><?php echo esc_html($total_members);?></div>
                                 <div class="arm_member_summery_icon_wrapper">
-                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_total_members.png" alt="<?php esc_html_e('Total Members', 'armember-membership');?>">
+                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_total_members.png" alt="<?php esc_html_e('Total Members', 'armember-membership');?>">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">
@@ -388,7 +391,7 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             <div class="arm_member_summary_count_wrapper">
                                 <div class="arm_member_summary_count"><?php echo esc_html($total_plans);?></div>
                                 <div class="arm_member_summery_icon_wrapper">
-                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_membership_plans.png" alt="<?php esc_html_e('Membership Plans', 'armember-membership');?>">
+                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_membership_plans.png" alt="<?php esc_html_e('Membership Plans', 'armember-membership');?>">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">
@@ -396,13 +399,13 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             </div>
 						</div>
 					</a>
-					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'inactive_member'); //phpcs:ignore?>
+					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'inactive_member'); //phpcs:ignore ?>
 					<a href="<?php echo esc_url($arm_admin_dashboard_manage_member_page_url); //phpcs:ignore ?>" class="welcome-icon">
 						<div class="arm_inactive_members arm_member_summary arm_member_summary_mr4i">
                             <div class="arm_member_summary_count_wrapper">
                             <div class="arm_member_summary_count"><?php echo esc_html($total_inactive_members);?></div>
                                 <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_inactive_members.png" alt="<?php esc_html_e('Inactive Members', 'armember-membership');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_inactive_members.png" alt="<?php esc_html_e('Inactive Members', 'armember-membership');?>">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">
@@ -410,13 +413,13 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             </div>
 						</div>
 					</a>
-					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'active_member'); //phpcs:ignore?>
+					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'active_member'); //phpcs:ignore ?>
 					<a href="<?php echo esc_url($arm_admin_dashboard_manage_member_page_url); //phpcs:ignore ?>" class="welcome-icon">
 						<div class="arm_active_members arm_member_summary">
                             <div class="arm_member_summary_count_wrapper">
                                 <div class="arm_member_summary_count"><?php echo esc_html($total_active_members);?></div>
                                 <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_active_members.png" alt="<?php esc_html_e('Active Members', 'armember-membership');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_active_members.png" alt="<?php esc_html_e('Active Members', 'armember-membership');?>">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">
@@ -424,13 +427,13 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             </div>
 						</div>
 					</a>
-					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'pending_member'); //phpcs:ignore?>
+					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'pending_member'); //phpcs:ignore ?>
 					<a href="<?php echo esc_url($arm_admin_dashboard_manage_member_page_url); //phpcs:ignore ?>" class="welcome-icon">
 						<div class="arm_pending_members arm_member_summary arm_member_summary_mr4i">
                             <div class="arm_member_summary_count_wrapper">
                                 <div class="arm_member_summary_count"><?php echo esc_html($total_pending_members);?></div>
                                 <div class="arm_member_summery_icon_wrapper">
-                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_pending_members.png" alt="<?php esc_html_e('Pending Members', 'armember-membership');?>">
+                                <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_pending_members.png" alt="<?php esc_html_e('Pending Members', 'armember-membership');?>">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">
@@ -438,13 +441,13 @@ if ( ! class_exists( 'armLiteAdminDashboardWidgets' ) ) {
                             </div>
 						</div>
 					</a>
-					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'terminated_member'); //phpcs:ignore?>
+					<?php $arm_admin_dashboard_manage_member_page_url = apply_filters('arm_admin_dashboard_manage_member_page_url',$arm_manage_member_page_url,'terminated_member'); //phpcs:ignore ?>
 					<a href="<?php echo esc_url($arm_admin_dashboard_manage_member_page_url); //phpcs:ignore ?>" class="welcome-icon">
 						<div class="arm_terminate_members arm_member_summary">
                             <div class="arm_member_summary_count_wrapper">
                                 <div class="arm_member_summary_count"><?php echo esc_html($total_terminated_members);?></div>
                                     <div class="arm_member_summery_icon_wrapper">
-                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore?>/arm_terminate_members.png" alt="">
+                                    <img class="arm_member_summery_icon" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_terminate_members.png" alt="">
                                 </div>
                             </div>
                             <div class="arm_member_summary_label_wrapper">

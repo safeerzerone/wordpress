@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 $insta_code = isset($_REQUEST['code']) ? sanitize_text_field($_REQUEST['code']) : ''; //phpcs:ignore
 if ($insta_code !== '') {
 	

@@ -1,4 +1,6 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('arm_api_service_feature'))
 {
 	class arm_api_service_feature
@@ -33,7 +35,7 @@ if (!class_exists('arm_api_service_feature'))
 				'arm_no_plan_id' => esc_html__('There was no plan found with an id of', 'ARMember'),
 				'arm_plan_added' => esc_html__('Membership plan has been added successfully.', 'ARMember'),
 				'arm_trans_added' => esc_html__('Transaction has been added successfully.', 'ARMember'),
-				'arm_trans_not_added' => esc_html__('Transaction has been not added successfully. Try again later.', 'ARMember'),
+				'arm_trans_not_added' => esc_html__('Transaction was not added successfully. Please try again later.', 'ARMember'),
 				'arm_success' => esc_html__('Successfully response result.', 'ARMember'),
 			);
 		}
@@ -59,7 +61,7 @@ if (!class_exists('arm_api_service_feature'))
 				{
 					for ($i = 0; $i < $char_set['count']; $i++)
 					{
-						$temp_array[] = $char_set['char'][rand(0, strlen($char_set['char']) - 1)];
+						$temp_array[] = $char_set['char'][wp_rand(0, strlen($char_set['char']) - 1)];
 					}
 				}
 				shuffle($temp_array);
@@ -68,7 +70,7 @@ if (!class_exists('arm_api_service_feature'))
 			if (isset($_POST['action']) && sanitize_text_field( $_POST['action'] ) == 'arm_generate_api_key') //phpcs:ignore
 			{
 				$response = array('arm_api_key' => $api_key);
-				echo arm_pattern_json_encode($response);
+				echo arm_pattern_json_encode($response); //phpcs:ignore
 				die();
 			}
 			else
@@ -173,7 +175,15 @@ if (!class_exists('arm_api_service_feature'))
 				$all_global_settings = $arm_global_settings->arm_get_all_global_settings();
 				$general_settings = isset($all_global_settings['api_service']) ? $all_global_settings['api_service'] : array();
 				$arm_api_key = !empty($general_settings['arm_api_service_security_key']) ? $general_settings['arm_api_service_security_key'] : '';
-				if ($arm_api_key == $arm_api_request_key)
+				if ( '' === (string) $arm_api_key )
+				{
+					return array(
+						'status'   => 0,
+						'message'  => $arm_api_common_msg['arm_authentication'],
+						'response' => array( 'result' => false ),
+					);
+				}
+				if ( hash_equals( (string) $arm_api_key, (string) $arm_api_request_key ) )
 				{
 					$result = true;
 					$response = array('status' => 1, 'message' => $arm_api_common_msg['arm_success'], 'response' => array('result' => $result));
@@ -212,8 +222,8 @@ if (!class_exists('arm_api_service_feature'))
 							$planObj->init((object) $planData);
 							$plan = array();
 							$plan['plan_id'] = $planData['arm_subscription_plan_id'];
-							$plan['plan_name'] = esc_html(stripslashes($planObj->name));
-							$plan['plan_description'] = esc_html(stripslashes($planObj->description));
+							$plan['plan_name'] = esc_html(wp_unslash($planObj->name));
+							$plan['plan_description'] = esc_html(wp_unslash($planObj->description));
 							$result[] = $plan;
 						}
 						$response = array('status' => 1, 'message' => $arm_api_common_msg['arm_success'], 'response' => array('result' => $result));
@@ -250,13 +260,13 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_membership_plan_details']))
 				{
-					if (!empty($_REQUEST['arm_plan_id']))
+					if (!empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 					{
-						$plan_id = intval($_REQUEST['arm_plan_id']);
+						$plan_id = intval($_REQUEST['arm_plan_id']); //phpcs:ignore
 						$plan_data = $arm_subscription_plans->arm_get_subscription_plan($plan_id);
 						if ($plan_data !== FALSE && !empty($plan_data))
 						{
-							$result['plan_name'] = esc_html(stripslashes($plan_data['arm_subscription_plan_name']));
+							$result['plan_name'] = esc_html(wp_unslash($plan_data['arm_subscription_plan_name']));
 							$result['plan_description'] = $plan_data['arm_subscription_plan_description'];
 							$result['plan_status'] = $plan_data['arm_subscription_plan_status'];
 							$result['plan_role'] = $plan_data['arm_subscription_plan_role'];
@@ -311,9 +321,9 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_details']))
 				{
-					if( !empty( intval( $_REQUEST['arm_user_id'] ) ) )
+					if( !empty( intval( $_REQUEST['arm_user_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval($_REQUEST['arm_user_id']);
+						$user_id = intval($_REQUEST['arm_user_id']); //phpcs:ignore
 						$arm_metakeys = isset($_REQUEST['arm_metakeys']) ? sanitize_textarea_field( $_REQUEST['arm_metakeys'] ) : ''; //phpcs:ignore
 						$date_format = $arm_global_settings->arm_get_wp_date_format();
 						$dbFormFields = $arm_member_forms->arm_get_db_form_fields(true);
@@ -329,14 +339,13 @@ if (!class_exists('arm_api_service_feature'))
 							$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_no_member_id'].' '.$user_id.'.', 'response' => array('result' => $result));
 							wp_send_json($response);
 						}
-						$user_metas = get_user_meta($user_id);
 						$result['id'] = $user_id;
 						$result['username'] = $user->user_login;
 						$result['email'] = $user->user_email;
 						$result['display_name'] = $user->display_name;
 						$result['first_name'] = $user->first_name;
 						$result['last_name'] = $user->last_name;
-						$result['status'] = strip_tags($arm_members_class->armGetMemberStatusText($user_id));
+						$result['status'] = strip_tags($arm_members_class->armGetMemberStatusText($user_id)); //phpcs:ignore
 						$result['Registretion_date'] = date_i18n($date_format, strtotime($user->user_registered));
 
 						$exclude_keys = array( 'first_name', 'last_name', 'user_login', 'user_email', 'user_pass', 'repeat_pass', 'arm_user_plan', 'arm_last_login_ip', 'arm_last_login_date', 'roles', 'section', 'repeat_email', 'social_fields', 'avatar', 'profile_cover','arm_captcha' );
@@ -345,7 +354,7 @@ if (!class_exists('arm_api_service_feature'))
 							$arm_metakeys_arr = explode(',', $arm_metakeys);
 							foreach ($dbFormFields as $meta_key => $field)
 							{
-								$field_options = maybe_unserialize($field);
+								$field_options = arm_maybe_unserialize($field);
 								$meta_key = isset($field_options['meta_key']) ? $field_options['meta_key'] : $field_options['id'];
 								$field_id = $meta_key . arm_generate_random_code();
 								if (!in_array($meta_key, $exclude_keys) && !in_array($field_options['type'], array('section', 'roles', 'html', 'hidden', 'submit', 'repeat_pass', 'repeat_email')) && in_array($meta_key, $arm_metakeys_arr))
@@ -496,8 +505,8 @@ if (!class_exists('arm_api_service_feature'))
 			$result = array();
 			$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_default'], 'response' => array('result' => $result));
 			$arm_api_request_key = isset($_REQUEST['arm_api_key']) ? sanitize_text_field( $_REQUEST['arm_api_key'] ) : ''; //phpcs:ignore
-			$arm_page = isset($_REQUEST['arm_page']) ? intval($_REQUEST['arm_page']) : 1;
-			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval($_REQUEST['arm_perpage']) : 5;
+			$arm_page = isset($_REQUEST['arm_page']) ? intval($_REQUEST['arm_page']) : 1; //phpcs:ignore
+			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval($_REQUEST['arm_perpage']) : 5; //phpcs:ignore
 			$is_paid_post = 0;
 			$check_api_key = $this->arm_api_autontication($arm_api_request_key);
 			if ($check_api_key['status'])
@@ -507,9 +516,9 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_memberships']))
 				{
-					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) )
+					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -545,8 +554,8 @@ if (!class_exists('arm_api_service_feature'))
 			$result = array();
 			$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_default'], 'response' => array('result' => $result));
 			$arm_api_request_key = isset($_REQUEST['arm_api_key']) ? sanitize_text_field( $_REQUEST['arm_api_key'] ) : ''; //phpcs:ignore
-			$arm_page = isset($_REQUEST['arm_page']) ? intval($_REQUEST['arm_page']) : 1;
-			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval($_REQUEST['arm_perpage']) : 5;
+			$arm_page = isset($_REQUEST['arm_page']) ? intval($_REQUEST['arm_page']) : 1; //phpcs:ignore
+			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval($_REQUEST['arm_perpage']) : 5; //phpcs:ignore
 			$is_paid_post = 1;
 			$check_api_key = $this->arm_api_autontication($arm_api_request_key);
 			if ($check_api_key['status'])
@@ -556,9 +565,9 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_paid_posts']))
 				{
-					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) )
+					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -594,8 +603,8 @@ if (!class_exists('arm_api_service_feature'))
 			$result = array();
 			$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_default'], 'response' => array('result' => $result));
 			$arm_api_request_key = isset($_REQUEST['arm_api_key']) ? sanitize_text_field( $_REQUEST['arm_api_key'] ) : ''; //phpcs:ignore
-			$arm_page = isset($_REQUEST['arm_page']) ? intval( $_REQUEST['arm_page'] ) : 1;
-			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval( $_REQUEST['arm_perpage'] ) : 5;
+			$arm_page = isset($_REQUEST['arm_page']) ? intval( $_REQUEST['arm_page'] ) : 1; //phpcs:ignore
+			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval( $_REQUEST['arm_perpage'] ) : 5; //phpcs:ignore
 			$is_paid_post = 0;
 			$check_api_key = $this->arm_api_autontication($arm_api_request_key);
 			if ($check_api_key['status'])
@@ -605,9 +614,9 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_payments']))
 				{
-					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) )
+					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -643,8 +652,8 @@ if (!class_exists('arm_api_service_feature'))
 			$result = array();
 			$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_default'], 'response' => array('result' => $result));
 			$arm_api_request_key = isset($_REQUEST['arm_api_key']) ? sanitize_text_field( $_REQUEST['arm_api_key'] ) : ''; //phpcs:ignore
-			$arm_page = isset($_REQUEST['arm_page']) ? intval( $_REQUEST['arm_page'] ) : 1;
-			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval( $_REQUEST['arm_perpage'] ) : 5;
+			$arm_page = isset($_REQUEST['arm_page']) ? intval( $_REQUEST['arm_page'] ) : 1; //phpcs:ignore
+			$arm_perpage = isset($_REQUEST['arm_perpage']) ? intval( $_REQUEST['arm_perpage'] ) : 5; //phpcs:ignore
 			$is_paid_post = 1;
 			$check_api_key = $this->arm_api_autontication($arm_api_request_key);
 			if ($check_api_key['status'])
@@ -654,9 +663,9 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_paid_post_payments']))
 				{
-					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) )
+					if ( !empty( intval( $_REQUEST['arm_user_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -700,7 +709,7 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_check_coupon_code']))
 				{
-					if (!empty($_REQUEST['coupon_code']) && !empty($_REQUEST['plan_id']))
+					if (!empty($_REQUEST['coupon_code']) && !empty($_REQUEST['plan_id'])) //phpcs:ignore
 					{
 						$coupon_apply = $arm_manage_coupons->arm_apply_coupon_code();
 						$success = $coupon_apply['status'];
@@ -713,11 +722,11 @@ if (!class_exists('arm_api_service_feature'))
 					else
 					{
 						$parameters = '';
-						if (empty($_REQUEST['coupon_code']))
+						if (empty($_REQUEST['coupon_code'])) //phpcs:ignore
 						{
 							$parameters .= 'coupon_code';
 						}
-						if (empty($_REQUEST['plan_id']))
+						if (empty($_REQUEST['plan_id'])) //phpcs:ignore
 						{
 							if (!empty($parameters))
 							{
@@ -743,7 +752,7 @@ if (!class_exists('arm_api_service_feature'))
 		}
 		function arm_add_member_membership( $data )
 		{
-			global $arm_global_settings, $arm_subscription_plans, $arm_api_common_msg;
+			global $arm_global_settings, $arm_subscription_plans, $arm_api_common_msg,$arm_pay_per_post_feature;
 			$result = array();
 			$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_default'], 'response' => array('result' => $result));
 			$arm_api_request_key = isset($_REQUEST['arm_api_key']) ? sanitize_text_field( $_REQUEST['arm_api_key'] ) : ''; //phpcs:ignore
@@ -755,10 +764,10 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_add_membership']))
 				{
-					if (!empty( intval( $_REQUEST['arm_user_id'] ) ) && !empty( intval( $_REQUEST['arm_plan_id'] ) ) )
+					if (!empty( intval( $_REQUEST['arm_user_id'] ) ) && !empty( intval( $_REQUEST['arm_plan_id'] ) ) ) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
-						$new_plan_id = intval( $_REQUEST['arm_plan_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
+						$new_plan_id = intval( $_REQUEST['arm_plan_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -786,14 +795,18 @@ if (!class_exists('arm_api_service_feature'))
 						if ($plan_info->is_recurring())
 						{
 							$defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-							$userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $new_plan_id, true);
+							$userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $new_plan_id, true);
 							$userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
 							$newPlanData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 							$newPlanData['arm_payment_mode'] = 'manual_subscription';
 
-							update_user_meta($user_id, 'arm_user_plan_' . $new_plan_id, $newPlanData);
+							arm_update_user_meta($user_id, 'arm_user_plan_' . $new_plan_id, $newPlanData);
 						}
 						$arm_subscription_plans->arm_update_user_subscription($user_id, $new_plan_id, '', true);
+						if(!empty($arm_pay_per_post_feature->isPayPerPostFeature))
+						{
+							$arm_pay_per_post_feature->arm_assign_paid_post_to_user($user_id,$new_plan_id);
+						}
 
 						$result = array(1);
 						$response = array('status' => 1, 'message' => $arm_api_common_msg['arm_plan_added'], 'response' => array('result' => $result));
@@ -802,11 +815,11 @@ if (!class_exists('arm_api_service_feature'))
 					else
 					{
 						$parameters = '';
-						if (empty($_REQUEST['arm_user_id']))
+						if (empty($_REQUEST['arm_user_id'])) //phpcs:ignore
 						{
 							$parameters .= 'arm_user_id';
 						}
-						if (empty($_REQUEST['arm_plan_id']))
+						if (empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 						{
 							if (!empty($parameters))
 							{
@@ -844,7 +857,7 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_create_transaction']))
 				{
-					$posted_data = array_map( array($ARMember,'arm_recursive_sanitize_data'),$_REQUEST );
+					$posted_data = array_map( array($ARMember,'arm_recursive_sanitize_data'),$_REQUEST ); //phpcs:ignore
 					if (!empty($posted_data['arm_user_id']) && !empty($posted_data['plan_id']))
 					{
 						$user_id = intval( $posted_data['arm_user_id'] );
@@ -962,11 +975,11 @@ if (!class_exists('arm_api_service_feature'))
 					else
 					{
 						$parameters = '';
-						if (empty($_REQUEST['arm_user_id']))
+						if (empty($_REQUEST['arm_user_id'])) //phpcs:ignore
 						{
 							$parameters .= 'arm_user_id';
 						}
-						if (empty($_REQUEST['plan_id']))
+						if (empty($_REQUEST['plan_id'])) //phpcs:ignore
 						{
 							if (!empty($parameters))
 							{
@@ -1004,10 +1017,10 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_member_cancel_membership']))
 				{
-					if (!empty($_REQUEST['arm_user_id']) && !empty($_REQUEST['arm_plan_id']))
+					if (!empty($_REQUEST['arm_user_id']) && !empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
-						$plan_id = intval( $_REQUEST['arm_plan_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
+						$plan_id = intval( $_REQUEST['arm_plan_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -1020,7 +1033,7 @@ if (!class_exists('arm_api_service_feature'))
 							$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_no_plan_id'].' '.$plan_id.'.', 'response' => array('result' => $result));
 							wp_send_json($response);
 						}
-						$planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+						$planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
 						if (empty($planData))
 						{
 							$response = array('status' => 0, 'message' => $arm_api_common_msg['arm_no_plan'].' '.$user_id.'.', 'response' => array('result' => $result));
@@ -1043,11 +1056,11 @@ if (!class_exists('arm_api_service_feature'))
 					else
 					{
 						$parameters = '';
-						if (empty($_REQUEST['arm_user_id']))
+						if (empty($_REQUEST['arm_user_id'])) //phpcs:ignore
 						{
 							$parameters .= 'arm_user_id';
 						}
-						if (empty($_REQUEST['arm_plan_id']))
+						if (empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 						{
 							if (!empty($parameters))
 							{
@@ -1085,10 +1098,10 @@ if (!class_exists('arm_api_service_feature'))
 
 				if (!empty($general_settings['arm_check_member_membership']))
 				{
-					if (!empty($_REQUEST['arm_user_id']) && !empty($_REQUEST['arm_plan_id']))
+					if (!empty($_REQUEST['arm_user_id']) && !empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 					{
-						$user_id = intval( $_REQUEST['arm_user_id'] );
-						$plan_id = intval( $_REQUEST['arm_plan_id'] );
+						$user_id = intval( $_REQUEST['arm_user_id'] ); //phpcs:ignore
+						$plan_id = intval( $_REQUEST['arm_plan_id'] ); //phpcs:ignore
 						$user = get_user_by('id', $user_id);
 						if (empty($user))
 						{
@@ -1101,11 +1114,11 @@ if (!class_exists('arm_api_service_feature'))
 							$response = array('success' => 'error', 'message' => $arm_api_common_msg['arm_no_plan_id'].' '.$plan_id.'.', 'response' => array('result' => $result));
 							wp_send_json($response);
 						}
-						$planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+						$planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
 						if (!empty($planData))
 						{
 							$result = array('is_plan' => 1);
-							$suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+							$suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
 							$suspended_plan_ids = (isset($suspended_plan_ids) && !empty($suspended_plan_ids)) ? $suspended_plan_ids : array();
 							if (!empty($suspended_plan_ids))
 							{
@@ -1127,11 +1140,11 @@ if (!class_exists('arm_api_service_feature'))
 					else
 					{
 						$parameters = '';
-						if (empty($_REQUEST['arm_user_id']))
+						if (empty($_REQUEST['arm_user_id'])) //phpcs:ignore
 						{
 							$parameters .= 'arm_user_id';
 						}
-						if (empty($_REQUEST['arm_plan_id']))
+						if (empty($_REQUEST['arm_plan_id'])) //phpcs:ignore
 						{
 							if (!empty($parameters))
 							{

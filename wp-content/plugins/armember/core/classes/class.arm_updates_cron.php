@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_updates_cron')) {
 
@@ -17,6 +18,8 @@ if (!class_exists('ARM_updates_cron')) {
 
                 add_action('arm_handle_updates_db_migrate_activity_data',array($this,'arm_handle_updates_db_migrate_activity_data_func'));
 
+                add_action('arm_handle_updates_db_migrate_subscription_data',array($this,'arm_handle_updates_db_migrate_subscription_data_func'));
+
                 add_action('wp_ajax_arm_updates_cron_db_processing_notice',array($this,'arm_updates_cron_db_processing_notice'),10);
                 add_action('wp_ajax_arm_updates_cron_db_completed_notice',array($this,'arm_updates_cron_db_completed_notice'),10);
 
@@ -29,41 +32,48 @@ if (!class_exists('ARM_updates_cron')) {
 
         function arm_show_updates_cron_notice() {
             global $arm_slugs;
-            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) {
-                if (!in_array($_REQUEST['page'], array($arm_slugs->manage_forms))) {
-                    add_action('admin_notices', array($this, 'arm_updates_cron_admin_notices'), 100);
+            if (isset($_REQUEST['page']) && in_array($_REQUEST['page'], (array) $arm_slugs)) { //phpcs:ignore
+                if (!in_array($_REQUEST['page'], array($arm_slugs->manage_forms))) { //phpcs:ignore
+                    add_filter('arm_admin_notice', array($this, 'arm_updates_cron_admin_notices'), 5, 1);
                 }
             }
         }
 
-        function arm_updates_cron_admin_notices() {
+        function arm_updates_cron_admin_notices($arm_admin_notice = '') {
             global $arm_slugs;
 
             $notice_html = '';
             $arm_allowed_slugs = (array) $arm_slugs;
 
-            if(isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs))
+            if(isset($_REQUEST['page']) && in_array($_REQUEST['page'], $arm_allowed_slugs)) //phpcs:ignore
             {
                 $arm_updates_cron_db_notice = get_option('arm_updates_cron_db_notice');
                 $arm_updates_cron_db_activity_notice = get_option('arm_updates_cron_db_activity_notice');
+                $arm_updates_cron_db_subscription_notice = get_option('arm_updates_cron_db_subscription_notice', 2);
 
-                if( empty($arm_updates_cron_db_notice) || empty($arm_updates_cron_db_activity_notice) )
+                $arm_in_progress_text = esc_html__('ARMember is updating your database in the background. This may take a little while, you can keep working meanwhile.', 'ARMember');
+                $arm_subscription_totals = get_option('arm_updates_cron_db_subscription_totals', array());
+                if( $arm_updates_cron_db_subscription_notice == 1 && !empty($arm_subscription_totals['users']) )
                 {
-                    printf("<div class='notice notice-info arm_dismiss_update_db_notice' style='display:block;margin: 40px 40px 0px;border-left-color: var(--arm-pt-orange) !important;min-height:150px'><p style='font-size:calc(24px);'>". esc_html__('ARMember Database Update Required', 'ARMember')."</p><p>ARMember has been updated! To keep things running smoothly, we have to update your database to the newest version. The database update process runs in the background and may take a little while, so please be patience.</p><button class='armemailaddbtn' style='margin-top:15px;margin-bottom:20px;'>". esc_html__('Update ARMember Database', 'ARMember')."</button></div>");
-
-                    printf("<div class='notice notice-info arm_dismiss_updated_db_notice' style='display:none;margin: 40px 40px 0px;border-left-color: var(--arm-pt-orange) !important;height:110px'><p style='font-size:calc(24px);'>". esc_html__('ARMember database Updation in Progress', 'ARMember')."</p><p>ARMember has started a data updation in background. The database update process may take a little while, so please be patience.</p></div>");
+                    $arm_in_progress_text .= ' ' . sprintf( esc_html__('%s members updated so far.', 'ARMember'), number_format_i18n( (int) $arm_subscription_totals['users'] ) );
                 }
-                else if($arm_updates_cron_db_notice=="1" || $arm_updates_cron_db_activity_notice=="1")
+
+                if( empty($arm_updates_cron_db_notice) || empty($arm_updates_cron_db_activity_notice) || empty($arm_updates_cron_db_subscription_notice) )
                 {
-                    printf("<div class='notice notice-info arm_dismiss_updated_db_notice' style='display:block;margin: 40px 40px 0px;border-left-color: var(--arm-pt-orange) !important;height:110px'><p style='font-size:calc(24px);'>". esc_html__('ARMember database Updation in Progress', 'ARMember')."</p><p>ARMember has started a data updation in background. The database update process may take a little while, so please be patience.</p></div>");
+                    $notice_html .= '<div class="armember_notice_warning yellow arm_padding_20 arm_dismiss_update_db_notice"><div class="arm_update_db_required_content"><div class="arm_font_size_20 arm_font_weight_600 arm_margin_bottom_8">' . esc_html__('ARMember Database Update Required', 'ARMember') . '</div><div>' . esc_html__('ARMember has been updated! To keep things running smoothly, your database needs to be updated to the newest version. The update runs in the background and may take a little while.', 'ARMember') . '</div><button type="button" class="armemailaddbtn arm_updates_cron_db_start_link arm_margin_top_16">' . esc_html__('Update ARMember Database', 'ARMember') . '</button></div><div class="arm_update_db_progress_content hidden_section"><div class="arm_font_size_20 arm_font_weight_600 arm_margin_bottom_8">' . esc_html__('ARMember Database Update in Progress', 'ARMember') . '</div><div>' . $arm_in_progress_text . '</div></div></div>';
+                }
+                else if($arm_updates_cron_db_notice=="1" || $arm_updates_cron_db_activity_notice=="1" || $arm_updates_cron_db_subscription_notice=="1")
+                {
+                    $notice_html .= '<div class="armember_notice_warning blue arm_padding_20 arm_dismiss_updated_db_notice"><div class="arm_font_size_20 arm_font_weight_600 arm_margin_bottom_8">' . esc_html__('ARMember Database Update in Progress', 'ARMember') . '</div><div>' . $arm_in_progress_text . '</div></div>';
                 }
                 else if($arm_updates_cron_db_notice=="2" || $arm_updates_cron_db_activity_notice=="2")
                 {
-                    printf("<div class='notice notice-info arm_dismiss_updated_data_notice' style='display:block;margin: 40px 40px 0px;border-left-color: var(--arm-pt-orange) !important;min-height:170px'><p style='font-size:calc(24px);'>". esc_html__('ARMember database updation process done', 'ARMember')."</p><p>ARMember database update complete. Thank you for updating to the latest version!</p><button class='armemailaddbtn' style='margin-top:15px;margin-bottom:20px;'>". esc_html__('Thanks!', 'ARMember')."</button></div>");
+                    $notice_html .= '<div class="armember_notice_warning blue arm_padding_20 arm_dismiss_updated_data_notice"><div class="arm_font_size_20 arm_font_weight_600 arm_margin_bottom_8">' . esc_html__('ARMember Database Update Completed', 'ARMember') . '</div><div>' . esc_html__('Your ARMember database is up to date. Thank you for updating to the latest version!', 'ARMember') . '</div><button type="button" class="armemailaddbtn arm_margin_top_16">' . esc_html__('Thanks!', 'ARMember') . '</button></div>';
                 }
 
-                echo $notice_html; //phpcs:ignore
+                $arm_admin_notice = $notice_html . $arm_admin_notice;
             }
+            return $arm_admin_notice;
         }
 
         function arm_updates_cron_schedules($schedules)
@@ -96,12 +106,22 @@ if (!class_exists('ARM_updates_cron')) {
                     wp_schedule_event(time(), 'arm_every_minute', $hook);
                 }
             }
+
+            $arm_updates_cron_db_subscription_notice = get_option('arm_updates_cron_db_subscription_notice', 2);
+            if($arm_updates_cron_db_subscription_notice < 2)
+            {
+                //cron for member plans & subscriptions tables
+                $hook = "arm_handle_updates_db_migrate_subscription_data";
+                if (!wp_next_scheduled($hook)) {
+                    wp_schedule_event(time(), 'arm_every_minute', $hook);
+                }
+            }
         }
 
         function arm_handle_updates_db_migrate_data_func()
         {
             $arm_updates_cron_db_notice = get_option('arm_updates_cron_db_notice');
-            set_time_limit(0);
+            set_time_limit(0); //phpcs:ignore --Reason: Set time limit to 0 for long processing in background
             if($arm_updates_cron_db_notice < 1)
             {
                 return;
@@ -126,12 +146,12 @@ if (!class_exists('ARM_updates_cron')) {
                 {
                     $user_id = $user->data->ID;
                     //$user_id = $user['ID'];
-                    $arm_user_plan_ids_value = get_user_meta($user_id,'arm_user_plan_ids',true);
+                    $arm_user_plan_ids_value = arm_get_user_meta($user_id,'arm_user_plan_ids',true);
 
                     $user_meta_value_array = array();
                     if(!empty($arm_user_plan_ids_value))
                     {
-                        $user_meta_value_arr = maybe_unserialize($arm_user_plan_ids_value);
+                        $user_meta_value_arr = arm_maybe_unserialize($arm_user_plan_ids_value);
                         if(!empty($user_meta_value_arr) && is_array($user_meta_value_arr))
                         {
                             foreach($user_meta_value_arr as $arm_user_plan_id)
@@ -142,12 +162,12 @@ if (!class_exists('ARM_updates_cron')) {
                     }
                     $user_meta_value_array = maybe_serialize($user_meta_value_array);
 
-                    $arm_user_suspended_plan_ids_value = get_user_meta($user_id,'arm_user_suspended_plan_ids',true);
+                    $arm_user_suspended_plan_ids_value = arm_get_user_meta($user_id,'arm_user_suspended_plan_ids',true);
 
                     $user_suspended_plan_meta_value_array = array();
                     if(!empty($arm_user_suspended_plan_ids_value))
                     {
-                        $user_suspended_plan_meta_value_arr = maybe_unserialize($arm_user_suspended_plan_ids_value);
+                        $user_suspended_plan_meta_value_arr = arm_maybe_unserialize($arm_user_suspended_plan_ids_value);
                         if(!empty($user_suspended_plan_meta_value_arr) && is_array($user_suspended_plan_meta_value_arr))
                         {
                             foreach($user_suspended_plan_meta_value_arr as $arm_user_plan_id)
@@ -158,11 +178,7 @@ if (!class_exists('ARM_updates_cron')) {
                     }
                     $user_suspended_plan_meta_value_array = maybe_serialize($user_suspended_plan_meta_value_array);
 
-                    $wpdb->update(
-                        $ARMember->tbl_arm_members, 
-                        array('arm_user_plan_ids' => $user_meta_value_array, 'arm_user_suspended_plan_ids' => $user_suspended_plan_meta_value_array), 
-                        array('arm_user_id' => $user_id)
-                    );
+                    $wpdb->update( $ARMember->tbl_arm_members, array('arm_user_plan_ids' => $user_meta_value_array, 'arm_user_suspended_plan_ids' => $user_suspended_plan_meta_value_array), array('arm_user_id' => $user_id) ); //phpcs:ignore --Reason: $ARMember->tbl_arm_members is a table name
 
                     // update total user migrated to database
                     $total_updated_users = (int)$total_updated_users + 1;
@@ -180,7 +196,7 @@ if (!class_exists('ARM_updates_cron')) {
         function arm_handle_updates_db_migrate_activity_data_func()
         {
             $arm_updates_cron_db_activity_notice = get_option('arm_updates_cron_db_activity_notice');
-            set_time_limit(0);
+            set_time_limit(0); //phpcs:ignore --Reason: Set time limit to 0 for long processing in background
             if($arm_updates_cron_db_activity_notice < 1)
             {
                 return;
@@ -193,7 +209,7 @@ if (!class_exists('ARM_updates_cron')) {
 
             $arm_activity_table = $ARMember->tbl_arm_activity;
             
-            $get_all_activity = $wpdb->get_results("SELECT arm_activity_id,arm_user_id,arm_content,arm_item_id FROM ".$arm_activity_table." LIMIT ".$total_updated_activity.",".$user_update_limit,ARRAY_A);
+            $get_all_activity = $wpdb->get_results("SELECT arm_activity_id,arm_user_id,arm_content,arm_item_id FROM ".$arm_activity_table." LIMIT ".$total_updated_activity.",".$user_update_limit,ARRAY_A); //phpcs:ignore --Reason: $arm_activity_table is a table name
             
             $get_all_activity_count = count($get_all_activity);
             if($get_all_activity_count > 0)
@@ -201,7 +217,7 @@ if (!class_exists('ARM_updates_cron')) {
                 foreach($get_all_activity as $arm_content)
                 {
                     $arm_act_id = $arm_content['arm_activity_id'];
-                    $arm_content_data = maybe_unserialize($arm_content['arm_content']);
+                    $arm_content_data = arm_maybe_unserialize($arm_content['arm_content']);
 
                     $user_id = $arm_content['arm_user_id'];
                     $plan_id = $arm_content['arm_item_id'];
@@ -210,9 +226,9 @@ if (!class_exists('ARM_updates_cron')) {
                     $arm_plan_type = $arm_content_data['plan_type'];
                     $arm_plan_payment_gateway = $arm_content_data['gateway'];
                     $arm_plan_amount = $arm_content_data['plan_detail']['arm_subscription_plan_amount'];
-                    $arm_plan_start_date = date('Y-m-d H:i:s',$arm_content_data['start']);
-                    $arm_plan_end_date = !empty($arm_content_data['expire']) ? date('Y-m-d H:i:s',(int)$arm_content_data['expire']) : '';
-                    $arm_plan_next_cycle_date = !empty($arm_content_data['expire']) ? date('Y-m-d H:i:s',(int)$arm_content_data['expire']) : '';
+                    $arm_plan_start_date = date('Y-m-d H:i:s',$arm_content_data['start']); //phpcs:ignore --Reason: Converting timestamp to date time format
+                    $arm_plan_end_date = !empty($arm_content_data['expire']) ? date('Y-m-d H:i:s',(int)$arm_content_data['expire']) : ''; //phpcs:ignore --Reason: Converting timestamp to date time format
+                    $arm_plan_next_cycle_date = !empty($arm_content_data['expire']) ? date('Y-m-d H:i:s',(int)$arm_content_data['expire']) : ''; //phpcs:ignore --Reason: Converting timestamp to date time format
 
                     if($arm_plan_type == 'free' || $arm_plan_type =="infinite")
                     {
@@ -225,9 +241,9 @@ if (!class_exists('ARM_updates_cron')) {
                     }
                     if($arm_plan_type == 'recurring')
                     {
-                        $plan_usermeta = get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true );
-                        $arm_plan_detail = maybe_unserialize($plan_usermeta);
-                        $arm_plan_next_cycle_date = !empty($arm_plan_detail['arm_next_due_payment']) ? date('Y-m-d H:i:s',$arm_plan_detail['arm_next_due_payment']) : '';
+                        $plan_usermeta = arm_get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true );
+                        $arm_plan_detail = arm_maybe_unserialize($plan_usermeta);
+                        $arm_plan_next_cycle_date = !empty($arm_plan_detail['arm_next_due_payment']) ? date('Y-m-d H:i:s',$arm_plan_detail['arm_next_due_payment']) : ''; //phpcs:ignore --Reason: Converting timestamp to date time format
                     }
                     $data = array(
                         'arm_activity_plan_name'=>$arm_plan_name,
@@ -238,7 +254,7 @@ if (!class_exists('ARM_updates_cron')) {
                         'arm_activity_plan_end_date'=>$arm_plan_end_date,
                         'arm_activity_plan_next_cycle_date'=>$arm_plan_next_cycle_date
                     );
-                    $wpdb->update($arm_activity_table,$data,array('arm_activity_id'=>$arm_act_id));
+                    $wpdb->update($arm_activity_table,$data,array('arm_activity_id'=>$arm_act_id)); //phpcs:ignore --Reason: $arm_activity_table is a table name
                     $total_updated_activity = (int)$total_updated_activity + 1;
                     update_option('arm_updates_cron_db_total_activity_updated',$total_updated_activity);
                 }
@@ -250,12 +266,89 @@ if (!class_exists('ARM_updates_cron')) {
             }
         }
 
+        function arm_handle_updates_db_migrate_subscription_data_func()
+        {
+            global $wpdb, $arm_member_subscriptions;
+
+            $arm_updates_cron_db_subscription_notice = get_option('arm_updates_cron_db_subscription_notice', 2);
+            if( $arm_updates_cron_db_subscription_notice != 1 || !is_object($arm_member_subscriptions) || !method_exists($arm_member_subscriptions, 'arm_migrate_user') )
+            {
+                return;
+            }
+            if( !$arm_member_subscriptions->arm_is_tables_ready() )
+            {
+                return;
+            }
+
+            $arm_lock_key = 'arm_subscription_migration_lock';
+            if( get_transient($arm_lock_key) )
+            {
+                return;
+            }
+            set_transient($arm_lock_key, time(), 5 * MINUTE_IN_SECONDS);
+            set_time_limit(0); //phpcs:ignore --Reason: Set time limit to 0 for long processing in background
+
+            $arm_batch_limit = (int) apply_filters('arm_subscription_migration_batch_limit', 200);
+            $arm_time_limit  = (int) apply_filters('arm_subscription_migration_time_limit', 40);
+            $arm_started     = time();
+
+            $arm_last_user_id = (int) get_option('arm_updates_cron_db_subscription_last_user_id', 0);
+            $arm_totals = get_option('arm_updates_cron_db_subscription_totals', array());
+            $arm_totals = is_array($arm_totals) ? $arm_totals : array();
+            $arm_totals = array_merge(array('users' => 0, 'created' => 0, 'skipped' => 0, 'history' => 0, 'logs' => 0, 'activities' => 0, 'mismatch' => 0, 'failed' => 0), $arm_totals);
+
+            $arm_user_ids = $wpdb->get_col( $wpdb->prepare("SELECT ID FROM `{$wpdb->users}` WHERE ID > %d ORDER BY ID ASC LIMIT %d", $arm_last_user_id, $arm_batch_limit) ); //phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+            if( empty($arm_user_ids) )
+            {
+                update_option('arm_updates_cron_db_subscription_notice', 2);
+                update_option('arm_updates_cron_db_subscription_completed_date', current_time('mysql'));
+                wp_clear_scheduled_hook("arm_handle_updates_db_migrate_subscription_data");
+                delete_transient($arm_lock_key);
+                do_action('arm_after_subscription_migration_completed', $arm_totals);
+                return;
+            }
+
+            foreach( $arm_user_ids as $arm_user_id )
+            {
+                $arm_stats = $arm_member_subscriptions->arm_migrate_user( (int) $arm_user_id );
+                if( false === $arm_stats )
+                {
+                    $arm_totals['failed']++;
+                }
+                else
+                {
+                    foreach( $arm_stats as $arm_key => $arm_count )
+                    {
+                        $arm_totals[$arm_key] = ( isset($arm_totals[$arm_key]) ? (int) $arm_totals[$arm_key] : 0 ) + (int) $arm_count;
+                    }
+                }
+                $arm_totals['users']++;
+                $arm_last_user_id = (int) $arm_user_id;
+
+                if( ( time() - $arm_started ) >= $arm_time_limit )
+                {
+                    break;
+                }
+            }
+
+            update_option('arm_updates_cron_db_subscription_last_user_id', $arm_last_user_id);
+            update_option('arm_updates_cron_db_subscription_totals', $arm_totals, false);
+            delete_transient($arm_lock_key);
+        }
+
         function arm_updates_cron_db_processing_notice()
         {
             global $ARMember,$arm_capabilities_global;
             $ARMember->arm_check_user_cap( $arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            update_option('arm_updates_cron_db_notice',1);
-            update_option('arm_updates_cron_db_activity_notice',1);
+            foreach( array('arm_updates_cron_db_notice','arm_updates_cron_db_activity_notice','arm_updates_cron_db_subscription_notice') as $arm_job_option )
+            {
+                $arm_job_status = get_option($arm_job_option, ('arm_updates_cron_db_subscription_notice' == $arm_job_option) ? 2 : 0);
+                if( $arm_job_status != 2 )
+                {
+                    update_option($arm_job_option,1);
+                }
+            }
             die();
         }
 
@@ -265,7 +358,11 @@ if (!class_exists('ARM_updates_cron')) {
             $ARMember->arm_check_user_cap( $arm_capabilities_global['arm_manage_general_settings'], '1',1); //phpcs:ignore --Reason:Verifying nonce
             update_option('arm_updates_cron_db_notice',2);
             update_option('arm_updates_cron_db_activity_notice',2);
-            update_option('arm_updates_cron_db_initialize',0);
+            $arm_updates_cron_db_subscription_notice = get_option('arm_updates_cron_db_subscription_notice', 2);
+            if( $arm_updates_cron_db_subscription_notice == 2 )
+            {
+                update_option('arm_updates_cron_db_initialize',0);
+            }
             wp_clear_scheduled_hook("arm_handle_updates_db_migrate_data");
             wp_clear_scheduled_hook("arm_handle_updates_db_migrate_activity_data");
             die();

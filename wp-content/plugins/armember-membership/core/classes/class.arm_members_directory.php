@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 
 	class ARM_members_directory_Lite {
@@ -14,8 +16,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			add_action( 'wp_ajax_arm_save_profile_template', array( $this, 'arm_save_profile_template_func' ) );
 
 			/* update user meta while uploading cover and avatar from profile page */
-			add_action( 'wp_ajax_arm_update_user_meta', array( $this, 'arm_update_user_meta' ) );
-			add_action( 'wp_ajax_nopriv_arm_update_user_meta', array( $this, 'arm_update_user_meta' ) );
+			add_action( 'wp_ajax_arm_update_user_meta', array( $this, 'arm_update_user_meta_func' ) );
 
 			add_action( 'wp_ajax_arm_change_profile_template', array( $this, 'arm_change_profile_template' ) );
 
@@ -61,13 +62,14 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					if(empty($options[$upload_key])) continue;
 					$base_name=$ARMemberLite->arm_get_basename($options[$upload_key]);
 					if(((is_string($upload_arr) && $upload_arr === $base_name) ||(is_array($upload_arr) && in_array($base_name, $upload_arr))) && "profile_default_cover.png" != $base_name) continue;
-					if(empty($_POST['template_options'][$upload_key]))unset($options[$upload_key]);
+					if(empty($_POST['template_options'][$upload_key]))unset($options[$upload_key]); //phpcs:ignore
 				}
 			}
 			
 			if( $arm_slug == 'profiletemplate3' ){
 				$arm_template_html = '<div class="arm_profile_detail_wrapper">
                         <div class="arm_profile_picture_block armCoverPhoto" style="{ARM_Profile_Cover_Image}">
+                                {ARM_Cover_Upload_Button}
                             <div class="arm_profile_picture_block_inner">
                                 <div class="arm_profile_header_info">
                                     <span class="arm_profile_name_link">{ARM_Profile_User_Name}</span>
@@ -85,7 +87,6 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
                                 <div class="arm_user_avatar">
                                     {ARM_Profile_Avatar_Image}
                                 </div>
-                                {ARM_Cover_Upload_Button}
                             </div>
                             <div class="arm_profile_defail_container arm_profile_tabs_container">
                                 {ARM_PROFILE_FIELDS_BEFORE_CONTENT}
@@ -152,7 +153,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
                                           
                                             foreach($options['profile_fields'] as $k => $value ){
                                                 $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($options['label'][$k]))."</div>";
+                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(wp_unslash($options['label'][$k]))."</div>";
                                                     $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".esc_attr($k)."']</div>";
                                                 $arm_template_html .= "</div>";
                                             }
@@ -193,37 +194,39 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				'arm_created_date'         => current_time( 'mysql' ),
 			);
 			$default_data                = $arguments;
-			$default_data['arm_options'] = maybe_unserialize( $options );
+			$default_data['arm_options'] = arm_maybe_unserialize( $options );
 			if ( isset($posted_data['arf_profile_action']) && $posted_data['arf_profile_action'] == 'add_profile' ) {
 				if ( $wpdb->insert( $ARMemberLite->tbl_arm_member_templates, $arguments ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-                    echo arm_pattern_json_encode(array('type' => 'success','id' => $wpdb->insert_id, 'message' => esc_html__('Template Saved Successfully','armember-membership'), 'default_data' => $default_data));
+                    echo arm_pattern_json_encode(array('type' => 'success','id' => $wpdb->insert_id, 'message' => esc_html__('Template Saved Successfully','armember-membership'), 'default_data' => $default_data)); //phpcs:ignore
 				} else {
-                    echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while saving template, please try again','armember-membership')));
+                    echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to save the template. Please try again.','armember-membership'))); //phpcs:ignore
 				}
 			} elseif ( isset($posted_data['arf_profile_action']) && $posted_data['arf_profile_action'] == 'edit_profile' ) {
 				$id = isset( $posted_data['template_id'] ) ? intval( $posted_data['template_id'] ) : 0;
 				if ( $id > 0 && $wpdb->update( $ARMemberLite->tbl_arm_member_templates, $arguments, array( 'arm_id' => $id ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-					echo arm_pattern_json_encode(array('type' => 'success','id' => $id, 'message' => esc_html__('Template Updated Successfully','armember-membership'), 'default_data' => $default_data));
+					echo arm_pattern_json_encode(array('type' => 'success','id' => $id, 'message' => esc_html__('Template Updated Successfully','armember-membership'), 'default_data' => $default_data)); //phpcs:ignore
 				} else {
-					echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while updating template, please try again','armember-membership')));
+					echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to update the template. Please try again.','armember-membership'))); //phpcs:ignore
 				}
 			} else {
-				echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('There is an error while saving template, please try again','armember-membership')));
+				echo arm_pattern_json_encode(array('type' => 'error', 'message' => esc_html__('Failed to save the template. Please try again.','armember-membership'))); //phpcs:ignore
 			}
 			die;
 		}
 
 
-		function arm_update_user_meta() {
+		function arm_update_user_meta_func() {
+			global $ARMemberLite;
+			$ARMemberLite->arm_check_user_cap( '', '1' ); //phpcs:ignore --Reason:Verifying nonce
 			$userID = get_current_user_id();
 			if($userID>0)
 			{
 				$posted_url = esc_url_raw( $_POST['image_url'] ); //phpcs:ignore
 				$type       = sanitize_text_field( $_POST['type'] ); //phpcs:ignore
 				if ( $type == 'cover' ) {
-					update_user_meta( $userID, 'profile_cover', $posted_url );
+					arm_update_user_meta( $userID, 'profile_cover', $posted_url );
 				} elseif ( $type == 'avatar' ) {
-					update_user_meta( $userID, 'avatar', $posted_url );
+					arm_update_user_meta( $userID, 'avatar', $posted_url );
 				}
 			}
 		}
@@ -260,8 +263,8 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					$GLOBALS['arm_template_data'][ $tempID ] = $tempData;
 				}
 				if ( ! empty( $tempData ) ) {
-					$tempData['options']     = maybe_unserialize( $tempData['arm_options'] );
-					$tempData['arm_options'] = maybe_unserialize( $tempData['arm_options'] );
+					$tempData['options']     = arm_maybe_unserialize( $tempData['arm_options'] );
+					$tempData['arm_options'] = arm_maybe_unserialize( $tempData['arm_options'] );
 				}
 			}
 			return $tempData;
@@ -303,10 +306,10 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_member_templates'], '1' ); //phpcs:ignore --Reason:Verifying nonce
 			$status   = 'error';
-			$message  = esc_html__( 'There is a error while updating settings, please try again.', 'armember-membership' );
+			$message  = esc_html__( 'Failed to update the settings. Please try again.', 'armember-membership' );
 			$response = array(
 				'type'    => 'error',
-				'message' => esc_html__( 'There is a error while updating settings, please try again.', 'armember-membership' ),
+				'message' => esc_html__( 'Failed to update the settings. Please try again.', 'armember-membership' ),
 			);
 			$posted_data = array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data' ), $_POST ); //phpcs:ignore
 			if ( isset( $posted_data['action'] ) && $posted_data['action'] == 'arm_update_template_options' ) {
@@ -320,10 +323,10 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$update_temp               = $wpdb->update( $ARMemberLite->tbl_arm_member_templates, $templateData, array( 'arm_id' => $temp_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				if ( $update_temp !== false ) {
 					$status   = 'success';
-					$message  = esc_html__( 'Template options has been saved successfully.', 'armember-membership' );
+					$message  = esc_html__( 'Template options have been saved successfully.', 'armember-membership' );
 					$response = array(
 						'type'    => 'success',
-						'message' => esc_html__( 'Template options has been saved successfully.', 'armember-membership' ),
+						'message' => esc_html__( 'Template options have been saved successfully.', 'armember-membership' ),
 					);
 				}
 			}
@@ -331,7 +334,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			$redirect_link           = admin_url( 'admin.php?page=' . $arm_slugs->profiles_directories );
 			$response['redirect_to'] = $redirect_link;
 
-			echo arm_pattern_json_encode( $response );
+			echo arm_pattern_json_encode( $response ); //phpcs:ignore
 			die();
 		}
 
@@ -346,8 +349,8 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			$removeCoverPhotoTxt     = ( ! empty( $common_messages['profile_directory_remove_cover_photo'] ) ) ? esc_attr( $common_messages['profile_directory_remove_cover_photo'] ) : esc_html__( 'Remove Cover Photo', 'armember-membership' );
 			$upload_profile_text     = ( ! empty( $common_messages['profile_template_upload_profile_photo'] ) ) ? esc_attr( $common_messages['profile_template_upload_profile_photo'] ) : esc_html__( 'Upload Profile Photo', 'armember-membership' );
 			$removeProfilePhotoTxt   = ( ! empty( $common_messages['profile_template_remove_profile_photo'] ) ) ? esc_attr( $common_messages['profile_template_remove_profile_photo'] ) : esc_html__( 'Remove Profile Photo', 'armember-membership' );
-			$removecoverPhotoAlert   = ( ! empty( $all_alert_message['coverRemoveConfirm'] ) ) ? esc_attr( $all_alert_message['coverRemoveConfirm'] ) : esc_html__( 'Are you sure you want to remove cover photo?', 'armember-membership' );
-			$removeprofilePhotoAlert = ( ! empty( $all_alert_message['profileRemoveConfirm'] ) ) ? esc_attr( $all_alert_message['profileRemoveConfirm'] ) : esc_html__( 'Are you sure you want to remove profile photo?', 'armember-membership' );
+			$removecoverPhotoAlert   = ( ! empty( $all_alert_message['coverRemoveConfirm'] ) ) ? esc_attr( $all_alert_message['coverRemoveConfirm'] ) : esc_html__( 'Are you sure you want to remove the cover photo?', 'armember-membership' );
+			$removeprofilePhotoAlert = ( ! empty( $all_alert_message['profileRemoveConfirm'] ) ) ? esc_attr( $all_alert_message['profileRemoveConfirm'] ) : esc_html__( 'Are you sure you want to remove the profile photo?', 'armember-membership' );
 
 			$ARMemberLite->arm_session_start();
             if(isset($_SESSION['arm_file_upload_arr'])){
@@ -418,11 +421,11 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					$users[ $user->ID ] = $defaultKeys;
 					$users[ $user->ID ] = array_merge( $users[ $user->ID ], (array) $user->data );
 					/* Prepare User Meta Details */
-					$user_metas = get_user_meta( $user->ID );
+					$user_metas = arm_get_user_meta( $user->ID );
 
 					if ( ! empty( $user_metas ) ) {
-						foreach ( $user_metas as $key => $val ) {
-							$meta_value = maybe_unserialize( $val[0] );
+							foreach ( $user_metas as $key => $val ) {
+							$meta_value = arm_maybe_unserialize( $val[0]);
 							if($user->ID==$user_id){
 								$arm_lite_members_activity->session_for_file_handle("avatar","");
 								$arm_lite_members_activity->session_for_file_handle("profile_cover","");
@@ -473,7 +476,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 									$users[ $user->ID ][ $key ] = $meta_value;
 									break;
 								default:
-									$meta_value = maybe_unserialize( $meta_value );
+									$meta_value = arm_maybe_unserialize( $meta_value );
 									if ( is_array( $meta_value ) || $meta_value == '' ) {
 										$users[ $user->ID ][ $key ] = $meta_value;
 									} else {
@@ -486,7 +489,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					}
 
 					if ( ! function_exists( 'is_plugin_active' ) ) {
-											include_once ABSPATH . 'wp-admin/includes/plugin.php';
+						include_once ABSPATH . 'wp-admin/includes/plugin.php';
 					}
 
 					/* Prepare Other Details */
@@ -525,6 +528,8 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					$users[ $user->ID ]['profile_cover'] = '';
 					if ( ! empty( $profileCover ) && file_exists( MEMBERSHIPLITE_UPLOAD_DIR . '/' . basename( $profileCover ) ) ) {
 						$users[ $user->ID ]['profile_cover'] = $profileCover;
+					} else if($arm_global_settings->arm_check_image_validate_url($profileCover)) {
+						$users[$user->ID]['profile_cover'] = $profileCover;
 					} else {
 						if ( isset( $args['template_options']['default_cover'] ) && ! empty( $args['template_options']['default_cover'] ) ) {
 							if ( file_exists( MEMBERSHIPLITE_UPLOAD_DIR . '/' . basename( $args['template_options']['default_cover'] ) ) ) {
@@ -535,7 +540,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 
 					if ( $args['type'] == 'directory' && $users[ $user->ID ]['profile_cover'] == '' ) {
 						$plansForQuery = ' WHERE 1=1 ';
-						$user_plans    = get_user_meta( $user->ID, 'arm_user_plan_ids', true );
+						$user_plans    = arm_get_user_meta( $user->ID, 'arm_user_plan_ids', true );
 
 						/* Query Monitor Change ONlY VARIABLE */
 						$arm_qm_plans = '';
@@ -573,7 +578,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						}
 						if ( isset( $result ) ) {
 
-							$templateOpt = maybe_unserialize( $result->arm_options );
+							$templateOpt = arm_maybe_unserialize( $result->arm_options );
 						}
 
 						if ( isset( $templateOpt['default_cover_photo'] ) && $templateOpt['default_cover_photo'] == 1 && isset( $templateOpt['default_cover'] ) && $templateOpt['default_cover'] != '' ) {
@@ -581,7 +586,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						}
 					}
 
-					$arm_default_cover                        = isset( $args['template_options']['default_cover'] ) ? $args['template_options']['default_cover'] : '';
+					$arm_default_cover = (isset($args['template_options']['default_cover']) && !empty($args['template_options']['default_cover_photo'])) ? $args['template_options']['default_cover'] : '';
 					$users[ $user->ID ]['cover_upload_btn']   = '';
 					$users[ $user->ID ]['profile_upload_btn'] = '';
 
@@ -611,7 +616,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						}
 
 						if ( ! empty( $profileCover ) ) {
-							$cover_pic_style = 'style="display:block;"';
+							$cover_pic_style = '';
 						} else {
 							$cover_pic_style = 'style="display:none;"';
 						}
@@ -620,7 +625,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 								<label id="armRemoveCover" class="armRemoveCover armhelptip" data-cover="' . basename( $profileCover ) . '" data-default-cover="' . esc_attr( $arm_default_cover ) . '" title="' . esc_attr( $removeCoverPhotoTxt ) . '" ' . $cover_pic_style . '></label>
 							</div>';
 
-						$users[ $user->ID ]['cover_upload_btn'] .= '<div id="arm_cover_delete_confirm" class="arm_confirm_box arm_delete_cover_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removecoverPhotoAlert) . '</div><div class="arm_confirm_box_btn_container"><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_cover();">' . esc_html__( 'Delete', 'armember-membership' ) . '</button><button onclick="hideConfirmBoxCallback();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__( 'Cancel', 'armember-membership' ) . '</button></div></div></div>';
+						$users[ $user->ID ]['cover_upload_btn'] .= '<div id="arm_cover_delete_confirm" class="arm_confirm_box arm_delete_cover_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removecoverPhotoAlert) . '</div><div class="arm_confirm_box_btn_container"><button onclick="hideConfirmBoxCallback();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__( 'Cancel', 'armember-membership' ) . '</button><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_cover();">' . esc_html__( 'Delete', 'armember-membership' ) . '</button></div></div></div>';
 
 						$users[ $user->ID ]['cover_upload_btn']   .= '</div>';
 						$uploaderID_profile                        = 'arm_profile_' . wp_generate_password( 5, false, false );
@@ -644,16 +649,16 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 
 						/* 23aug 2016  */
 						if ( ! empty( $users[ $user->ID ]['profile_pictuer_url'] ) && file_exists( MEMBERSHIPLITE_UPLOAD_DIR . '/' . basename( $users[ $user->ID ]['profile_pictuer_url'] ) ) ) {
-							$pro_pic_style = ' style="display:block;"';
+							$pro_pic_style = '';
 						} else {
 							$pro_pic_style = ' style="display:none;"';
 						}
 						$arm_lite_load_tipso                       = 1;
-						$users[ $user->ID ]['profile_upload_btn'] .= '<div class="armCoverUploadBtnContainer"  tabindex="-1">
-								<label id="armRemoveProfilePic" class="armRemoveCover armhelptip" data-cover="' . basename( $users[ $user->ID ]['profile_pictuer_url'] ) . '" title="' . esc_attr($removeProfilePhotoTxt) . '"' . esc_attr($pro_pic_style) . '" tabindex="-1" aria-label="'.esc_attr__( 'remove cover', 'armember-membership' ).'"></label>
+						$users[ $user->ID ]['profile_upload_btn'] .= '<div class="armCoverUploadBtnContainer"  tabindex="-1" style="display:inline-block;">
+								<label id="armRemoveProfilePic" class="armRemoveCover armhelptip" data-cover="' . basename( $users[ $user->ID ]['profile_pictuer_url'] ) . '" title="' . esc_attr($removeProfilePhotoTxt) . '"' . $pro_pic_style . '" tabindex="-1" aria-label="'.esc_attr__( 'remove cover', 'armember-membership' ).'"></label>
 							</div>';
 
-						$users[ $user->ID ]['profile_upload_btn'] .= '<div id="arm_profile_delete_confirm" class="arm_confirm_box arm_delete_profile_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removeprofilePhotoAlert) . '</div><div class="arm_confirm_box_btn_container"><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_profile();">' . esc_html__( 'Delete', 'armember-membership' ) . '</button><button onclick="hideConfirmBoxCallbackprofile();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__( 'Cancel', 'armember-membership' ) . '</button></div></div></div>';
+						$users[ $user->ID ]['profile_upload_btn'] .= '<div id="arm_profile_delete_confirm" class="arm_confirm_box arm_delete_profile_popup" style="display: none;"><div class="arm_confirm_box_body"><div class="arm_confirm_box_arrow"></div><div class="arm_confirm_box_text">' . esc_html($removeprofilePhotoAlert) . '</div><div class="arm_confirm_box_btn_container"></div><button onclick="hideConfirmBoxCallbackprofile();" class="arm_confirm_box_btn armcancel" type="button">' . esc_html__( 'Cancel', 'armember-membership' ) . '</button><button class="arm_confirm_box_btn armok arm_member_delete_btn" type="button" onclick="arm_remove_profile();">' . esc_html__( 'Delete', 'armember-membership' ) . '</button></div></div></div>';
 
 						$users[ $user->ID ]['profile_upload_btn'] .= '</div>';
 					}
@@ -686,6 +691,36 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			return $dbFormFields;
 		}
 
+		function arm_template_sorting_fields(){
+			global $arm_global_settings;
+		
+			$common_messages = $arm_global_settings->common_message;
+		
+			$alphabatical_sort_txt = (!empty($common_messages['directory_sort_by_alphabatically'])) ? sanitize_text_field( wp_unslash( $common_messages['directory_sort_by_alphabatically'] ) ) : esc_html__('Alphabetically', 'armember-membership');
+			$recently_joined_txt = (!empty($common_messages['directory_sort_by_recently_joined'])) ? sanitize_text_field( wp_unslash( $common_messages['directory_sort_by_recently_joined'] ) ) : esc_html__('Recently Joined', 'armember-membership');
+		
+			$sorting_default = array(
+				'login' => array(
+					'type' => 'text',
+					'label' => esc_html__( 'Sort By(Username)', 'armember-membership' ),
+				),
+				'alphabetical' => array(
+					'type' => 'text',
+					'label' => $alphabatical_sort_txt,
+				),
+				'recently_joined' => array(
+					'type' => 'text',
+					'label' => $recently_joined_txt,
+				),
+			);
+		
+			$dbFormFields = $this->arm_template_profile_fields();
+		
+			$dbFormFields = array_merge($sorting_default, $dbFormFields);
+		
+			return $dbFormFields;
+		}
+
 		function arm_profile_template_blocks( $template_data = array(), $user_detail = array(), $args = array() ) {
 			global $wpdb, $ARMemberLite, $arm_member_forms,  $arm_social_feature, $arm_global_settings, $arm_lite_ajaxurl, $arm_shortcodes;
 			$template = '';
@@ -703,7 +738,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$templateOpt         = $template_data;
 
 								$tempopt    = $templateOpt['arm_options'];
-				$templateOpt['arm_options'] = maybe_unserialize( $templateOpt['arm_options'] );
+				$templateOpt['arm_options'] = arm_maybe_unserialize( $templateOpt['arm_options'] );
 
 				$hide_empty_profile_fields = isset( $tempopt['hide_empty_profile_fields'] ) ? $tempopt['hide_empty_profile_fields'] : 0;
 				$common_messages           = $arm_global_settings->arm_get_all_common_message_settings();
@@ -721,7 +756,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						} else {
 							$spfMetaKey = 'arm_social_field_' . $skey;
 							if ( in_array( $skey, $slected_social_profiles ) ) {
-								$skey_field = get_user_meta( $user['ID'], $spfMetaKey, true );
+								$skey_field = arm_get_user_meta( $user['ID'], $spfMetaKey, true );
 								$skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
 								$skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
 								if ( isset( $skey_field ) && ! empty( $skey_field ) ) {
@@ -741,7 +776,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						} else {
 							$spfMetaKey = 'arm_social_field_' . $skey;
 							if ( in_array( $skey, $selected_social_profiles ) ) {
-								$skey_field = get_user_meta( $user['ID'], $spfMetaKey, true );
+								$skey_field = arm_get_user_meta( $user['ID'], $spfMetaKey, true );
 								$skey_field = $arm_shortcodes->arm_com_escape_all_shortcodes($skey_field);
 								$skey_field = $arm_shortcodes->arm_com_descaped_all_shortcodes($skey_field);
 								if ( isset( $skey_field ) && ! empty( $skey_field ) ) {
@@ -784,29 +819,29 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					}
 				}
 
-						$arm_template_html = stripslashes_deep( $template_data['arm_template_html'] );
+						$arm_template_html = wp_unslash( $template_data['arm_template_html'] );
 
 										$arm_template_html = preg_replace( '/(\[arm_usermeta\s+(.*?)\])/', '[arm_usermeta $2 id="' . $user_id . '"]', $arm_template_html );
-				if ( $hide_empty_profile_fields ) {
-					$pattern = '/(\<tr\>\<td\>(.*?)\<\/td>\<td\>(.*?)\<\/td\>\<\/tr\>)/';
-					preg_match_all( $pattern, do_shortcode( $arm_template_html ), $matches );
-					if ( isset( $matches ) && isset( $matches[2] ) && isset( $matches[3] ) && count( $matches[2] ) > 0 && count( $matches[3] ) > 0 ) {
-						foreach ( $matches[2] as $k => $val ) {
-							if ( $matches[3][ $k ] == '' ) {
-								$pat_val   = str_replace( '/', '\\/', $val );
-								$pat_val   = str_replace( '(', '\\(', $pat_val );
-								$pat_val   = str_replace( ')', '\\)', $pat_val );
-								$pattern_d = "\<tr\>\<td\>{$pat_val}\<\/td>\<td\>(.*?)\<\/td\>\<\/tr\>";
-								preg_match( "/$pattern_d/", $arm_template_html, $match );
-								if ( isset( $match[0] ) && count( $match ) > 0 ) {
-									$arm_template_html = preg_replace( "/$pattern_d/m", '', $arm_template_html );
+						if ( $hide_empty_profile_fields ) {
+							$pattern = '/(\<div class=[\'"]arm_profile_detail_row[\'"]\>\<div class=[\'"]arm_profile_detail_data[\'"]\>(.*?)\<\/div\>\<div class=[\'"]arm_profile_detail_data arm_data_value[\'"]\>(.*?)\<\/div\>\<\/div\>)/';
+							preg_match_all( $pattern, do_shortcode( $arm_template_html ), $matches );
+							if ( isset( $matches ) && isset( $matches[2] ) && isset( $matches[3] ) && count( $matches[2] ) > 0 && count( $matches[3] ) > 0 ) {
+								foreach ( $matches[2] as $k => $val ) {
+									if ( $matches[3][ $k ] == '' ) {
+										$pat_val   = str_replace( '/', '\\/', $val );
+										$pat_val   = str_replace( '(', '\\(', $pat_val );
+										$pat_val   = str_replace( ')', '\\)', $pat_val );
+										$pattern_d = "\<div class=['\"]arm_profile_detail_row['\"]\>\<div class=['\"]arm_profile_detail_data['\"]>{$pat_val}\<\/div\>\<div class=['\"]arm_profile_detail_data arm_data_value['\"]\>(.*?)\<\/div\>\<\/div\>";
+										preg_match( "/$pattern_d/", $arm_template_html, $match );
+										if ( isset( $match[0] ) && count( $match ) > 0 ) {
+											$arm_template_html = preg_replace( "/$pattern_d/m", '', $arm_template_html );
+										}
+									}
 								}
 							}
 						}
-					}
-				}
 
-										$profile_link_name = '<a class="arm_profile_link" href="' . $user['user_link'] . '">' . $arm_shortcodes->arm_com_descaped_all_shortcodes($arm_shortcodes->arm_com_escape_all_shortcodes($user['full_name'])) . '</a>';
+										$profile_link_name = '<a class="arm_profile_link" href="' . $user['user_link'] . '">' . $arm_shortcodes->arm_com_descaped_all_shortcodes($arm_shortcodes->arm_com_escape_all_shortcodes( wp_unslash( $user['full_name'] ))) . '</a>';
 										$arm_template_html = str_replace( '{ARM_Profile_Cover_Image}', $arm_cover_image, $arm_template_html );
 										$arm_template_html = str_replace( '{ARM_Profile_User_Name}', $profile_link_name, $arm_template_html );
 										$arm_template_html = str_replace( '{ARM_Profile_Avatar_Image}', $user['avatar'], $arm_template_html );
@@ -848,9 +883,6 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$order='ASC';
 			}
 			$show_admin_users = ( isset( $opts['template_options']['show_admin_users'] ) && $opts['template_options']['show_admin_users'] == 1 ) ? $opts['template_options']['show_admin_users'] : 0;
-			if ( $orderby == 'user_registered' ) {
-				$order = 'DESC';
-			}
 			$per_page          = isset( $opts['per_page'] ) ? intval($opts['per_page']) : 10;
 			$per_page          = ($per_page>0) ? $per_page : 10;
 			$offset            = ( ! empty( $current_page ) && $current_page > 1 ) ? ( ( $current_page - 1 ) * $per_page ) : 0;
@@ -864,7 +896,95 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$orderby = 'user_login';
 			}
 			$order_by_keyword = "u.{$orderby}";
-			$order_by         = ' ORDER BY ' . $order_by_keyword . ' ' . $order;
+			$filter = 0;
+            $arm_where = '';
+            $sort_meta_key = '';
+			$user_join = '';
+            if( str_contains($orderby,'|'))
+            {
+                $arm_order_by_arr = explode('|',$orderby);
+                if(!empty($arm_order_by_arr) && is_array($arm_order_by_arr) && count($arm_order_by_arr) > 1)
+                {                   
+                    $orderby = $meta_key = isset($arm_order_by_arr[0]) ? $arm_order_by_arr[0] : $orderby;
+                    $sort_meta_key = $meta_key;
+                    $order = !empty($arm_order_by_arr[1]) ? $arm_order_by_arr[1] : 'ASC';
+                    $order_by_keyword = "um.meta_value";
+                    $filter = 1;
+                    $arm_where = $wpdb->prepare(" AND um.meta_key=%s", $meta_key);
+                }
+            }
+            $order = ( 'desc' === strtolower( $order ) ) ? 'DESC' : 'ASC';
+            // "Recently Joined": the default toggle state (ASC) keeps the newest members first, as before; the toggle switches to oldest first.
+            if ( 'user_registered' === $orderby ) {
+            	$order = ( 'ASC' === $order ) ? 'DESC' : 'ASC';
+            }
+
+            $orderby_exp_check = explode( ' ', $orderby );
+            if( count($orderby_exp_check) > 1 )
+            {
+	    	    $order_by_keyword = $orderby = 'u.user_registered';
+	    	    // An orderby with spaces is never a valid field key: drop the meta sort so it is not used in the query.
+	    	    $arm_where     = '';
+	    	    $sort_meta_key = '';
+	    	    $filter        = 0;
+	        }
+	        else {
+                if($orderby != 'user_registered' && $orderby != 'display_name' && $orderby != 'user_login' && $orderby != 'user_email' && $orderby != 'ID' && $orderby != 'arm_last_login_date')
+	            {
+	                //get preset form fields
+	                $presetFormFields = get_option('arm_preset_form_fields', '');
+	                $dbFormFields     = arm_maybe_unserialize($presetFormFields);
+	                $valid_field_check = 0;
+	                if( !empty($dbFormFields) && is_array($dbFormFields['default']) )
+	                {
+	                    foreach($dbFormFields['default'] as $field_key => $field_label)
+	                    {
+	                        if( $orderby === $field_key )
+	                        {
+	                            $valid_field_check = 1;
+	                        }
+	                    }
+	                }
+
+	                if( empty($valid_field_check) && !empty($dbFormFields) && isset($dbFormFields['other']) && is_array($dbFormFields['other']) )
+	                {
+	                    foreach($dbFormFields['other'] as $field_key => $field_label)
+	                    {
+	                        if( $orderby === $field_key )
+	                        {
+	                            $valid_field_check = 1;
+	                        }
+	                    }
+	                }
+
+	                if( empty($valid_field_check) )
+	                {
+	                    $orderby = 'user_registered';
+						$order_by_keyword = "u.user_registered";
+                        $arm_where = "";
+                        $filter = 0;
+	                }
+                    else {
+						$arm_fields = $this->arm_template_profile_fields();
+
+						if ( isset( $arm_fields[$orderby] ) ) {
+							$user_join .= $wpdb->prepare( " LEFT JOIN `" . $usermeta_table . "` um_order ON u.ID = um_order.user_id AND um_order.meta_key = %s", $orderby );
+						
+							$order_by_keyword = "um_order.meta_value";
+						
+							if ( $orderby == 'country' ) {
+								// Country is stored as its index in arm_get_countries() (alphabetical); text values from custom options or old data sort by name.
+								$order_by_keyword = 'CAST(um_order.meta_value AS UNSIGNED) ' . $order . ', um_order.meta_value';
+							}
+						}
+						else{
+							$order_by_keyword = "um.meta_value";
+						}
+                    }
+	            }
+            }
+			// u.ID as tiebreaker keeps paging stable when many members share the same value.
+			$order_by         = ' ORDER BY ' . $order_by_keyword . ' ' . $order . ', u.ID ' . $order;
 			if ( $orderby === 'arm_last_login_date' ) {
 				$order_by = "um.arm_last_login_date {$order}";
 			}
@@ -1034,13 +1154,12 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			}
 			$user_where      .= $wpdb->prepare(' AND am.arm_primary_status = %d',1);
 
-			$total_users_res = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u INNER JOIN `".$usermeta_table."` um  ON u.ID = um.user_id INNER JOIN `" . $ARMemberLite->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id ".$user_where." ".$user_search." GROUP BY u.ID ".$order_by );//phpcs:ignore --Reason $user_table and $usermeta_table is a table name
-
 			if ( isset( $opts['template_options']['plans'] ) && ! empty( $opts['template_options']['plans'] ) ) {
+				$total_users_res = $wpdb->get_results( "SELECT u.ID FROM `".$user_table."` u INNER JOIN `".$usermeta_table."` um  ON u.ID = um.user_id INNER JOIN `" . $ARMemberLite->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id ". $user_join ." " . $user_where." ".$user_search." GROUP BY u.ID ".$order_by );//phpcs:ignore --Reason $user_table and $usermeta_table is a table name
 
 				foreach ( $total_users_res as $tkey => $tuser ) {
 
-					$plan_ids = get_user_meta( $tuser->ID, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $tuser->ID, 'arm_user_plan_ids', true );
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						$return_array = array_intersect( $plan_ids, $opts['template_options']['plans'] );
 						if ( empty( $return_array ) ) {
@@ -1048,18 +1167,20 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						}
 					}
 				}
+
+				$total_users = ( ! empty( $total_users_res ) ) ? count( $total_users_res ) : 0;
+			} else {
+				$total_users = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT u.ID) FROM `".$user_table."` u INNER JOIN `".$usermeta_table."` um  ON u.ID = um.user_id INNER JOIN `" . $ARMemberLite->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id " . $user_join ." ".$user_where." ".$user_search );//phpcs:ignore --Reason $user_table and $usermeta_table is a table name
 			}
 
-			$total_users = ( ! empty( $total_users_res ) ) ? count( $total_users_res ) : 0;
 
-
-			$users = $wpdb->get_results( " SELECT u.ID FROM `".$user_table."` u INNER JOIN `".$usermeta_table."` um  ON u.ID = um.user_id INNER JOIN `" . $ARMemberLite->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id ".$user_where." ".$user_search." GROUP BY u.ID ".$order_by." ".$user_limit );//phpcs:ignore --Reason $user_table and $usermeta_table is a table name
+			$users = $wpdb->get_results( " SELECT u.ID FROM `".$user_table."` u INNER JOIN `".$usermeta_table."` um  ON u.ID = um.user_id INNER JOIN `" . $ARMemberLite->tbl_arm_members . "` am  ON um.user_id = am.arm_user_id "  . $user_join." ".$user_where." ".$user_search." GROUP BY u.ID ".$order_by." ".$user_limit );//phpcs:ignore --Reason $user_table and $usermeta_table is a table name
 
 			if ( isset( $opts['template_options']['plans'] ) && ! empty( $opts['template_options']['plans'] ) ) {
 
 				foreach ( $users as $key => $user ) {
 
-					$plan_ids = get_user_meta( $user->ID, 'arm_user_plan_ids', true );
+					$plan_ids = arm_get_user_meta( $user->ID, 'arm_user_plan_ids', true );
 					if ( ! empty( $plan_ids ) && is_array( $plan_ids ) ) {
 						$treturn_array = array_intersect( $plan_ids, $opts['template_options']['plans'] );
 						if ( empty( $treturn_array ) ) {
@@ -1079,8 +1200,19 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					if ( isset( $opts['template_options']['pagination'] ) && $opts['template_options']['pagination'] == 'infinite' ) {
 						if ( $total_users > ( $current_page * $per_page ) ) {
 							$next = $current_page + 1;
-							$paging   = '<a class="arm_directory_load_more_btn arm_directory_load_more_link" href="javascript:void(0)" data-page="' . esc_attr( $next ) . '" data-type="infinite">' . esc_html__( 'Load More', 'armember-membership' ) . '</a>';
-							$paging  .= '<img class="arm_load_more_loader" src="' . esc_attr(MEMBERSHIPLITE_IMAGES_URL) . '/arm_loader.gif" alt="' . esc_html__( 'Load More', 'armember-membership' ) . '" style="display:none;">'; //phpcs:ignore 
+                            $paging = '<a class="arm_directory_load_more_btn arm_directory_load_more_link" href="javascript:void(0)" data-page="' . esc_attr( $next ) . '" data-type="infinite">
+                                        <span>' . esc_html__( 'Load More', 'armember-membership' ) . '</span>
+                                        <svg class="arm_load_more_loader" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" aria-hidden="true" style="display:none;">
+                                            <path d="M10.72,19.9a8,8,0,0,1-6.5-9.79A7.77,7.77,0,0,1,10.4,4.16a8,8,0,0,1,9.49,6.52A1.54,1.54,0,0,0,21.38,12h.13a1.37,1.37,0,0,0,1.38-1.54,11,11,0,1,0-12.7,12.39A1.54,1.54,0,0,0,12,21.34h0A1.47,1.47,0,0,0,10.72,19.9Z">
+                                                <animateTransform attributeName="transform"
+                                                                type="rotate"
+                                                                dur="0.8s"
+                                                                values="0 12 12;360 12 12"
+                                                                repeatCount="indefinite">
+                                                </animateTransform>
+                                            </path>
+                                        </svg>
+                                    </a>';
 							$content .= '<div class="arm_directory_paging_container arm_directory_paging_container_infinite">' . $paging . '</div>'; //phpcs:ignore
 						}
 					} else {
@@ -1089,20 +1221,31 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					}
 				} else {
 					$err_msg  = esc_html__( 'No Users Found.', 'armember-membership' );
-					$content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>'; //phpcs:ignore
+					$content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>'; //phpcs:ignore
 				}
 			} else {
 				if ( ! empty( $searchStr ) ) {
 					   $err_msg  = $arm_global_settings->common_message['arm_search_result_found'];
 					   $err_msg  = ( ! empty( $err_msg ) ) ? $err_msg : esc_html__( 'No Search Result Found.', 'armember-membership' );
-					   $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>'; //phpcs:ignore
+					   $content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>'; //phpcs:ignore
 				} else {
 					$err_msg  = esc_html__( 'No Users Found.', 'armember-membership' );
-					$content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . esc_html($err_msg) . '</div>'; //phpcs:ignore
+					$content .= '<div class="arm_directory_paging_container arm_directory_empty_list">' . $this->arm_empty_directory_list_svg($err_msg) . '</div>'; //phpcs:ignore
 				}
 			}
+
 			return $content;
 		}
+
+		
+        function arm_empty_directory_list_svg($err_msg){
+
+            $arm_empty_directory_list_svg = "<div class='arm_no_result_div'>
+            <svg width='161' height='160' viewBox='0 0 221 220' fill='none' xmlns='http://www.w3.org/2000/svg'><rect class='arm-empty-data-svg-icon-background-color' width='160' height='160' transform='translate(0.5)' fill=''></rect><path class='arm-empty-data-svg-icon-color' d='M162.056 82C172.012 82 176.99 82.0004 180.793 83.9424C184.138 85.6506 186.858 88.3758 188.562 91.7285C190.5 95.54 190.5 100.53 190.5 110.509V151.491C190.5 161.47 190.5 166.46 188.562 170.271C186.859 173.624 184.138 176.35 180.793 178.058C176.99 180 172.012 180 162.056 180H58.9443C48.988 180 44.0099 180 40.207 178.058C36.8619 176.35 34.1419 173.624 32.4375 170.271C30.4998 166.46 30.5 161.47 30.5 151.491V110.509C30.5 100.53 30.4998 95.54 32.4375 91.7285C34.1419 88.3759 36.862 85.6506 40.207 83.9424C44.0099 82.0003 48.988 82 58.9443 82H92.5V97.5869C92.5001 108.227 101.348 117 112.172 117C118.478 117 124.407 113.92 128.172 108.88C130.619 105.52 131.843 101.32 131.843 97.2129C131.843 95.2532 130.243 93.6671 128.267 93.667C126.29 93.667 124.69 95.2531 124.689 97.2129C124.689 99.8262 123.843 102.627 122.337 104.773C119.984 108.04 116.125 110 112.172 110C105.301 110 99.6535 104.4 99.6533 97.5869V82H162.056Z' fill='currentColor' fill-opacity='0.2'></path><path class='arm-empty-data-svg-icon-color' d='M78.0537 56C85.3291 56 88.9673 56.0001 92.2383 57.3447C92.761 57.5596 93.2662 57.8048 93.7666 58.0869C92.9453 60.6203 92.5 63.3243 92.5 66.1338V82H58.9443C48.988 82 44.0099 82.0003 40.207 83.9424C36.862 85.6506 34.1419 88.3759 32.4375 91.7285C30.6 95.3428 30.5069 100.017 30.502 109H30.5V82.5C30.5 74.2688 30.4997 70.1529 31.8545 66.9062C33.6611 62.5775 37.1268 59.1378 41.4883 57.3447C44.7595 56 48.9065 56 57.2002 56H78.0537Z' fill='currentColor' fill-opacity='0.3'></path><path class='arm-empty-data-svg-icon-color' d='M162.055 82H144.266C137.678 82 132.69 75.9333 134.007 69.5867L136.831 48.2133C136.925 47.4667 137.584 47 138.149 47C138.525 47 138.807 47.0933 139.09 47.4667L146.243 55.4H159.985L166.95 47.3733C167.232 47.0933 167.608 46.9067 167.891 46.9067C168.456 46.9067 169.114 47.28 169.208 48.0267L172.314 69.7733C173.538 76.12 168.55 82 162.055 82ZM149.161 74.16C146.431 73.5067 142.102 73.5067 139.278 74.16C138.807 74.2533 138.525 74.72 138.619 75.1867C138.713 75.6533 139.09 75.9333 139.56 75.9333C139.655 75.9333 139.749 75.9333 139.749 75.9333C142.196 75.3733 146.243 75.3733 148.69 75.9333C149.161 76.0267 149.725 75.7467 149.82 75.28C149.914 74.8133 149.631 74.2533 149.161 74.16ZM165.632 74.16C162.902 73.5067 158.573 73.5067 155.749 74.16C155.279 74.2533 154.996 74.72 155.09 75.1867C155.184 75.6533 155.561 75.9333 156.032 75.9333C156.126 75.9333 156.22 75.9333 156.22 75.9333C158.667 75.3733 162.714 75.3733 165.161 75.9333C165.632 76.0267 166.197 75.7467 166.291 75.28C166.385 74.8133 166.103 74.2533 165.632 74.16ZM92.5 66.1333V78.5467V82V97.5867C92.5 108.227 101.347 117 112.171 117C118.477 117 124.407 113.92 128.172 108.88C130.619 105.52 131.843 101.32 131.843 97.2133C131.843 95.2533 130.242 93.6667 128.266 93.6667C126.289 93.6667 124.689 95.2533 124.689 97.2133C124.689 99.8267 123.842 102.627 122.336 104.773C119.983 108.04 116.124 110 112.171 110C105.3 110 99.6532 104.4 99.6532 97.5867V82H137.678C136.549 81.3467 135.513 80.4133 134.666 79.3867C132.313 76.4933 131.372 72.8533 132.125 69.2133L134.948 47.84C135.043 47.1867 135.419 46.6267 135.796 46.16C131.184 42.3333 125.254 40 118.76 40C104.265 40 92.5 51.6667 92.5 66.1333Z' fill='currentColor' fill-opacity='0.8'></path><path class='arm-empty-data-svg-icon-color' d='M187.999 31.0315V29.1704L195.057 18.9477V18.8598H188.636V16H199.389V17.9973L192.485 28.0835V28.1717H199.5V31.0315H187.999ZM178.956 36.0161V34.8119L183.523 28.1972V28.1403H179.368V26.2898H186.326V27.5822L181.858 34.1085V34.1657H186.398V36.0161H178.956ZM171.5 40V39.1242L174.822 34.3135V34.2721H171.8V32.9263H176.86V33.8663L173.611 38.6127V38.6542H176.912V40H171.5Z' fill='currentColor' fill-opacity='0.8'></path></svg>" . esc_html($err_msg) . "</div>";
+        
+            return $arm_empty_directory_list_svg;
+        }
+
 		function arm_directory_template_blocks( $template_data = array(), $user_data = array(), $args = array() ) {
 			 global $wpdb, $ARMemberLite,$arm_social_feature, $arm_member_forms, $arm_global_settings;
 			$template = '';
@@ -1114,7 +1257,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					$arm_member_since_label     = ( isset( $common_messages['arm_profile_member_since'] ) && $common_messages['arm_profile_member_since'] != '' ) ? $common_messages['arm_profile_member_since'] : esc_html__( 'Member Since', 'armember-membership' );
 					$arm_view_profile_label     = ( isset( $common_messages['arm_profile_view_profile'] ) && $common_messages['arm_profile_member_since'] != '' ) ? $common_messages['arm_profile_view_profile'] : esc_html__( 'Member Since', 'armember-membership' );
 					$templateOpt                = $template_data;
-					$templateOpt['arm_options'] = maybe_unserialize( $templateOpt['arm_options'] );
+					$templateOpt['arm_options'] = arm_maybe_unserialize( $templateOpt['arm_options'] );
 					$fileContent                = '';
 					$n                          = 1;
 					$f                          = 0;
@@ -1135,7 +1278,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			$ARMemberLite->arm_check_user_cap( $arm_capabilities_global['arm_manage_member_templates'], '1' ); //phpcs:ignore --Reason:Verifying nonce
 			$return = array(
 				'status'  => 'error',
-				'message' => esc_html__( 'There is a error while updating template, please try again.', 'armember-membership' ),
+				'message' => esc_html__( 'Failed to update the template. Please try again.', 'armember-membership' ),
 				'popup'   => '',
 			);
 			$posted_data = array_map( array( $ARMemberLite, 'arm_recursive_sanitize_data' ), $_POST ); //phpcs:ignore
@@ -1184,7 +1327,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					}
 				}
 			}
-			echo arm_pattern_json_encode( $return );
+			echo arm_pattern_json_encode( $return ); //phpcs:ignore
 			exit;
 		}
 		function arm_template_options( $tempID = 0, $tempType = 'directory', $tempDetails = array() ) {
@@ -1194,7 +1337,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			}
 			$tempOptions   = $tempDetails['arm_options'];
 			$tempSlug      = $tempDetails['arm_slug'];
-			$template_name = !empty($tempDetails['arm_title']) ? stripslashes($tempDetails['arm_title']) : '';
+			$template_name = !empty($tempDetails['arm_title']) ? wp_unslash($tempDetails['arm_title']) : '';
 			$tempOptions   = shortcode_atts(
 				array(
 					'plans'                          => array(),
@@ -1232,6 +1375,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					'profile_fields'                 => array(),
 					'labels'                         => array(),
 					'arm_social_fields'              => array(),
+					'sorting_fields'                 => array(),
 					'default_cover'                  => '',
 					'custom_css'                     => '',
 				),
@@ -1304,7 +1448,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						$tempOptHtml                                    .= '<label>' . esc_html__( 'Directory Template Name', 'armember-membership' ) . '</label>';
 						$tempOptHtml                                    .= '</th>';
 						$tempOptHtml                                    .= '<td class="arm_basic_details_fields">';
-						$tempOptHtml                                    .= '<input type="text" name="arm_directory_template_name" class="arm_form_input_box arm_width_100_pct" value="' . esc_attr( stripslashes_deep($template_name) ) . '">';
+						$tempOptHtml                                    .= '<input type="text" name="arm_directory_template_name" class="arm_form_input_box arm_width_100_pct" value="' . esc_attr( wp_unslash($template_name) ) . '">';
 						$tempOptHtml                                    .= '</td>';
 						$tempOptHtml                                    .= '</tr>';
 										$tempOptions['show_admin_users'] = ( isset( $tempOptions['show_admin_users'] ) && $tempOptions['show_admin_users'] == 1 ) ? $tempOptions['show_admin_users'] : 0;
@@ -1333,7 +1477,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 			if ( $tempType == 'directory' ) {
 				$tempOptHtml     .= '<tr class="arm_basic_details_fields">';
 				$tempOptHtml     .= '<td colspan="2" class="arm_position_relative arm_directory_temp_status_col">';
-				$tempOptHtml     .= '<label for="arm_template_redirect_to_author" class="arm_temp_form_label arm_font_size_16 arm_line_height_24" id="arm_template_redirect_to_author">' . esc_html__( 'Redirect To Author Archive Page', 'armember-membership' ) . ' <span class="arm_info_text arm_margin_top_10">' . esc_html__( 'If Author have no any post than user will be redirect to ARMember Profile Page', 'armember-membership' ) . '</span></label>';
+				$tempOptHtml     .= '<label for="arm_template_redirect_to_author" class="arm_temp_form_label arm_font_size_16 arm_line_height_24" id="arm_template_redirect_to_author">' . esc_html__( 'Redirect To Author Archive Page', 'armember-membership' ) . ' <span class="arm_info_text arm_margin_top_10">' . esc_html__( 'If the author has no posts, the user will be redirected to the ARMember Profile Page.', 'armember-membership' ) . '</span></label>';
 				$tempOptHtml 	 .= '<div class="arm_directory_template_status_field_wrapper">';
 				$tempOptHtml     .= '<div class="arm_temp_switch_wrapper arm_temp_switch_style">';
 				$tempOptHtml     .= '<div class="armswitch arm_global_setting_switch"><input type="checkbox" id="arm_template_redirect_to_author" value="1" class="armswitch_input" name="template_options[redirect_to_author]" ' . checked( $tempOptions['redirect_to_author'], 1, false ) . '/><label for="arm_template_redirect_to_author" class="armswitch_label"></label></div>';
@@ -1405,7 +1549,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$tempOptHtml .= '<select id="arm_template_plans" class="arm_chosen_selectbox arm_template_plans_select" name="template_options[plans][]" data-placeholder="' . esc_html__( 'Select Plan(s)..', 'armember-membership' ) . '" multiple="multiple">';
 				if ( ! empty( $subs_data ) ) {
 					foreach ( $subs_data as $sd ) {
-						$tempOptHtml .= '<option value="' . $sd['arm_subscription_plan_id'] . '" ' . ( in_array( $sd['arm_subscription_plan_id'], $tempPlans ) ? 'selected="selected"' : '' ) . '>' . stripslashes( $sd['arm_subscription_plan_name'] ) . '</option>';
+						$tempOptHtml .= '<option value="' . $sd['arm_subscription_plan_id'] . '" ' . ( in_array( $sd['arm_subscription_plan_id'], $tempPlans ) ? 'selected="selected"' : '' ) . '>' . wp_unslash( $sd['arm_subscription_plan_name'] ) . '</option>';
 					}
 				}
 				$tempOptHtml                          .= '</select>';
@@ -1419,7 +1563,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$tempOptHtml                          .= '<th>' . esc_html__( 'No. Of Members Per Page', 'armember-membership' ) . '</th>';
 					$tempOptHtml                      .= '<td>';
 					$tempOptHtml                      .= '<div class="arm_temp_switch_style">';
-						$tempOptions['per_page_users'] = isset( $tempOptions['per_page_users'] ) ? $tempOptions['per_page_users'] : 10;
+						$tempOptions['per_page_users'] = isset( $tempOptions['per_page_users'] ) ? $tempOptions['per_page_users'] : 12;
 						$tempOptHtml                  .= '<input type="TEXT" name="template_options[per_page_users]" value="' . $tempOptions['per_page_users'] . '" id="arm_temp_per_page_users" onkeydown="javascript:return checkNumber(event)" style="width:70px;">';
 					$tempOptHtml                      .= '</div>';
 					$tempOptHtml                      .= '</td>';
@@ -1451,9 +1595,9 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$tempOptHtml                          .= '</tr>';
 
 			}
-					$tempOptHtml            .= '<tr class="arm_directory_template_display_flex arm_width_100_pct">';
-						$tempOptHtml        .= '<th class="arm_basic_details_fields">' . esc_html__( 'Social Profile Fields', 'armember-membership' ) . '</th>';
-						$tempOptHtml        .= '<td class="arm_basic_details_fields">';
+					$tempOptHtml            .= '<tr class="arm_directory_template_display_flex arm_width_32_pct">';
+						$tempOptHtml        .= '<th>' . esc_html__( 'Social Profile Fields', 'armember-membership' ) . '</th>';
+						$tempOptHtml        .= '<td>';
 						$tempOptHtml                    .= '<div class="arm_profile_fields_selection_wrapper arm_social_profile_fields_wrap">';
 						$socialProfileFields = $arm_member_forms->arm_social_profile_field_types();
 						$activeSPF           = array();
@@ -1480,6 +1624,66 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						$tempOptHtml     .= '</div>';
 						$tempOptHtml     .= '</td>';
 					$tempOptHtml         .= '</tr>';
+
+					$sortbox_display = checked($tempOptions['sortbox'], '1', false) ? '' : 'display:none;';
+
+                    $tempOptHtml .= '<tr class="arm_directory_template_display_flex arm_search_field_div arm_width_32_pct arm_sorting_fields_selection_container" style="' . $sortbox_display . '">';
+                    $tempOptHtml .= '<th>' . esc_html__('Sort Members by Profile Fields', 'armember-membership') . '</th>';
+                    $tempOptHtml .= '<td>';
+                    
+                    $tempOptHtml .= '<div class="arm_sorting_fields_selection_wrapper">';
+                    $dbProfileFields = $this->arm_template_sorting_fields();
+                            $orderedFields = array();
+                            if (!empty($tempOptions['sorting_fields'])) {
+                               foreach($tempOptions['sorting_fields'] as $fieldK) {
+									if($fieldK == 'display_name'){
+										$fieldK = 'alphabetical';
+									}else if($fieldK == 'user_registered'){
+										$fieldK = 'recently_joined';
+									}
+
+                                   if (isset($dbProfileFields[$fieldK])) {
+                                        $orderedFields[$fieldK] = $dbProfileFields[$fieldK];
+                                        unset($dbProfileFields[$fieldK]);
+                                   }
+                               }
+                            }
+                            
+                            $orderedFields = $orderedFields + $dbProfileFields;
+
+                            if (!empty($orderedFields)) {
+                                $tempOptHtml .= '<ul class="arm_sorting_fields_sortable_popup">';
+                                foreach ($orderedFields as $fieldMetaKey => $fieldOpt) {
+                                    if (empty($fieldMetaKey) || $fieldMetaKey == 'user_pass' || $fieldMetaKey == 'display_name' || in_array($fieldOpt['type'], array('html', 'section', 'rememberme', 'file', 'avtar', 'avatar', 'password', 'roles','arm_captcha', 'profile_cover'))) {
+                                        continue;
+                                    }
+                                    $fchecked = $fdisabled = '';
+									
+									if( $fieldMetaKey == 'alphabetical'){
+                                        $fieldMetaKey = 'display_name';
+                                    }else if( $fieldMetaKey == 'recently_joined' ){
+                                        $fieldMetaKey = 'user_registered';
+                                    }
+
+                                    if ( !empty( $tempOptions['sorting_fields'] ) && is_array( $tempOptions['sorting_fields'] ) &&  in_array($fieldMetaKey, $tempOptions['sorting_fields'])) {
+                                        $fchecked = 'checked="checked"';
+                                    }
+                                    $tempOptHtml .= '<li class="arm_sorting_fields_li">';
+                                    $tempOptHtml .= '<input type="checkbox" value="'.esc_attr($fieldMetaKey).'" class="arm_icheckbox" name="template_options[sorting_fields]['.esc_attr($fieldMetaKey).']" id="arm_profile_temp_field_input_'.esc_attr($fieldMetaKey).'" '.$fchecked.' '.$fdisabled.'/>';
+                                    $tempOptHtml .= '';
+                                    $tempOptHtml .= '<label for="arm_profile_temp_field_input_'.esc_attr($fieldMetaKey).'">'.stripslashes_deep($fieldOpt['label']).'</label>';
+                                    $tempOptHtml .= '<div class="arm_list_sortable_icon"></div>';
+                                    $tempOptHtml .= '</li>';
+                                }
+                                $tempOptHtml .= '</ul>';
+                            }
+                            
+                    $tempOptHtml .= '</div>';
+                    $tempOptHtml .= '</td>';
+		    $tempOptHtml .= '<td><div class="arm_error_sorting_field_msg hidden_section"><span class="arm_error_msg">'. esc_html__("Please select atleast one sorting option.", 'armember-membership').'</span></div></td>';
+                    $tempOptHtml .= '</tr>';
+
+
 					$tempOptHtml         .= '</tbody>';
 					$tempOptHtml         .= '<tr class="arm_spacing_div"></tr>';
 					$tempOptHtml         .= '<tbody class="arm_form_main_content">';
@@ -1714,7 +1918,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						'sample'    => 'true',
 						'is_preview' => '1',
 					);
-                    		echo $arm_ajax_pattern_start;
+                    		echo $arm_ajax_pattern_start; //phpcs:ignore
 				?>
 					<div class="arm_template_preview_popup popup_wrapper" style="width:960px;">
 						<div class="popup_wrapper_inner">
@@ -1742,7 +1946,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						</div>
 					</div>
 					<?php
-                    			echo $arm_ajax_pattern_end;
+                    			echo $arm_ajax_pattern_end; //phpcs:ignore
 				}
 			}
 			exit;
@@ -2581,10 +2785,17 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 				$borderRGB['r'] = ( ! empty( $borderRGB['r'] ) ) ? $borderRGB['r'] : 0;
 				$borderRGB['g'] = ( ! empty( $borderRGB['g'] ) ) ? $borderRGB['g'] : 0;
 				$borderRGB['b'] = ( ! empty( $borderRGB['b'] ) ) ? $borderRGB['b'] : 0;
+
 				$buttonColorRGB = $arm_member_forms->armHexToRGB($tempOptions['button_color']);
 				$buttonColorRGB['r'] = (!empty($buttonColorRGB['r'])) ? $buttonColorRGB['r'] : 0;
 				$buttonColorRGB['g'] = (!empty($buttonColorRGB['g'])) ? $buttonColorRGB['g'] : 0;
 				$buttonColorRGB['b'] = (!empty($buttonColorRGB['b'])) ? $buttonColorRGB['b'] : 0;
+
+				$subtitleColorRGB = $arm_member_forms->armHexToRGB($tempOptions['subtitle_color']);
+		                $subtitleColorRGB['r'] = (!empty($subtitleColorRGB['r'])) ? $subtitleColorRGB['r'] : 0;
+		                $subtitleColorRGB['g'] = (!empty($subtitleColorRGB['g'])) ? $subtitleColorRGB['g'] : 0;
+		                $subtitleColorRGB['b'] = (!empty($subtitleColorRGB['b'])) ? $subtitleColorRGB['b'] : 0;
+
 				$templateStyle = '';
 				if(empty($is_return))
 				{
@@ -2595,12 +2806,13 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					}
 				}
 
+				$arm_button_hover_color = $arm_member_forms->arm_darker_color($tempOptions['button_color'], 10);
+
 				$tempWrapperClass = ".arm_template_wrapper_{$tempID}";
 				$templateStyle   .= "
 					$tempWrapperClass .arm_profile_container .arm_profile_detail_text,
 					$tempWrapperClass .arm_profile_name_link,
-					$tempWrapperClass .arm_profile_name_link a,
-					$tempWrapperClass .arm_directory_container .arm_user_link{
+					$tempWrapperClass .arm_profile_name_link a{
 						color: {$tempOptions['title_color']} !important;
 						{$tempOptions['title_font']['font']}
 					}
@@ -2609,31 +2821,80 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
                         color: {$tempOptions['title_color']} !important;
                         {$tempOptions['title_font']['font']}
                     }
+
+					$tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt,
+					$tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dd ul li:not(.hovered),
+					$tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:hover,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:active,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_clear_btn.arm_directory_search_btn:focus,
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filters_container dd ul li,
+					$tempWrapperClass.arm_template_wrapper .arm_directory_search_wrapper .arm_search_input_wrapper{
+                        background-color: rgba(".$subtitleColorRGB['r'].", ".$subtitleColorRGB['g'].", ".$subtitleColorRGB['b'].", 0.03) !important;
+                    }
+
+					$tempWrapperClass.arm_template_wrapper .arm_directory_paging_container.arm_directory_empty_list .arm_no_result_div svg path{
+                        fill: {$tempOptions['button_color']} !important;
+                    }
+
 					$tempWrapperClass .arm_profile_container .arm_profile_tabs{
 						background-color: {$tempOptions['tab_bg_color']} !important;
 					}
+					
 					$tempWrapperClass .arm_profile_container .arm_user_last_login_time,
 					$tempWrapperClass .arm_profile_container .arm_user_last_active_text,
 					$tempWrapperClass .arm_profile_container .arm_user_about_me{
 						color: {$tempOptions['subtitle_color']} !important;
 						{$tempOptions['subtitle_font']['font']}
 					}
-					$tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_user_link:before{
-						background-color: {$tempOptions['title_color']} !important;
-					}
+
 					$tempWrapperClass .arm_profile_picture_block .arm_user_avatar,
                     			$tempWrapperClass .arm_profile_picture_block_inner .arm_user_avatar{
 						
 						border-color: {$tempOptions['border_color']} !important;
                         display: none;
 					}
+					$tempWrapperClass .arm_profile_picture_block{
+						
+						border-color: {$tempOptions['border_color']} !important;
+					}
+
+					$tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_directory_list_by_filters dl, 
+					$tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filter_button_container .arm_advance_sorting_filter_button,
+					$tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filter_button_container .arm_directory_filter_option,
+					$tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_directory_search_btn.arm_directory_clear_btn,
+					$tempWrapperClass.arm_template_wrapper.arm_template_wrapper_directorytemplate2 .arm_temp_sorting_order_button,
+					$tempWrapperClass arm_directory_container .arm_directory_filter_select dd {
+						background-color: {$tempOptions['button_font_color']} !important ;
+					}
+
+					$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current){
+		                        background-color: {$tempOptions['button_color']};
+		                        border-color: {$tempOptions['button_color']};
+		                        color: {$tempOptions['button_font_color']};
+		                    }
+
+					$tempWrapperClass.arm_template_wrapper .arm_directory_paging_container_numeric .arm_paging_wrapper .arm_page_numbers:not(.current) svg path {
+						stroke: {$tempOptions['button_font_color']} !important;
+					}
+
+							$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current):hover,
+		                    $tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers:not(.current):focus,
+							$tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):focus,
+		                    $tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn):hover {
+		                        background-color: {$arm_button_hover_color} !important;
+		                    }
                     
+					$tempWrapperClass .arm_directory_container .arm_user_link{
+						color: {$tempOptions['subtitle_color']} !important;
+						{$tempOptions['subtitle_font']['font']}
+					}
+
 					$tempWrapperClass .arm_directory_container .arm_user_desc_box,
 					$tempWrapperClass .arm_directory_container .arm_last_active_text,
 					$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_paging_info,
 					$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers{
 						color: {$tempOptions['subtitle_color']} !important;
-						{$tempOptions['subtitle_font']['font']}
+						{$tempOptions['content_font']['font']}
 					}
 
 					$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers.current,
@@ -2645,14 +2906,120 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 					$tempWrapperClass .arm_directory_container .arm_paging_wrapper .arm_page_numbers.arm_next{
 						border-color: #FFF;
 					}
-					$tempWrapperClass .arm_directory_list_by_filters select,
-					$tempWrapperClass .arm_directory_list_of_filters label{
-                        {$tempOptions['subtitle_font']['font_family']}
-                        {$tempOptions['subtitle_font']['font_size']}
+
+					$tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper svg.arm_search_group_icon path{
+						stroke:  {$tempOptions['subtitle_color']} !important;
 					}
-					$tempWrapperClass .arm_directory_list_of_filters label.arm_active{
+
+					$tempWrapperClass .arm_directory_search_btn.arm_directory_clear_btn:hover i.arm_refresh_icon,
+					$tempWrapperClass .arm_directory_search_btn.arm_directory_clear_btn:focus i.arm_refresh_icon{
+						background-color: {$tempOptions['button_color']} !important;
+					}
+
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_button:focus svg path,
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_button:hover svg path{
+                        stroke: {$tempOptions['button_color']} !important;                    
+                    }
+
+                    $tempWrapperClass.arm_template_wrapper .arm_advance_sorting_filter_button svg path{
+                        stroke: {$tempOptions['subtitle_color']} !important;                    
+                    }
+
+					$tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper:focus-within,
+					$tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper:hover,
+					$tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper:active,
+					$tempWrapperClass .arm_advance_sorting_filter_button_container .arm_advance_sorting_filter_button:hover,
+					$tempWrapperClass .arm_advance_sorting_filter_button_container .arm_advance_sorting_filter_button:focus,
+					$tempWrapperClass .arm_directory_search_btn.arm_directory_clear_btn:hover,
+					$tempWrapperClass .arm_directory_search_btn.arm_directory_clear_btn:focus,
+					$tempWrapperClass .arm_temp_sorting_order_button:hover,
+					$tempWrapperClass .arm_temp_sorting_order_button:focus,
+					$tempWrapperClass .arm_directory_container .arm_user_block:hover ,
+					$tempWrapperClass .arm_user_social_blocks .arm_social_prof_div:hover,
+					$tempWrapperClass .arm_directory_search_wrapper #arm_directory_search_input.arm_directory_search_box:hover,
+					$tempWrapperClass .arm_directory_search_wrapper #arm_directory_search_input.arm_directory_search_box:focus,
+					$tempWrapperClass .arm_directory_filter_select dt:hover,
+					$tempWrapperClass .arm_directory_filter_select dt:focus,
+					$tempWrapperClass .arm_directory_filter_select dt:active,
+					$tempWrapperClass .arm_directory_filter_select.arm-is-active,
+					$tempWrapperClass .arm_directory_filter_select.arm-is-active dd,
+					$tempWrapperClass .arm_directory_filter_select.arm-is-active dt{
+						outline: 0;
+						border-color: {$tempOptions['button_color']} !important;
+						box-shadow: none;
+					}
+
+
+					$tempWrapperClass.arm_template_wrapper input[type='text']:not(.arm_autocomplete, .arm_directory_search_box):focus,
+                    $tempWrapperClass.arm_template_wrapper .arm_search_input_wrapper:focus-within,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt:focus-within,
+                    $tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dt:focus,
+                    $tempWrapperClass.arm_template_wrapper input[type='email']:focus{
+                        box-shadow: 0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.2) !important;
+                        -webkit-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.2) !important;
+                        -moz-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.2) !important;
+                        -o-box-shadow:  0px 0px 0px 2px rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.2) !important;
+                    }
+
+					$tempWrapperClass .arm_directory_container .arm_user_block::after ,
+					$tempWrapperClass .arm_directory_container .arm_user_block::before {
+						background: {$tempOptions['button_color']} !important;
+					}
+					
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:focus ,
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:hover {
+						background: {$tempOptions['button_color']};
+						color: {$tempOptions['button_font_color']} !important;
+						border-color: transparent !important;
+					}
+					
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filters_container dd ul li:hover,
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filters_container dd ul li:focus,
+					$tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dd ul li:focus,
+					$tempWrapperClass.arm_template_wrapper .arm_directory_filter_select dd ul li:hover,
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_directory_paging_container a.arm_directory_load_more_link:focus,
+					$tempWrapperClass .arm_directory_search_btn:not(.arm_directory_clear_btn),
+					$tempWrapperClass .arm_directory_filter_option:hover,
+					$tempWrapperClass .arm_directory_filter_option.hovered {
+						background-color: {$tempOptions['button_color']} !important;
+						border-color: {$tempOptions['button_color']} !important;
+						color: {$tempOptions['button_font_color']} !important;
+					}
+
+
+                    $tempWrapperClass .arm_social_prof_div.arm_social_field_tiktok:hover > a::before{
+                        background-color: {$tempOptions['button_color']} !important;
+                    }
+
+					$$tempWrapperClass .arm_advance_sorting_filter_button_container .arm_advance_sorting_filter_button svg path{
+						fill: {$tempOptions['subtitle_color']} !important;
+					}
+					$tempWrapperClass.arm_template_wrapper .arm_directory_search_btn.arm_directory_clear_btn:hover,
+					$tempWrapperClass.arm_template_wrapper .arm_directory_search_btn.arm_directory_clear_btn:focus,
+					$tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:focus,
+					$tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button:hover{
 						color: {$tempOptions['button_color']} !important;
-						border-color: {$tempOptions['button_color']};
+					}
+					$tempWrapperClass.arm_template_wrapper .arm_directory_search_btn.arm_directory_clear_btn,
+					$tempWrapperClass.arm_template_wrapper .arm_temp_sorting_order_button{
+						color: {$tempOptions['subtitle_color']} !important;
+					}
+					
+					$tempWrapperClass .arm_no_result_div{
+						{$tempOptions['content_font']['font_family']} 
+					}
+
+					$tempWrapperClass .arm_directory_search_box,
+					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_advance_sorting_filters_container dd ul li,
+					$tempWrapperClass .arm_directory_search_wrapper #arm_directory_search_input.arm_directory_search_box,
+					$tempWrapperClass .arm_directory_filter_select,
+					$tempWrapperClass .arm_directory_filter_select dt,
+					$tempWrapperClass .arm_directory_filter_select dt span,
+					$tempWrapperClass .arm_directory_filter_select dt input.arm_autocomplete,
+					$tempWrapperClass .arm_directory_filter_select dd ul li{
+						color: {$tempOptions['subtitle_color']} !important;
+						{$tempOptions['content_font']['font_family']} 
+						{$tempOptions['content_font']['font_size']} 
 					}
 					$tempWrapperClass .arm_profile_tabs .arm_profile_tab_link{
 						background-color: {$tempOptions['tab_link_bg_color']} !important;
@@ -2671,7 +3038,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
                     {
 						color: {$tempOptions['content_font_color']} !important;
 					}
-		    $tempWrapperClass .arm_profile_tab_detail .arm_profile_detail_tbl tr td,
+		    		$tempWrapperClass .arm_profile_tab_detail .arm_profile_detail_tbl tr td,
                     $tempWrapperClass .arm_profile_tab_detail .arm_profile_detail_tbl .arm_profile_detail_row .arm_profile_detail_data{
                         {$tempOptions['content_font']['font']} 
                     }
@@ -2688,7 +3055,7 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						color: {$tempOptions['link_hover_color']} !important;
 					}
 					$tempWrapperClass .arm_directory_list_by_filters select:focus,
-					$tempWrapperClass .arm_directory_search_wrapper .arm_directory_search_box:focus{
+					$tempWrapperClass .arm_directory_search_wrapper #arm_directory_search_input.arm_directory_search_box:focus{
 						border-color: {$tempOptions['button_color']} !important;
 					}
 					$tempWrapperClass.arm_template_wrapper_directorytemplate3 .arm_directory_container .arm_view_profile_btn_wrapper a,
@@ -2699,18 +3066,20 @@ if ( ! class_exists( 'ARM_members_directory_Lite' ) ) {
 						color: {$tempOptions['button_font_color']} !important;
 						{$tempOptions['button_font']['font']}
 					}
-					$tempWrapperClass.arm_template_wrapper_directorytemplate4 .arm_directory_container .arm_user_link{
-						background-color: {$tempOptions['button_color']} !important;
-						
-					}
 					$tempWrapperClass .arm_directory_load_more_link{
 						color: {$tempOptions['link_color']} !important;
-						{$tempOptions['content_font']['font']}
+						{$tempOptions['button_font']['font']}
 					}
 					$tempWrapperClass .arm_directory_load_more_link:hover{
 						color: {$tempOptions['link_hover_color']} !important;
 					}
-					
+		                    $tempWrapperClass .arm_social_prof_div:hover{
+		                        background-color: rgba(".$borderRGB['r'].", ".$borderRGB['g'].", ".$borderRGB['b'].", 0.08) !important;
+		                    }
+							$tempWrapperClass .arm_user_social_blocks .arm_social_prof_div:hover a,
+		                    $tempWrapperClass .arm_directory_filter_select.arm-is-active i.armfa {
+		                        color: {$tempOptions['button_color']} !important;
+		                    }
 					$tempWrapperClass.arm_template_wrapper_directorytemplate2 .arm_user_block:hover{
 						box-shadow: 0px 0px 25px 0px rgba(" . $borderRGB['r'] . ', ' . $borderRGB['g'] . ', ' . $borderRGB['b'] . ', 0.15);
 						-webkit-box-shadow: 0px 0px 25px 0px rgba(' . $borderRGB['r'] . ', ' . $borderRGB['g'] . ', ' . $borderRGB['b'] . ', 0.15);
@@ -2941,7 +3310,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
                                           
                                             foreach($profileTemplateOptions['profile_fields'] as $k => $value ){
                                                 $arm_template_html .= "<div class='arm_profile_detail_row'>";
-                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(stripslashes_deep($profileTemplateOptions['label'][$k]))."</div>";
+                                                    $arm_template_html .= "<div class='arm_profile_detail_data'>".esc_html(wp_unslash($profileTemplateOptions['label'][$k]))."</div>";
                                                     $arm_template_html .= "<div class='arm_profile_detail_data arm_data_value'>[arm_usermeta meta='".esc_attr($k)."']</div>";
                                                 $arm_template_html .= "</div>";
                                             }
@@ -2985,33 +3354,33 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				'link_hover_color'     => '#005AEE',
 				'content_font_color'   => '#3E4857',
 				'title_font'           => array(
-					'font_family'     => 'Helvetica',
-					'font_size'       => '14',
-					'font_bold'       => '',
+					'font_family'     => 'inherit',
+					'font_size'       => '22',
+					'font_bold'       => '1',
 					'font_italic'     => '',
 					'font_decoration' => '',
 				),
 
 				'subtitle_font'        => array(
-					'font_family'     => 'Helvetica',
-					'font_size'       => '14',
-					'font_bold'       => '',
+					'font_family'     => 'inherit',
+					'font_size'       => '18',
+					'font_bold'       => '1',
 					'font_italic'     => '',
 					'font_decoration' => '',
 				),
 
 				'button_font'          => array(
-					'font_family'     => 'Helvetica',
-					'font_size'       => '1',
-					'font_bold'       => '',
+					'font_family'     => 'inherit',
+					'font_size'       => '14',
+					'font_bold'       => '1',
 					'font_italic'     => '',
 					'font_decoration' => '',
 				),
 
 				'content_font'         => array(
-					'font_family'     => 'Helvetica',
-					'font_size'       => '16',
-					'font_bold'       => '',
+					'font_family'     => 'inherit',
+					'font_size'       => '14',
+					'font_bold'       => '1',
 					'font_italic'     => '',
 					'font_decoration' => '',
 				),
@@ -3019,7 +3388,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				'show_joining'         => 1,
 				'searchbox'            => 1,
 				'sortbox'              => 1,
-				'per_page_users'       => 10,
+				'per_page_users'       => 12,
 				'pagination'           => 'infinite',
 				'arm_social_fields'    => array(
 					'facebook' => 'facebook',
@@ -3030,6 +3399,11 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				'profile_fields'       => array(
 					'first_name' => 'first_name',
 					'last_name'  => 'last_name',
+				),
+				'sorting_fields'       => array(
+					'login'            => 'login',
+					'display_name'     => 'display_name',
+					'user_registered'  => 'user_registered',
 				),
 
 				'custom_css'           => '',
@@ -3155,7 +3529,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data .= $arm_profile_before_content_outside;
 
 				$template_data     .= "<div class='arm_profile_field_before_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_before_content );
+					$template_data .= wp_unslash( $profile_before_content );
 				$template_data     .= '</div>';
 
 				$template_data     .= "<div class='arm_profile_tab_detail'>";
@@ -3165,10 +3539,10 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 							$template_data .= '<tbody>';
 				foreach ( $profile_fields_data['profile_fields'] as $meta_key => $meta_val ) {
 					if(!empty($profile_fields_data['label'][ $meta_key ])){
-						$profile_fields_data['label'][ $meta_key ] = stripslashes_deep($profile_fields_data['label'][ $meta_key ]);
+						$profile_fields_data['label'][ $meta_key ] = wp_unslash($profile_fields_data['label'][ $meta_key ]);
 					}
 					$template_data     .= "<tr id='" . esc_attr($meta_key) . "'>";
-						$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? stripslashes($profile_fields_data['default_values'][ $meta_key ]) : '';
+						$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? wp_unslash($profile_fields_data['default_values'][ $meta_key ]) : '';
 						$template_data .= '<td>' . esc_html($profile_fields_data['label'][ $meta_key ]) . '</td>';
 						$template_data .= '<td>' . esc_html($user_value) . '</td>';
 					$template_data     .= '</tr>';
@@ -3179,7 +3553,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data             .= '</div>';
 
 				$template_data     .= "<div class='arm_profile_field_after_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_after_content );
+					$template_data .= wp_unslash( $profile_after_content );
 				$template_data     .= '</div>';
 
 				$template_data .= $arm_profile_after_content_outside;
@@ -3262,7 +3636,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data .= $arm_profile_before_content_outside;
 
 				$template_data     .= "<div class='arm_profile_field_before_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_before_content );
+					$template_data .= wp_unslash( $profile_before_content );
 				$template_data     .= '</div>';
 
 				$template_data             .= "<div class='arm_profile_tab_detail'>";
@@ -3271,7 +3645,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 							$template_data .= '<tbody>';
 				foreach ( $profile_fields_data['profile_fields'] as $meta_key => $meta_val ) {
 					if(!empty($profile_fields_data['label'][ $meta_key ])){
-						$profile_fields_data['label'][ $meta_key ] = stripslashes_deep($profile_fields_data['label'][ $meta_key ]);
+						$profile_fields_data['label'][ $meta_key ] = wp_unslash($profile_fields_data['label'][ $meta_key ]);
 					}
 					$template_data     .= "<tr id='" . esc_attr($meta_key) . "'>";
 						$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? $profile_fields_data['default_values'][ $meta_key ] : '';
@@ -3285,7 +3659,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data             .= '</div>';
 
 				$template_data     .= "<div class='arm_profile_field_after_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_after_content );
+					$template_data .= wp_unslash( $profile_after_content );
 				$template_data     .= '</div>';
 
 				$template_data .= $arm_profile_after_content_outside;
@@ -3334,7 +3708,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data .= $arm_profile_before_content_outside;
 
 				$template_data     .= "<div class='arm_profile_field_before_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_before_content );
+					$template_data .= wp_unslash( $profile_before_content );
 				$template_data     .= '</div>';
 
 				$template_data     .= "<div class='arm_profile_tab_detail'>";
@@ -3344,7 +3718,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 							$template_data .= '<tbody>';
 							foreach ( $profile_fields_data['profile_fields'] as $meta_key => $meta_val ) {
 								if(!empty($profile_fields_data['label'][ $meta_key ])){
-									$profile_fields_data['label'][ $meta_key ] = stripslashes_deep($profile_fields_data['label'][ $meta_key ]);
+									$profile_fields_data['label'][ $meta_key ] = wp_unslash($profile_fields_data['label'][ $meta_key ]);
 								}
 								$template_data     .= "<tr id='" . esc_attr($meta_key) . "'>";
 									$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? $profile_fields_data['default_values'][ $meta_key ] : '';
@@ -3358,7 +3732,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data             .= '</div>';
 
 				$template_data     .= "<div class='arm_profile_field_after_content_wrapper'>";
-					$template_data .= stripslashes_deep( $profile_after_content );
+					$template_data .= wp_unslash( $profile_after_content );
 				$template_data     .= '</div>';
 
 				$template_data .= $arm_profile_after_content_outside;
@@ -3393,7 +3767,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 						$template_data         .= $arm_profile_before_content_outside;
 
 					$template_data     .= "<div class='arm_profile_field_before_content_wrapper'>";
-						$template_data .= stripslashes_deep( $profile_before_content );
+						$template_data .= wp_unslash( $profile_before_content );
 					$template_data     .= '</div>';
 
 					$template_data             .= "<div class='arm_profile_tab_detail'>";
@@ -3402,7 +3776,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 								$template_data .= '<tbody>';
 				foreach ( $profile_fields_data['profile_fields'] as $meta_key => $meta_val ) {
 					if(!empty($profile_fields_data['label'][ $meta_key ])){
-						$profile_fields_data['label'][ $meta_key ] = stripslashes_deep($profile_fields_data['label'][ $meta_key ]);
+						$profile_fields_data['label'][ $meta_key ] = wp_unslash($profile_fields_data['label'][ $meta_key ]);
 					}
 					$template_data     .= "<tr id='" . esc_attr($meta_key) . "'>";
 						$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? $profile_fields_data['default_values'][ $meta_key ] : '';
@@ -3416,7 +3790,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 					$template_data             .= '</div>';
 
 					$template_data     .= "<div class='arm_profile_field_after_content_wrapper'>";
-						$template_data .= stripslashes_deep( $profile_after_content );
+						$template_data .= wp_unslash( $profile_after_content );
 					$template_data     .= '</div>';
 
 						$template_data .= $arm_profile_after_content_outside;
@@ -3444,7 +3818,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 
 										$template_data .= "<span class='arm_profile_name_link'>Will Smith</span>";
 										$display_joining_date = ( isset($options['show_joining']) && $options['show_joining'] == 1 ) ? '' : 'hidden_section';
-										$template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','armember-membership').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>";
+										$template_data .= "<span class='arm_user_last_active_text ".esc_attr($display_joining_date)."'>".esc_html__('Member Since','armember-membership').' '.date($arm_global_settings->arm_get_wp_date_format())."</span>"; //phpcs:ignore
 										
 										$template_data .= "<div class='armclear'></div>";
 									
@@ -3470,7 +3844,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 				$template_data .= "<div class='arm_profile_tab_detail_wrapper'>";
 					$template_data .= "<div class='arm_profile_tab_detail'>";
 					$template_data .= "<div class='arm_profile_field_before_content_wrapper'>";
-					$template_data .= stripslashes_deep($profile_before_content);
+					$template_data .= wp_unslash($profile_before_content);
 				$template_data .= "</div>";
 						$template_data .= "<div class='arm_general_info_container'>";
 							$template_data .= "<span class='arm_profile_detail_text'>".esc_html__('Personal Details','armember-membership').' </span>';
@@ -3480,7 +3854,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 								$template_data .= '<tbody>';
 								foreach ( $profile_fields_data['profile_fields'] as $meta_key => $meta_val ) {
 									if(!empty($profile_fields_data['label'][ $meta_key ])){
-										$profile_fields_data['label'][ $meta_key ] = stripslashes_deep($profile_fields_data['label'][ $meta_key ]);
+										$profile_fields_data['label'][ $meta_key ] = wp_unslash($profile_fields_data['label'][ $meta_key ]);
 									}
 									$template_data     .= "<tr id='" . esc_attr($meta_key) . "'>";
 										$user_value     = isset( $profile_fields_data['default_values'][ $meta_key ] ) ? $profile_fields_data['default_values'][ $meta_key ] : '';
@@ -3493,7 +3867,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 								$template_data .= "</div>";
 							$template_data .= "</div>";
 							$template_data .= "<div class='arm_profile_field_after_content_wrapper'>";
-							$template_data .= stripslashes_deep($profile_after_content);
+							$template_data .= wp_unslash($profile_after_content);
 						$template_data .= "</div>";
 						$template_data .= "</div>";
 					$template_data .= "</div>"; 
@@ -3544,7 +3918,7 @@ $arm_template_html = '<div class="arm_profile_detail_wrapper">
 			$POST_ID  = intval( $posted_data['id'] );
 			$template = $this->arm_get_profile_editor_template( $profile_template, $profile_fields, $options, $POST_ID, true, $before_content, $after_content, $data_type );
 			$response = array('template' => $template);
-			echo arm_pattern_json_encode($response );
+			echo arm_pattern_json_encode($response ); //phpcs:ignore
 			exit;
 		}
 

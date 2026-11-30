@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_multiple_membership_feature')) {
 
     class ARM_multiple_membership_feature {
@@ -35,9 +37,9 @@ if (!class_exists('ARM_multiple_membership_feature')) {
                 if (!empty($amTotalUsers)) {
                     foreach ($amTotalUsers as $usr) {
                         $user_id = $usr->ID;
-                        $arm_user_plan = get_user_meta($user_id,'arm_user_plan_ids', true);
-                        $arm_user_paid_post = get_user_meta($user_id,'arm_user_post_ids', true);
-                        $arm_user_gift_plan = get_user_meta($user_id, 'arm_user_gift_ids', true);
+                        $arm_user_plan = arm_get_user_meta($user_id,'arm_user_plan_ids', true);
+                        $arm_user_paid_post = arm_get_user_meta($user_id,'arm_user_post_ids', true);
+                        $arm_user_gift_plan = arm_get_user_meta($user_id, 'arm_user_gift_ids', true);
                         
                         if(!empty($arm_user_plan) && is_array($arm_user_plan)){
                             $count = 0;

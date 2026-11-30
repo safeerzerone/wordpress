@@ -1,4 +1,7 @@
-<?php $hostname = $_SERVER["SERVER_NAME"]; //phpcs:ignore
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+$hostname = $_SERVER["SERVER_NAME"]; //phpcs:ignore
 global $arm_members_activity, $armember_check_plugin_copy, $ARMember;
 $setact = 0;
 global $check_sorting;
@@ -72,7 +75,7 @@ $is_debug_enable = 0;
                             <div class="arm-form-table-content">
                                 <span id="license_link" class="arm_verify_purchase_code_btn_section">
                                     <button type="button" id="verify-purchase-code" name="continue" style="width:150px; border:0px; color:#FFFFFF; height:40px; border-radius:3px;cursor:pointer;line-height: 15px;margin-bottom: 10px;" class="greensavebtn"><?php esc_html_e('Activate', 'ARMember'); ?></button>
-                                    <span id="license_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore?>" height="15" /></span>
+                                    <span id="license_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore ?>" height="15" /></span>
                                     <span id="license_error" style="display:none;">&nbsp;</span>
                                     <span class="arm_license_link_wrapper">
                                         <a class="arm_license_link" href="https://help.market.envato.com/hc/en-us/articles/202822600-Where-can-I-find-my-Purchase-Code-" target="_blank" title="Get Your Purchase Code">Where can I find my Purchase Code?</a>
@@ -152,32 +155,57 @@ $is_debug_enable = 0;
                     $get_purchased_info = get_option('arm_pkg_data_actvte_respnc');
                     $get_purchased_info = json_decode($get_purchased_info, true);
                     $pcodecustemail = !empty( $get_purchased_info['customer_email'] ) ? $get_purchased_info['customer_email'] : '';
-                    $pcodedate = !empty( $get_purchased_info['date_created'] ) ? date('F j, Y', strtotime( $get_purchased_info['date_created'] ) ) : '';
-                    $pcodedateexp = !empty( $get_purchased_info['expires'] ) ? date('F j, Y', strtotime( $get_purchased_info['expires'] ) ) : '';
+                    $pcodedate = !empty( $get_purchased_info['date_created'] ) ? date('F j, Y', strtotime( $get_purchased_info['date_created'] ) ) : ''; //phpcs:ignore
+                    $pcodedateexp = !empty( $get_purchased_info['expires'] ) ? date('F j, Y', strtotime( $get_purchased_info['expires'] ) ) : ''; //phpcs:ignore
                     $pcodeinfo = get_option('arm_pkg_key');
                     $get_purchased_package = get_option('arm_pkg');
                     $get_purchase_status = get_option('arm_pkg_status' );
                     $get_purchase_domain = get_option('arm_pkg_dmn');
 
+                    $get_purchased_info = json_encode($get_purchased_info);
+
                 }
                 
                 ?>
-                <div class="page_sub_title arm_product_license_sub_title"><?php esc_html_e('Product License', 'ARMember'); ?></div>
+                <div class="page_sub_title arm_product_license_sub_title"><?php esc_html_e('ARMember License', 'ARMember'); ?></div>
                 <div class="form-table arm_active_license_form_table">
                     <div class="form-field">
                         <div class="arm-form-table-content">
                             <div class="arm_addon_license_remove_wrapper">
                                 <div class="arm_addon_license_success_message">
-                                    <span class="arm_license_remove_message_text"><span class="arm_license_remove_message_icon"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL .'/arm_activeted_license_icon.svg'; ?>" class="arm_license_activation_loader" /></span><?php _e('Your license is currently Active.', 'ARMember') ?></span>
+                                    <span class="arm_license_remove_message_text"><span class="arm_license_remove_message_icon"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL .'/arm_activeted_license_icon.svg'; //phpcs:ignore ?>" class="arm_license_activation_loader" /></span><?php _e('Your license is currently Active.', 'ARMember') ?></span>
                                     <?php if ($get_purchased_info != "") { ?>
                                     <span class="arm_license_purchase_code_info"><strong><?php esc_html_e('Purchase Code:', 'ARMember'); ?></strong><?php echo esc_html($pcodeinfo); ?></span>
                                     <span class="arm_license_purchase_code_info"><strong><?php esc_html_e('Customer Email:', 'ARMember'); ?></strong><?php echo esc_html($pcodecustemail); ?></span>
                                     <span class="arm_license_purchase_code_info"><strong><?php esc_html_e('Purchased On:', 'ARMember'); ?></strong><?php echo esc_html($pcodedate); ?></span>
-                                    <span class="arm_license_purchase_code_info"><strong><?php esc_html_e('Support Expires On:', 'ARMember'); ?></strong><?php echo esc_html($pcodedateexp); ?></span>
+                                    <span class="arm_license_purchase_code_info"><strong><?php esc_html_e('Support Expires On:', 'ARMember'); ?></strong><?php 
+                                    
+                                    $is_arm_licence_expire = ( true == $ARMember->arm_check_licence_expiry() ) ? true : false ;
+                                    
+                                    $exp_date = strtotime($pcodedateexp);
+                                    if($is_arm_licence_expire && $exp_date != 0 ){
+                                        $today = strtotime("today"); 
+
+                                        $arm_pkg_renew_link =  ARMADDON_STORE_URL . "checkout/?edd_license_key=" . esc_html($pcodeinfo) . "&edd_action=add_to_cart&price_id=0&utm_source=PluginRenew&utm_medium=TopBarNotice&download_id=" . esc_html($get_purchased_package) ."&nocache=true";
+
+                                        echo "<div class='arm_licence_renew_container'>";
+                                        echo "<span class='arm_licence_expired_text'>" . esc_html__( 'Expired', 'ARMember' ) . "</span>";
+                                        echo "<span class='arm_licence_expired_message'>" . esc_html__( 'Renew now for the latest features, dedicated support, and security updates.', 'ARMember' ) . "</span>";
+                                        echo "<a class='arm_pkg_renew_link' href='" . esc_url( $arm_pkg_renew_link ) . "' target='_blank' rel='noopener noreferrer'>" . esc_html__( 'Click to Renew', 'ARMember' ) . "</a>";
+                                        echo "</div>";
+                                    }else{
+                                        if($exp_date == 0){
+                                            echo '';
+                                        }else{
+                                            echo esc_html($pcodedateexp); 
+                                        }                            
+                                    }
+                                    
+                                    ?></span>
                                     <?php } ?>
                                     <span id="license_btn_section">
                                         <span id="license_link"><button type="button" id="remove-license-purchase-code" name="remove_license" class="red_remove_license_btn"><?php esc_html_e('Remove License', 'ARMember'); ?></button></span>
-                                        <span id="deactivate_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore?>" height="15" /></span>
+                                        <span id="deactivate_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore ?>" height="15" /></span>
                                     </span>
                                     <span id="deactivate_error" style="display:none;"><?php esc_html_e('Invalid Request', 'ARMember'); ?></span>
                                     <span id="deactivate_success" style="display:none;"><?php esc_html_e('License Deactivated Successfully.', 'ARMember'); ?></span>
@@ -188,21 +216,21 @@ $is_debug_enable = 0;
                                         $today = strtotime("today"); 
                                         $armember_check_plugin_copy = 0;
 
-                                        if($exp_date < $today)
+                                        if( $exp_date != 0 && ($exp_date < $today) )
                                         {
                                         ?>
-                                            <p>It seems <span style="color:#FF0000;">Your ARMember support period is expired.</span> To continue receiving our prompt support you need to renew your support. Please <a href='https://codecanyon.net/item/armember-complete-wordpress-membership-system/17785056?ref=utsavinfotech' target='_blank'>click here</a> to extend support. 
+                                            <p>It seems <span style="color:#FF0000;">Your ARMember support period is expired.</span> To continue receiving our prompt support you need to renew your support. Please <a href='https://codecanyon.net/item/armember-complete-wordpress-membership-system/17785056?ref=utsavinfotech' target='_blank' class="arm_pkg_refresh_link">click here</a> to extend support. 
                                             <?php if( empty( $armember_check_plugin_copy ) ) { ?>
                                             <br />If you already bought support extension then kindly click button below to refresh support expiry date.</p>
                                             <span id="license_btn_section">
-                                                <span id="license_link"><button type="button" id="renew-license-purchase-code" name="renew_license" style="width:160px; border:0px; color:#FFFFFF; cursor:pointer;" class="greensavebtn"><?php esc_html_e('Renew License', 'ARMember'); ?></button></span>
-                                                <span id="renew_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore?>" height="15" /></span>
+                                                <span id="license_link"><button type="button" id="renew-license-purchase-code" name="renew_license" style="width:160px; border:0px; color:#FFFFFF; cursor:pointer; height:40px;" class="greensavebtn"><?php esc_html_e('Refresh License', 'ARMember'); ?></button></span>
+                                                <span id="renew_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore ?>" height="15" /></span>
                                             </span>
                                             <?php } ?>
 
                                             <span id="renew_error" style="display:none;"><?php esc_html_e('Invalid Request', 'ARMember'); ?></span>
                                             <span id="renew_error_renew" style="display:none;"><?php echo "No new purchase of support extension found. Please <a href='https://codecanyon.net/item/armember-complete-wordpress-membership-system/17785056?ref=utsavinfotech' target='_blank'>click  here</a> to buy support extension."; ?></span>
-                                            <span id="renew_success" style="display:none;"><?php esc_html_e('License Renewed Successfully.', 'ARMember'); ?></span>
+                                            <span id="renew_success" style="display:none;"><?php esc_html_e('License Refreshed Successfully.', 'ARMember'); ?></span>
                                             <input type="hidden" name="li_purchase_info" id="li_purchase_info" value="<?php echo esc_attr($get_purchased_info); ?>" autocomplete="off" />
                                         <?php 
                                         }
@@ -215,7 +243,7 @@ $is_debug_enable = 0;
                                         <p>It seems <span style="color:#FF0000;">your Server is changed.</span> To receive regular updates, please click button below to refresh your license.</p>
                                         <span id="license_btn_section">
                                             <span id="license_link"><button type="button" id="renew-user-badge" name="renew_user_badge" style="width:200px; border:0px; color:#FFFFFF;" class="greensavebtn"><?php esc_html_e('Refresh License', 'ARMember'); ?></button></span>
-                                            <span id="renew_user_badge_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore?>" height="15" /></span>
+                                            <span id="renew_user_badge_loader" style="display:none;"><img src="<?php echo MEMBERSHIP_IMAGES_URL . '/loading_activation.gif'; //phpcs:ignore ?>" height="15" /></span>
                                         </span>
                                         <span id="renew_user_badge_error" style="display:none;"><?php esc_html_e('Invalid Request', 'ARMember'); ?></span>
                                         <span id="renew_user_badge_error_renew" style="display:none;"><?php echo "It seems something went wrong. <a href='https://support.arpluginshop.com/' target='_blank'>click  here</a> to contact our support staff."; ?></span>
@@ -247,7 +275,7 @@ $is_debug_enable = 0;
                         'button_onclick' => "arm_armember_deactivate_license();",
                     );
                     $arm_license_armember_content .= $arm_global_settings->arm_get_bpopup_html($arm_remove_license_popup_arg);
-                    echo $arm_license_armember_content;
+                    echo $arm_license_armember_content; //phpcs:ignore
                 ?>
             <?php 
             } 
@@ -282,7 +310,7 @@ $is_debug_enable = 0;
     <div class="armclear"></div>
 </div>
 <div id="armresetlicenseform" style="display:none;">
-    <div class="arfnewmodalclose" onclick="javascript:return false;"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/close-button.png'; //phpcs:ignore?>" align="absmiddle" /></div>
+    <div class="arfnewmodalclose" onclick="javascript:return false;"><img src="<?php echo MEMBERSHIPLITE_IMAGES_URL . '/close-button.png'; //phpcs:ignore ?>" align="absmiddle" /></div>
     <div class="newform_modal_title_container">
         <div class="newform_modal_title">&nbsp;RESET LICENSE</div>
     </div>

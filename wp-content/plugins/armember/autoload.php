@@ -115,9 +115,9 @@ define('MEMBERSHIP_UPLOAD_URL', $upload_url);
 
 /* Defining Membership Plugin Version */
 global $arm_version, $arm_lite_compatibilty_version;
-$arm_version = '7.1';
+$arm_version = '8.2';
 define('MEMBERSHIP_VERSION', $arm_version);
-$arm_lite_compatibilty_version = '5.1';
+$arm_lite_compatibilty_version = '6.3';
 
 global $arm_ajaxurl;
 $arm_ajaxurl = admin_url('admin-ajax.php');
@@ -137,6 +137,15 @@ function arm_check_for_wp_rename(){
 /**
  * Plugin Main Class
  */
+
+if(file_exists(MEMBERSHIP_CLASSES_DIR . "/arm_common_function_pro.php")){
+    require_once( MEMBERSHIP_CLASSES_DIR . "/arm_common_function_pro.php");
+}
+
+if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.arm_member_subscriptions.php")){
+    require_once( MEMBERSHIP_CLASSES_DIR . "/class.arm_member_subscriptions.php");
+}
+
 if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.armember.php")){
     require_once( MEMBERSHIP_CLASSES_DIR . "/class.armember.php");
 }
@@ -316,6 +325,14 @@ if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.arm_api_service_feature.php") ){
     require_once MEMBERSHIP_CLASSES_DIR . "/class.arm_api_service_feature.php";
 }
 
+if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.arm_cancellation_feedback.php") ){
+    require_once MEMBERSHIP_CLASSES_DIR . "/class.arm_cancellation_feedback.php";
+}
+
+if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.arm_reset_data.php") ){
+    require_once MEMBERSHIP_CLASSES_DIR . "/class.arm_reset_data.php";
+}
+
 if(file_exists(MEMBERSHIP_CLASSES_DIR . "/class.arm_updates_cron.php")){
     require_once( MEMBERSHIP_CLASSES_DIR . "/class.arm_updates_cron.php");
 }
@@ -354,6 +371,13 @@ if(defined('MEMBERSHIPLITE_CLASSES_DIR') && file_exists(MEMBERSHIPLITE_CLASSES_D
 
 if(defined('MEMBERSHIPLITE_CLASSES_DIR') && file_exists(MEMBERSHIPLITE_CLASSES_DIR . "/arm_builder/class.arm_bricks_builder_restriction.php")){
     require_once( MEMBERSHIPLITE_CLASSES_DIR . "/arm_builder/class.arm_bricks_builder_restriction.php");
+}
+
+if (defined('MEMBERSHIPLITE_CLASSES_DIR') && class_exists( 'ARM_ai_abilities_base_Lite' ) && file_exists( MEMBERSHIP_CLASSES_DIR . '/class.arm_ai_abilities.php' ) && file_exists( MEMBERSHIPLITE_CLASSES_DIR . '/class.arm_ai_abilities_base.php' ) ) {
+    require_once MEMBERSHIP_CLASSES_DIR . '/class.arm_ai_abilities.php';
+    if ( class_exists( 'ARM_ai_abilities' ) ) {
+        ARM_ai_abilities::arm_register_abilities();
+    }
 }
 
 global $arm_api_url, $arm_plugin_slug, $wp_version;
@@ -399,7 +423,7 @@ if( empty( $armember_check_plugin_copy ) )
         $raw_response = wp_remote_post($arm_api_url, $request_string);
 
         if (!is_wp_error($raw_response) && ($raw_response['response']['code'] == 200))
-            $response = @unserialize($raw_response['body']);
+            $response = arm_maybe_unserialize($raw_response['body']);
 
         if (isset($response) && !empty($response) && isset($response->token) && $response->token != "")
             update_option('arm_update_token', $response->token);
@@ -408,7 +432,7 @@ if( empty( $armember_check_plugin_copy ) )
         {
             if(isset($response['access_package']) && !empty($response['access_package']))
             {
-                $update_package = @unserialize($response['access_package']);
+                $update_package = arm_maybe_unserialize($response['access_package'], array('stdClass'));
                 if (isset($update_package) && is_object($update_package) && is_object($checked_data) && !empty($update_package))
                 {
                     $checked_data->response[$arm_plugin_slug . '/' . $arm_plugin_slug . '.php'] = $update_package;

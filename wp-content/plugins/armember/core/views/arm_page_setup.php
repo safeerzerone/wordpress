@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $arm_global_settings,$arm_member_forms,$wp,$wpdb,$ARMember,$arm_pay_per_post_feature;
 $arm_html_content = '';
 if($section=='paid_post'){

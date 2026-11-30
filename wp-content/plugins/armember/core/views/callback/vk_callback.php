@@ -1,4 +1,5 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 $vk_code = isset($_REQUEST['code']) ? sanitize_text_field($_REQUEST['code']) : ''; //phpcs:ignore
 if ($vk_code !== '') {
 	echo "<script type='text/javascript' id='authorize'>";

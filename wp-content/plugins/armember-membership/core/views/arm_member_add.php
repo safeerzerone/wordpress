@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $armPrimaryStatus, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_subscription_plans, $arm_social_feature,$arm_email_settings,$arm_lite_members_activity,$arm_is_enable_crop;
 /**
  * Process Submited Form.
@@ -159,16 +161,16 @@ if ( isset( $_REQUEST['arm_action'] ) && $_REQUEST['arm_action'] == 'edit_member
 		$primary_status      = $arm_all_user_status['arm_primary_status'];
 		$secondary_status    = $arm_all_user_status['arm_secondary_status'];
 	}
-	$planIDs  = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+	$planIDs  = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 	$planIDs  = ! empty( $planIDs ) ? $planIDs : array();
 	$planID   = isset( $planIDs[0] ) ? $planIDs[0] : 0;
 	$planIDs = apply_filters('arm_pro_modify_plan_ids_externally', $planIDs, $user_id);
 	$planIDs = apply_filters('arm_modify_plan_ids_externally', $planIDs, $user_id);
-	$planData = get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
+	$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $planID, true );
 
 	$plan_start_date = ( isset( $planData['arm_start_plan'] ) && ! empty( $planData['arm_start_plan'] ) ) ? date( $arm_common_date_format, $planData['arm_start_plan'] ) : date( $arm_common_date_format ); //phpcs:ignore
 
-	$futurePlanIDs = get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
+	$futurePlanIDs = arm_get_user_meta( $user_id, 'arm_user_future_plan_ids', true );
 	$futurePlanIDs = ! empty( $futurePlanIDs ) ? $futurePlanIDs : array();
 	$futurePlanIDs = apply_filters('arm_pro_modify_future_plan_ids_externally', $futurePlanIDs, $user_id);
 } else {
@@ -199,11 +201,11 @@ if ( isset( $_REQUEST['arm_action'] ) && $_REQUEST['arm_action'] == 'edit_member
 			}
 			$arm_member_form_field_slug = $fields_value['arm_form_field_slug'];
 			if ( $arm_member_form_field_slug != '' ) {
-				if ( ! in_array( $fields_value['arm_form_field_option']['type'], array( 'section', 'html', 'hidden', 'submit', 'social_fields' ) ) ) {
-					$arm_member_include_fields_keys[ $arm_member_form_field_slug ]        = $arm_member_form_field_slug;
-					$dbFormFields[ $arm_member_form_field_slug ]                          = $dbFormFields[ $arm_member_form_field_slug ];
-					$dbFormFields[ $arm_member_form_field_slug ]['label']                 = $fields_value['arm_form_field_option']['label'];
-					$dbFormFields[ $arm_member_form_field_slug ]['options']               = isset( $fields_value['arm_form_field_option']['options'] ) ? $fields_value['arm_form_field_option']['options'] : array();
+				if ( ! in_array( $fields_value['arm_form_field_option']['type'], array( 'section', 'html', 'hidden', 'submit', 'social_fields' ) ) && !empty($dbFormFields[ $arm_member_form_field_slug ]) ) {
+					$arm_member_include_fields_keys[ $arm_member_form_field_slug ] = $arm_member_form_field_slug;
+					$dbFormFields[ $arm_member_form_field_slug ] = $dbFormFields[ $arm_member_form_field_slug ];
+					$dbFormFields[ $arm_member_form_field_slug ]['label'] = $fields_value['arm_form_field_option']['label'];
+					$dbFormFields[ $arm_member_form_field_slug ]['options'] = isset( $fields_value['arm_form_field_option']['options'] ) ? $fields_value['arm_form_field_option']['options'] : array();
 					$dbFormFields['display_member_fields'][ $arm_member_form_field_slug ] = $arm_member_form_field_slug;
 				}
 			}
@@ -233,7 +235,7 @@ if ( ! empty( $all_active_plans ) ) {
 		$p_id = $p['arm_subscription_plan_id'];
 
 
-			$plansLists .= '<li data-label="' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . stripslashes( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
+			$plansLists .= '<li data-label="' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '" data-value="' . esc_attr($p_id) . '">' . wp_unslash( esc_attr( $p['arm_subscription_plan_name'] ) ) . '</li>';
 
 	}
 }
@@ -320,7 +322,7 @@ $formHiddenFields = '';
 											if ( empty($_REQUEST['arm_action']) && empty($_REQUEST['id'])) { //phpcs:ignore
 												if ( ! empty( $dbFormFields ) ) {
 													foreach ( $dbFormFields as $meta_key => $field ) {
-														$field_options = maybe_unserialize( $field );
+														$field_options = arm_maybe_unserialize( $field );
 														$field_options = apply_filters( 'arm_change_field_options', $field_options );
 														$meta_key      = isset( $field_options['meta_key'] ) ? $field_options['meta_key'] : $field_options['id'];
 														$field_id      = $meta_key . arm_generate_random_code();
@@ -355,7 +357,7 @@ $formHiddenFields = '';
 															<input id="arm_password" autocomplete="off"
 																class="arm_member_form_input <?php echo esc_html($arm_suffix_icon_pass_cls); ?>"
 																name="user_pass" type="password" value=""
-																data-msg-required="<?php esc_html_e( 'Password can not be left blank.', 'armember-membership' ); ?>"
+																data-msg-required="<?php esc_html_e( 'Password cannot be left blank.', 'armember-membership' ); ?>"
 																<?php if ( $required_class != 1 ) : ?>
 																required<?php endif; ?> />
 															<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -374,7 +376,7 @@ $formHiddenFields = '';
 															<input id="arm_repeat_pass"
 																class="arm_member_form_input <?php echo esc_attr($arm_suffix_icon_pass_cls); ?>"
 																name="repeat_pass" type="password" value=""
-																data-msg-required="<?php esc_attr_e( 'Confirm Password can not be left blank.', 'armember-membership' ); ?>"
+																data-msg-required="<?php esc_attr_e( 'Confirm Password cannot be left blank.', 'armember-membership' ); ?>"
 																<?php if ( $required_class != 1 ) : ?>
 																required<?php endif; ?> />
 															<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -427,7 +429,7 @@ $formHiddenFields = '';
 															<input id="arm_username" class="arm_member_form_input" type="text"
 																name="user_login" value="<?php echo esc_attr($username); ?>"
 																<?php echo $disabled; //phpcs:ignore ?>
-																data-msg-required="<?php esc_attr_e( 'Username can not be left blank.', 'armember-membership' ); ?>"
+																data-msg-required="<?php esc_attr_e( 'Username cannot be left blank.', 'armember-membership' ); ?>"
 																required />
 														</div>
 													</td>
@@ -436,7 +438,7 @@ $formHiddenFields = '';
 		
 																		if ( ! empty( $dbFormFields ) ) {
 																			foreach ( $dbFormFields as $meta_key => $field ) {
-																				$field_options = maybe_unserialize( $field );
+																				$field_options = arm_maybe_unserialize( $field );
 																				$field_options = apply_filters( 'arm_change_field_options', $field_options );
 																				$meta_key      = isset( $field_options['meta_key'] ) ? $field_options['meta_key'] : $field_options['id'];
 																				$field_id      = $meta_key . arm_generate_random_code();
@@ -472,7 +474,7 @@ $formHiddenFields = '';
 															<input id="arm_password" autocomplete="off"
 																class="arm_member_form_input <?php echo esc_attr($arm_suffix_icon_pass_cls); ?>"
 																name="user_pass" type="password" value=""
-																data-msg-required="<?php esc_attr_e( 'Password can not be left blank.', 'armember-membership' ); ?>"
+																data-msg-required="<?php esc_attr_e( 'Password cannot be left blank.', 'armember-membership' ); ?>"
 																<?php  if ( $required_class != 1 ) : ?>
 																required<?php endif; ?> />
 															<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -482,7 +484,7 @@ $formHiddenFields = '';
 												<tr class="form-field arm_user_password_field">
 													<th>
 														<label
-															for="arm_repeat_pass"><?php ( ! empty( $amr_confirm_pass_lbl ) ) ? esc_html_e( $amr_confirm_pass_lbl ) : esc_html_e( 'Confirm Password', 'armember-membership' ); //phpcs:ignore?>
+															for="arm_repeat_pass"><?php ( ! empty( $amr_confirm_pass_lbl ) ) ? esc_html_e( $amr_confirm_pass_lbl ) : esc_html_e( 'Confirm Password', 'armember-membership' ); //phpcs:ignore ?>
 															<?php if ( $required_class != 1 ) : ?> <span
 																class="required_icon">*</span><?php endif; ?></label>
 													</th>
@@ -491,7 +493,7 @@ $formHiddenFields = '';
 															<input id="arm_repeat_pass"
 																class="arm_member_form_input <?php echo esc_attr($arm_suffix_icon_pass_cls); ?>"
 																name="repeat_pass" type="password" value=""
-																data-msg-required="<?php esc_attr_e( 'Confirm Password can not be left blank.', 'armember-membership' ); ?>"
+																data-msg-required="<?php esc_attr_e( 'Confirm Password cannot be left blank.', 'armember-membership' ); ?>"
 																<?php if ( $required_class != 1 ) : ?>
 																required<?php endif; ?> />
 															<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -561,7 +563,7 @@ $formHiddenFields = '';
 																<input id="arm_password" autocomplete="off"
 																	class="arm_member_form_input <?php echo esc_attr($arm_suffix_icon_pass_cls); ?>"
 																	name="user_pass" type="password" value=""
-																	data-msg-required="<?php esc_attr_e( 'Password can not be left blank.', 'armember-membership' ); ?>"
+																	data-msg-required="<?php esc_attr_e( 'Password cannot be left blank.', 'armember-membership' ); ?>"
 																	<?php  if ( $required_class != 1 ) : ?>
 																	required<?php endif; ?> />
 																<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -571,7 +573,7 @@ $formHiddenFields = '';
 													<tr class="form-field arm_user_password_field">
 														<th>
 															<label
-																for="arm_repeat_pass"><?php esc_html_e( 'Confirm Password', 'armember-membership' ); //phpcs:ignore?>
+																for="arm_repeat_pass"><?php esc_html_e( 'Confirm Password', 'armember-membership' ); //phpcs:ignore ?>
 																<?php if ( $required_class != 1 ) : ?> <span
 																	class="required_icon">*</span><?php endif; ?></label>
 														</th>
@@ -580,7 +582,7 @@ $formHiddenFields = '';
 																<input id="arm_repeat_pass"
 																	class="arm_member_form_input <?php echo esc_attr($arm_suffix_icon_pass_cls); ?>"
 																	name="repeat_pass" type="password" value=""
-																	data-msg-required="<?php esc_attr_e( 'Confirm Password can not be left blank.', 'armember-membership' ); ?>"
+																	data-msg-required="<?php esc_attr_e( 'Confirm Password cannot be left blank.', 'armember-membership' ); ?>"
 																	<?php if ( $required_class != 1 ) : ?>
 																	required<?php endif; ?> />
 																<?php echo $arm_suffix_icon_pass; //phpcs:ignore ?>
@@ -646,7 +648,7 @@ $formHiddenFields = '';
 											
 											if (!empty($dbFormFields)) {
 												foreach ($dbFormFields as $meta_key => $field) {
-													$field_options = maybe_unserialize($field);
+													$field_options = arm_maybe_unserialize($field);
 													$field_options = apply_filters('arm_change_field_options', $field_options);
 													
 													$meta_key = isset($field_options['meta_key']) ? $field_options['meta_key'] : $field_options['id'];
@@ -684,14 +686,14 @@ $formHiddenFields = '';
 												/**
 												 * Add Form Hidden Fields.
 												 */
-												$form_settings = (isset($armform->settings)) ? maybe_unserialize($armform->settings) : array();
+												$form_settings = (isset($armform->settings)) ? arm_maybe_unserialize($armform->settings) : array();
 												
 												if ($armform->exists() && isset($form_settings['is_hidden_fields']) && $form_settings['is_hidden_fields'] == '1') {
 													if (isset($form_settings['hidden_fields']) && !empty($form_settings['hidden_fields'])) {
 														foreach ($form_settings['hidden_fields'] as $hiddenF) {
 															
 															$hiddenMetaKey = (isset($hiddenF['meta_key']) && !empty($hiddenF['meta_key'])) ? $hiddenF['meta_key'] : sanitize_title('arm_hidden_' . $hiddenF['title']);
-															$hiddenValue = get_user_meta($user_id, $hiddenMetaKey, true);
+															$hiddenValue = arm_get_user_meta($user_id, $hiddenMetaKey, true);
 															$hiddenValue = (!empty($hiddenValue)) ? $hiddenValue : $hiddenF['value'];
 															$hiddentitle = (!empty($hiddenF['title'])) ? $hiddenF['title'] : '';
 															
@@ -724,7 +726,7 @@ $formHiddenFields = '';
 													'value' => '',
 													'allow_ext' => '',
 													'file_size_limit' => '2',
-													'meta_key' => 'avatar',
+													'meta_key' => 'avatar', //phpcs:ignore
 													'required' => 0,
 													'blank_message' => esc_html__('Please select avatar.', 'armember-membership'),
 													'invalid_message' => esc_html__('Invalid image selected.', 'armember-membership'),
@@ -772,7 +774,7 @@ $formHiddenFields = '';
 													'value' => '',
 													'allow_ext' => '',
 													'file_size_limit' => '10',
-													'meta_key' => 'profile_cover',
+													'meta_key' => 'profile_cover', //phpcs:ignore
 													'required' => 0,
 													'blank_message' => esc_html__('Please select profile cover.', 'armember-membership'),
 													'invalid_message' => esc_html__('Invalid image selected.', 'armember-membership'),
@@ -791,7 +793,7 @@ $formHiddenFields = '';
 																{
 																	$profileCoverOptions['value'] = $user->profile_cover;
 																}
-																echo $arm_member_forms->arm_member_form_get_fields_by_type($profileCoverOptions, $profile_cover_field_id, $arm_form_id, 'active', $armform); //phpcs:ignore?>
+																echo $arm_member_forms->arm_member_form_get_fields_by_type($profileCoverOptions, $profile_cover_field_id, $arm_form_id, 'active', $armform); //phpcs:ignore ?>
 														<div class="armclear"></div>
 													</div>
 												</div>
@@ -863,7 +865,7 @@ $formHiddenFields = '';
 											</div>
 											<?php if ( $primary_status == '1' ) { ?>
 											<?php
-												$arm_user_plans = get_user_meta( $user_id, 'arm_user_plan_ids', true );
+												$arm_user_plans = arm_get_user_meta( $user_id, 'arm_user_plan_ids', true );
 												$arm_user_plans = ! empty( $arm_user_plans ) ? $arm_user_plans : array();
 											}
 											?>
@@ -928,6 +930,7 @@ $formHiddenFields = '';
 									<div class="arm_member_membership_plan_confirm_box" id="arm_confirm_box_plan_change">
 										<div class="arm_text_align_left arm_membership_plan_section_div">
 											<div class="arm_membership_plan_section">
+												<input type="hidden" id="arm_user_plan_hidden" name="arm_user_plan_hidden" value="" />
 												<input type='text' id="arm_user_plan"
 													class="arm_user_plan_change_input arm_add_edit_user_plan_change_input arm_user_plan_change_input_get_cycle arm-selectpicker-input-control arm-selectpicker-input-control"
 													name="arm_user_plan" data-old="<?php echo esc_attr($plan_id); ?>"
@@ -939,7 +942,7 @@ $formHiddenFields = '';
 															class="arm_autocomplete" /><i
 															class="armfa armfa-angle-down armfa-lg"></i></dt>
 													<dd>
-														<ul data-id="arm_user_plan"><?php echo $plansLists; //phpcs:ignore?>
+														<ul data-id="arm_user_plan"><?php echo $plansLists; //phpcs:ignore ?>
 														</ul>
 													</dd>
 												</dl>
@@ -961,7 +964,7 @@ $formHiddenFields = '';
 														class="arm_add_plan_filter_label"><?php esc_html_e('Plan Start Date', 'armember-membership');    ?>
 													</span>
 													<input type="text"
-														value="<?php echo date($arm_common_date_format, strtotime($plan_start_date)); //phpcs:ignore?>"
+														value="<?php echo date($arm_common_date_format, strtotime($plan_start_date)); //phpcs:ignore ?>"
 														data-date_format="<?php echo esc_attr($arm_common_date_format); ?>"
 														name="arm_subscription_start_date"
 														class="arm_member_form_input arm_user_plan_date_picker arm_min_width_232" />
@@ -1004,13 +1007,13 @@ $formHiddenFields = '';
 											<?php
 												$date_format        = $arm_global_settings->arm_get_wp_date_format();
 												$defaultPlanData    = $arm_subscription_plans->arm_default_plan_array();
-												$suspended_plan_ids = get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
+												$suspended_plan_ids = arm_get_user_meta( $user_id, 'arm_user_suspended_plan_ids', true );
 												$suspended_plan_ids = ( isset( $suspended_plan_ids ) && ! empty( $suspended_plan_ids ) ) ? $suspended_plan_ids : array();
 												$count_plans        = 0;
 											if ( ! empty( $planIDs ) ) {
 												foreach ( $planIDs as $pID ) {
 													if ( ! empty( $pID ) ) {
-														$planData = get_user_meta( $user_id, 'arm_user_plan_' . $pID, true );
+														$planData = arm_get_user_meta( $user_id, 'arm_user_plan_' . $pID, true );
 														$planData = ! empty( $planData ) ? $planData : array();
 														if ( ! empty( $planData ) ) {
 															$arm_paid_condition = 1;
@@ -1287,7 +1290,7 @@ $formHiddenFields = '';
 							if ( ! empty( $futurePlanIDs ) ) {	
 								foreach ( $futurePlanIDs as $pID ) {
 									if ( ! empty( $pID ) ) {
-										$userPlanDatameta = get_user_meta( $user_id, 'arm_user_plan_' . $pID, true );
+										$userPlanDatameta = arm_get_user_meta( $user_id, 'arm_user_plan_' . $pID, true );
 										$userPlanDatameta = ! empty( $userPlanDatameta ) ? $userPlanDatameta : array();
 										$planData         = shortcode_atts( $defaultPlanData, $userPlanDatameta );
 
@@ -1436,7 +1439,7 @@ $formHiddenFields = '';
 											<select id="arm_member_social_ac_selection" class="arm_chosen_selectbox arm_member_social_ac_selection"  name="arm_member_social_ac_selection[]" data-placeholder="<?php esc_html_e('Select Social Account','armember-membership');?>" multiple="multiple">
 												<?php
 												foreach ( $socialProfileFields as $spfKey => $spfLabel ) {
-													echo '<option class="arm_message_selectbox_op" value="' . esc_attr($spfKey) . '" data-label="'.strip_tags( stripslashes( $spfLabel ) ).'">' . strip_tags( stripslashes( $spfLabel ) ) . '</option>'; //phpcs:ignore
+													echo '<option class="arm_message_selectbox_op" value="' . esc_attr($spfKey) . '" data-label="'.strip_tags( wp_unslash( $spfLabel ) ).'">' . strip_tags( wp_unslash( $spfLabel ) ) . '</option>'; //phpcs:ignore
 												}
 												?>
 											</select>
@@ -1458,7 +1461,7 @@ $formHiddenFields = '';
                 <div class="armclear"></div>
         </div>
         <div class="arm_submit_btn_container">
-            <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore?>"
+            <img src="<?php echo MEMBERSHIPLITE_IMAGES_URL.'/arm_loader.gif' //phpcs:ignore ?>"
                 id="arm_loader_img_add_member_loader" class="arm_loader_img arm_submit_btn_loader"
                 style="display: none;" width="20" height="20" />
 				<button class="arm_cancel_btn arm_members_close_btn" type="button"><?php esc_html_e('Close', 'armember-membership') ?></button>
@@ -1498,26 +1501,26 @@ $formHiddenFields = '';
 var PLANLABEL_ADD = '<?php esc_html_e('Select Plan','armember-membership'); //phpcs:ignore ?>';
 var PLANLABEL_CHANGE = '<?php esc_html_e('Change Plan','armember-membership'); //phpcs:ignore ?>';
 var PLANLIST = '<?php echo $plansLists; //phpcs:ignore ?>';
-var PLANLIST2 = '<?php echo apply_filters('arm_paid_post_plan_lists',$paidPlansLists,$planIDs); //phpcs:ignore?>';
+var PLANLIST2 = '<?php echo apply_filters('arm_paid_post_plan_lists',$paidPlansLists,$planIDs); //phpcs:ignore ?>';
 var SELECTPLANLABEL = '<?php esc_html_e( 'Select Plan', 'armember-membership' ); ?>';
 var PLANSTARTDATELABEL = '<?php echo esc_html__( 'Plan Start Date', 'armember-membership' ) . ' '; ?>';
-var CURRENTDATE = '<?php echo esc_html(date( $arm_common_date_format ));  //phpcs:ignore?>';
+var CURRENTDATE = '<?php echo esc_html(date( $arm_common_date_format ));  //phpcs:ignore ?>';
 var REMOVEPLAN = '<?php esc_html_e( 'Remove Plan', 'armember-membership' ); ?>';
 var ADDPLAN = '<?php esc_html_e( 'Add New Plan', 'armember-membership' ); ?>';
 var REMOVEPLANMESSAGE = '<?php esc_html_e( 'You cannot remove all plans.', 'armember-membership' ); ?>';
 var IMAGEURL = "<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>";
 var ACTIVESTATUSLABEL = "<?php esc_html_e( 'Active', 'armember-membership' ); ?>";
-var SELECTPOSTLABEL = '<?php echo addslashes( esc_html__('Select Post', 'armember-membership')); //phpcs:ignore?>';
+var SELECTPOSTLABEL = '<?php echo addslashes( esc_html__('Select Post', 'armember-membership')); //phpcs:ignore ?>';
 var POSTSTARTDATELABEL =
-    '<?php echo addslashes( esc_html__('Post Start Date', 'armember-membership')).' '; //phpcs:ignore?>';
-var ARMREMOVEPOST = '<?php echo addslashes( esc_html__('Remove Post', 'armember-membership')); //phpcs:ignore?>';
-var ARMADDPOST = '<?php echo addslashes( esc_html__('Add New Post', 'armember-membership')); //phpcs:ignore?>';
+    '<?php echo addslashes( esc_html__('Post Start Date', 'armember-membership')).' '; //phpcs:ignore ?>';
+var ARMREMOVEPOST = '<?php echo addslashes( esc_html__('Remove Post', 'armember-membership')); //phpcs:ignore ?>';
+var ARMADDPOST = '<?php echo addslashes( esc_html__('Add New Post', 'armember-membership')); //phpcs:ignore ?>';
 var REMOVEPAIDPOSTMESSAGE =
-    '<?php echo addslashes( esc_html__('You cannot remove all posts.', 'armember-membership')); //phpcs:ignore?>';
+    '<?php echo addslashes( esc_html__('You cannot remove all posts.', 'armember-membership')); //phpcs:ignore ?>';
 var TODAYDATE =
-'<?php echo date($arm_common_date_format) //phpcs:ignore?>';
-var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete.svg';
-var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL?>/delete_hover.svg';
+'<?php echo date($arm_common_date_format) //phpcs:ignore ?>';
+var ARM_REMOVE_IMAGE_ICON = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete.svg';
+var ARM_REMOVE_IMAGE_ICON_HOVER = '<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/delete_hover.svg';
 </script>
 
 <?php

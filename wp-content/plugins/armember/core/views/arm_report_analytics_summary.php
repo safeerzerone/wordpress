@@ -1,8 +1,10 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_global_settings, $arm_subscription_plans, $arm_payment_gateways, $is_multiple_membership_feature, $arm_datepicker_loaded, $arm_pay_per_post_feature;
 $arm_datepicker_loaded = 1;
 
-$get_action = isset($_GET['action']) ? sanitize_text_field( $_GET['action'] ) : '';
+$get_action = isset($_GET['action']) ? sanitize_text_field( $_GET['action'] ) : ''; //phpcs:ignore
 if($arm_pay_per_post_feature->isPayPerPostFeature && !empty($get_action) && ($get_action == "pay_per_post_report"))
 {
     $all_active_plans = $arm_subscription_plans->arm_get_paid_post_data();
@@ -15,15 +17,15 @@ else
 $payment_gateways = $arm_payment_gateways->arm_get_all_payment_gateways_for_setup();
 
 
-$year = date("Y");
-$month = date("n");
+$year = date("Y"); //phpcs:ignore
+$month = date("n"); //phpcs:ignore
 $month_label = "";
 $to_year = $year - 12;
 $yearLists = "";
 $monthLists = "";
 $gateways_list = "";
 
-$firstmonth = date('n', strtotime("January"));
+$firstmonth = date('n', strtotime("January")); //phpcs:ignore
 for($i = $firstmonth; $i <= 12; $i++){
     // $month_num = $i+1;
     $dateObj   = DateTime::createFromFormat('!m', $i);
@@ -79,7 +81,7 @@ $setact = 0;
 global $check_sorting;
 $setact = $arm_members_activity->$check_sorting();
 
-$log_id = isset($_REQUEST['log_id']) ? $_REQUEST['log_id'] : 0;
+$log_id = isset($_REQUEST['log_id']) ? intval($_REQUEST['log_id']) : 0; //phpcs:ignore
 
 if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] == 1) {//phpcs:ignore
     $type = sanitize_text_field($_POST['type']);//phpcs:ignore
@@ -109,11 +111,11 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
             if ($get_action == 'member_report') { ?>
                 <div class="sltstandard">
                     <div class="arm_report_chart_type">
-                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_members" onclick="javascript:arm_change_graph('daily', 'members');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_members" onclick="javascript:arm_change_graph('daily', 'members');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_members" onclick="javascript:arm_change_graph('monthly', 'members');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_members" onclick="javascript:arm_change_graph('monthly', 'members');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_members" onclick="javascript:arm_change_graph('yearly', 'members');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore?></a>                   
+                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_members" onclick="javascript:arm_change_graph('yearly', 'members');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore ?></a>                   
                     </div>
                     
                     <div class="arm_report_analtics_filter_div">
@@ -131,11 +133,11 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                 <dl class="arm_selectbox arm_width_220">
                                     <dt>
                                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M15.3333 2.66666V3.33333C16.8054 3.33503 17.9983 4.52795 18 5.99999V15.3333C17.9983 16.8054 16.8054 17.9983 15.3333 18H4.66666C3.19459 17.9983 2.00168 16.8054 2 15.3333V5.99999C2.00168 4.52795 3.19459 3.33503 4.66666 3.33333V2.66666C4.66666 2.29846 4.96512 2 5.33332 2C5.70152 2 5.99999 2.29846 5.99999 2.66666V3.33333H9.33333V2.66666C9.33333 2.29846 9.63183 2 10 2C10.3682 2 10.6667 2.29846 10.6667 2.66666V3.33333H14V2.66666C14 2.29846 14.2985 2 14.6667 2C15.0349 2 15.3333 2.29846 15.3333 2.66666ZM16.6666 6.00001L16.6666 7.33334H3.33333V6.00001C3.33414 5.26398 3.93063 4.6675 4.66666 4.66668V5.33335C4.66666 5.70155 4.96512 6.00001 5.33332 6.00001C5.70152 6.00001 5.99999 5.70155 5.99999 5.33335V4.66668H9.33331V5.33335C9.33331 5.70155 9.63177 6.00001 9.99997 6.00001C10.3682 6.00001 10.6666 5.70155 10.6666 5.33335V4.66668H14V5.33335C14 5.70155 14.2984 6.00001 14.6666 6.00001C15.0348 6.00001 15.3333 5.70155 15.3333 5.33335V4.66668C16.0693 4.6675 16.6658 5.26398 16.6666 6.00001ZM10.5111 15.5H14.6844C14.7954 15.5 14.8743 15.4778 14.9211 15.4333C14.9737 15.3833 15 15.3056 15 15.2V14.225C15 14.1194 14.9737 14.0444 14.9211 14C14.8743 13.95 14.7954 13.925 14.6844 13.925H12.1857V13.75C12.1857 13.6611 12.2003 13.6028 12.2295 13.575C12.2646 13.5472 12.3259 13.5222 12.4136 13.5L13.606 13.1417C14.0268 13.0194 14.36 12.8472 14.6055 12.625C14.851 12.4028 14.9737 12.0833 14.9737 11.6667V10.8833C14.9737 10.4333 14.8393 10.0917 14.5704 9.85833C14.3074 9.61944 13.9275 9.5 13.4306 9.5H10.8442C10.7332 9.5 10.6514 9.525 10.5988 9.575C10.552 9.61944 10.5286 9.69444 10.5286 9.8V10.775C10.5286 10.8806 10.552 10.9583 10.5988 11.0083C10.6514 11.0528 10.7332 11.075 10.8442 11.075H12.7468C12.8344 11.075 12.8958 11.0917 12.9309 11.125C12.966 11.1528 12.9835 11.2083 12.9835 11.2917C12.9835 11.3806 12.966 11.4472 12.9309 11.4917C12.9017 11.5361 12.8403 11.5694 12.7468 11.5917L11.5719 11.9417C11.3732 11.9972 11.1891 12.0639 11.0196 12.1417C10.8501 12.2194 10.704 12.325 10.5812 12.4583C10.4585 12.5917 10.362 12.7639 10.2919 12.975C10.2276 13.1806 10.1955 13.4444 10.1955 13.7667V15.2C10.1955 15.3056 10.2188 15.3833 10.2656 15.4333C10.3182 15.4778 10.4 15.5 10.5111 15.5ZM9.19083 15.5H5.31563C5.20457 15.5 5.12274 15.4778 5.07014 15.4333C5.02338 15.3833 5 15.3056 5 15.2V14.1917C5 14.0861 5.02338 14.0111 5.07014 13.9667C5.12274 13.9167 5.20457 13.8917 5.31563 13.8917H6.29758V11.1083H5.49098C5.37992 11.1083 5.29809 11.0861 5.24549 11.0417C5.19873 10.9917 5.17535 10.9139 5.17535 10.8083V9.8C5.17535 9.69444 5.19873 9.61944 5.24549 9.575C5.29809 9.525 5.37992 9.5 5.49098 9.5H8.03353C8.14458 9.5 8.22349 9.525 8.27025 9.575C8.32285 9.61944 8.34916 9.69444 8.34916 9.8V13.8917H9.19083C9.30188 13.8917 9.38079 13.9167 9.42755 13.9667C9.48015 14.0111 9.50646 14.0861 9.50646 14.1917V15.2C9.50646 15.3056 9.48015 15.3833 9.42755 15.4333C9.38079 15.4778 9.30188 15.5 9.19083 15.5Z" fill="#9CA7BD"/></svg>
-                                        <span><?php echo $month_label; //phpcs:ignore?></span><input type="text" style="display:none;" value="" class="arm_autocomplete"><i class="armfa armfa-caret-down armfa-lg"></i>
+                                        <span><?php echo $month_label; //phpcs:ignore ?></span><input type="text" style="display:none;" value="" class="arm_autocomplete"><i class="armfa armfa-caret-down armfa-lg"></i>
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_month_filter" data-placeholder="Select Status">
-                                            <?php echo $monthLists; //phpcs:ignore?>
+                                            <?php echo $monthLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -152,7 +154,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_year_filter" data-placeholder="Select Status">
-                                            <?php echo $yearLists; //phpcs:ignore?>
+                                            <?php echo $yearLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -169,7 +171,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_plan_filter" data-placeholder="Select Status">
-                                            <?php echo $plansLists; //phpcs:ignore?>
+                                            <?php echo $plansLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -187,11 +189,11 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                 <div class="sltstandard">
                     <div class="arm_report_chart_type">
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_payment_history" onclick="javascript:arm_change_graph('daily', 'payment_history');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_payment_history" onclick="javascript:arm_change_graph('daily', 'payment_history');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_payment_history" onclick="javascript:arm_change_graph('monthly', 'payment_history');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_payment_history" onclick="javascript:arm_change_graph('monthly', 'payment_history');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_payment_history" onclick="javascript:arm_change_graph('yearly', 'payment_history');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_payment_history" onclick="javascript:arm_change_graph('yearly', 'payment_history');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore ?></a>
 
                     </div>
 
@@ -212,7 +214,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_month_filter" data-placeholder="Select Status">
-                                            <?php echo $monthLists; //phpcs:ignore?>
+                                            <?php echo $monthLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -246,7 +248,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_plan_filter" data-placeholder="Select Status">
-                                            <?php echo $plansLists; //phpcs:ignore?>
+                                            <?php echo $plansLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -263,13 +265,14 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_gateway_filter" data-placeholder="Select Status">
-                                            <?php echo $gateways_list; //phpcs:ignore?>
+                                            <?php echo $gateways_list; //phpcs:ignore ?>
                                             <?php ?>
                                         </ul>
                                     </dd>
                                 </dl>
                             </div>
                         </div>
+                        <?php do_action('arm_report_analytics_after_filters', $get_action); ?>
                         <div class="arm_filter_div">
                             <input type="button" class="armemailaddbtn arm_margin_right_8" id="arm_report_apply_filter_button" value="<?php esc_html_e('Apply','ARMember'); ?>" />
                             <button class="arm_cancel_btn arm_margin_0 arm_margin_right_0 armhelptip tipso_style" id="arm_report_export_button" title="<?php esc_html_e( 'Export to CSV', 'ARMember' ); ?>"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_export_icon_pg.svg" /></button>
@@ -283,11 +286,11 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                 <div class="sltstandard">
                     <div class="arm_report_chart_type">
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_pay_per_post_report" onclick="javascript:arm_change_graph('daily', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="daily_pay_per_post_report" onclick="javascript:arm_change_graph('daily', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_pay_per_post_report" onclick="javascript:arm_change_graph('monthly', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="monthly_pay_per_post_report" onclick="javascript:arm_change_graph('monthly', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore ?></a>
                     
-                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_pay_per_post_report" onclick="javascript:arm_change_graph('yearly', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore?></a>
+                        <a href="javascript:void(0);" class="btn_chart_type" id="yearly_pay_per_post_report" onclick="javascript:arm_change_graph('yearly', 'pay_per_post_report');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore ?></a>
                     </div>
 
                     <div class="arm_report_analtics_filter_div">
@@ -307,7 +310,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_month_filter" data-placeholder="Select Status">
-                                            <?php echo $monthLists; //phpcs:ignore?>
+                                            <?php echo $monthLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -324,7 +327,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_year_filter" data-placeholder="Select Status">
-                                            <?php echo $yearLists; //phpcs:ignore?>
+                                            <?php echo $yearLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -341,7 +344,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_plan_filter" data-placeholder="Select Status">
-                                            <?php echo $plansLists; //phpcs:ignore?>
+                                            <?php echo $plansLists; //phpcs:ignore ?>
                                         </ul>
                                     </dd>
                                 </dl>
@@ -358,13 +361,14 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                     </dt>
                                     <dd>
                                         <ul data-id="arm_gateway_filter" data-placeholder="Select Status">
-                                            <?php echo $gateways_list; //phpcs:ignore?>
+                                            <?php echo $gateways_list; //phpcs:ignore ?>
                                             <?php ?>
                                         </ul>
                                     </dd>
                                 </dl>
                             </div>
                         </div>
+                        <?php do_action('arm_report_analytics_after_filters', $get_action); ?>
                         <div class="arm_filter_div">
                             <input type="button" class="armemailaddbtn arm_margin_right_8" id="arm_report_apply_filter_button" value="<?php esc_html_e('Apply','ARMember'); ?>" />
                             <button type="button" class="arm_cancel_btn arm_margin_right_0 arm_margin_0 armhelptip tipso_style" id="arm_report_export_button" title="<?php esc_html_e( 'Export to CSV', 'ARMember' ); ?>"><img align="absmiddle" src="<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>/arm_export_icon_pg.svg" /></button>
@@ -375,11 +379,11 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
             <?php } else if ($get_action == 'coupon_report') { ?>
                     <div class="sltstandard">
                         <div class="arm_report_chart_type">
-                            <a href="javascript:void(0);" class="btn_chart_type" id="daily_coupon_report" onclick="javascript:arm_change_graph('daily', 'coupon_report');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore?></a>
+                            <a href="javascript:void(0);" class="btn_chart_type" id="daily_coupon_report" onclick="javascript:arm_change_graph('daily', 'coupon_report');"><?php echo addslashes(esc_html__('Hourly', 'ARMember')); //phpcs:ignore ?></a>
                         
-                            <a href="javascript:void(0);" class="btn_chart_type" id="monthly_coupon_report" onclick="javascript:arm_change_graph('monthly', 'coupon_report');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore?></a>
+                            <a href="javascript:void(0);" class="btn_chart_type" id="monthly_coupon_report" onclick="javascript:arm_change_graph('monthly', 'coupon_report');"><?php echo addslashes(esc_html__('Daily', 'ARMember')); //phpcs:ignore ?></a>
                         
-                            <a href="javascript:void(0);" class="btn_chart_type" id="yearly_coupon_report" onclick="javascript:arm_change_graph('yearly', 'coupon_report');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore?></a>
+                            <a href="javascript:void(0);" class="btn_chart_type" id="yearly_coupon_report" onclick="javascript:arm_change_graph('yearly', 'coupon_report');"><?php echo addslashes(esc_html__('Monthly', 'ARMember')); //phpcs:ignore ?></a>
                         </div>
                         <div class="arm_report_analtics_filter_div arm_coupon_report_filter">
                             <div class="arm_filter_div arm_hide" id="arm_date_filter_item">
@@ -398,7 +402,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                         </dt>
                                         <dd>
                                             <ul data-id="arm_month_filter" data-placeholder="Select Status">
-                                                <?php echo $monthLists; //phpcs:ignore?>
+                                                <?php echo $monthLists; //phpcs:ignore ?>
                                             </ul>
                                         </dd>
                                     </dl>
@@ -415,7 +419,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                         </dt>
                                         <dd>
                                             <ul data-id="arm_year_filter" data-placeholder="Select Status">
-                                                <?php echo $yearLists; //phpcs:ignore?>
+                                                <?php echo $yearLists; //phpcs:ignore ?>
                                             </ul>
                                         </dd>
                                     </dl>
@@ -437,7 +441,7 @@ if(isset($_POST["arm_export_report_data"]) && $_POST["arm_export_report_data"] =
                                         </dt>
                                         <dd>
                                             <ul data-id="arm_gateway_filter" data-placeholder="Select Status">
-                                                <?php echo $gateways_list; //phpcs:ignore?>
+                                                <?php echo $gateways_list; //phpcs:ignore ?>
                                                 <?php ?>
                                             </ul>
                                         </dd>
@@ -568,7 +572,7 @@ if (in_array($get_action, array('member_report', 'payment_report', 'pay_per_post
                 <div class="popup_wrapper_inner" style="overflow: hidden;">
                     <div class="popup_header arm_text_align_center" >
                         <span class="popup_close_btn arm_popup_close_btn arm_invoice_detail_close_btn"></span>
-                        <span class="add_rule_content"><?php esc_html_e('Invoice Detail','ARMember' );?></span>
+                        <span class="add_rule_content"><?php esc_html_e('Invoice Details','ARMember' );?></span>
                     </div>
                     <div class="popup_content_text arm_invoice_detail_popup_text arm_padding_24" id="arm_invoice_detail_popup_text" ></div>
                     <div class="popup_footer arm_text_align_center" style=" padding: 0;">
@@ -640,7 +644,7 @@ if (in_array($get_action, array('member_report', 'payment_report', 'pay_per_post
                 <div class="popup_wrapper_inner" style="overflow: hidden;">
                     <div class="popup_header arm_text_align_center" >
                         <span class="popup_close_btn arm_popup_close_btn arm_invoice_detail_close_btn"></span>
-                        <span class="add_rule_content"><?php esc_html_e('Invoice Detail','ARMember' );?></span>
+                        <span class="add_rule_content"><?php esc_html_e('Invoice Details','ARMember' );?></span>
                     </div>
                     <div class="popup_content_text arm_invoice_detail_popup_text arm_padding_0" id="arm_invoice_detail_popup_text" ></div>
                     <div class="popup_footer arm_text_align_center" style=" padding: 0 0 35px;">
@@ -709,7 +713,7 @@ if (in_array($get_action, array('member_report', 'payment_report', 'pay_per_post
                 <div class="popup_wrapper_inner" style="overflow: hidden;">
                     <div class="popup_header arm_text_align_center" >
                         <span class="popup_close_btn arm_popup_close_btn arm_invoice_detail_close_btn"></span>
-                        <span class="add_rule_content"><?php esc_html_e('Invoice Detail','ARMember' );?></span>
+                        <span class="add_rule_content"><?php esc_html_e('Invoice Details','ARMember' );?></span>
                     </div>
                     <div class="popup_content_text arm_invoice_detail_popup_text arm_padding_0" id="arm_invoice_detail_popup_text" ></div>
                     <div class="popup_footer arm_text_align_center" style=" padding: 0 0 35px;">
@@ -745,14 +749,14 @@ if (in_array($get_action, array('member_report', 'payment_report', 'pay_per_post
 <?php $wpnonce = wp_create_nonce( 'arm_wp_nonce' );?>
 <input type="hidden" name="arm_wp_nonce" value="<?php echo esc_attr($wpnonce);?>"/>
 <script type="text/javascript">
-    var ARM_IMAGE_URL = "<?php echo MEMBERSHIPLITE_IMAGES_URL;?>";
+    var ARM_IMAGE_URL = "<?php echo MEMBERSHIPLITE_IMAGES_URL; //phpcs:ignore ?>";
     
     jQuery(document).on('mouseover','#arm_report_export_button',function(){
-        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL; ?>/arm_export_icon_pg_hover.svg');
+        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL;  //phpcs:ignore ?>/arm_export_icon_pg_hover.svg');
     });
 
     jQuery(document).on('mouseout','#arm_report_export_button',function(){
-        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL; ?>/arm_export_icon_pg.svg');
+        jQuery(this).find('img').attr('src','<?php echo MEMBERSHIPLITE_IMAGES_URL;  //phpcs:ignore ?>/arm_export_icon_pg.svg');
     });
 </script>
 <?php require_once(MEMBERSHIPLITE_VIEWS_DIR.'/arm_view_member_details.php')?>

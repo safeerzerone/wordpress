@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_pro_ration_feature')) {
 
@@ -38,9 +39,9 @@ if (!class_exists('ARM_pro_ration_feature')) {
             global $arm_subscription_plans, $arm_global_settings,$arm_payment_gateways,$ARMember,$wpdb,$wp;
 
             $return_data = array('pro_rata_enabled'=>0,'pro_rata'=>0,'pro_rata_amount'=>0);
-            $current_user_plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+            $current_user_plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
             $current_plan_id = !empty($current_user_plan_ids) ? $current_user_plan_ids[0] : 0;
-            $suspended_plan_ids = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
+            $suspended_plan_ids = arm_get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
             
             if(!empty($current_plan_id) && !empty($plan_id) && 
             (empty($suspended_plan_ids) || !in_array($current_plan_id,$suspended_plan_ids)))
@@ -87,7 +88,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             global $wpdb, $ARMember, $arm_subscription_plans, $arm_global_settings;
 
             $current_plan = $arm_subscription_plans->arm_get_subscription_plan($current_plan_id);
-            $current_planData = get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
+            $current_planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
             $new_plan = $arm_subscription_plans->arm_get_subscription_plan($new_plan_id);
             $general_settings = $arm_global_settings->global_settings;
             $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
@@ -190,9 +191,9 @@ if (!class_exists('ARM_pro_ration_feature')) {
                 $new_plan = !empty($new_membership_update_data['plan_data']) ? $new_membership_update_data['plan_data'] : $new_plan;
             }
 
-            $current_plan_data          = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d AND arm_transaction_status IN ('success',1) ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) );
+            $current_plan_data  = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d AND arm_transaction_status IN ('success',1) ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) );//phpcs:ignore --Reason: $ARMember->tbl_arm_payment_log is table name
 
-            $arm_current_plan_amount    = ($current_plan_data->arm_amount != 0) ? $current_plan_data->arm_amount : 0;
+            $arm_current_plan_amount = isset($current_plan_data->arm_amount) ? floatval($current_plan_data->arm_amount) : 0;
 
             if (!empty($general_settings['enable_tax']) && $new_membership_price > 0) {
                 $tax_percentage = 0;
@@ -201,9 +202,9 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
                     $country_tax_field = !empty($general_settings['country_tax_field']) ? $general_settings['country_tax_field'] : 'country';
 
-                    $member_data_country = $wpdb->get_var( $wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",$user_id, $country_tax_field));
-                    $country_tax_arr = (!empty($general_settings['arm_tax_country_name'])) ? maybe_unserialize($general_settings['arm_tax_country_name']) : array();
-                    $country_tax_val_arr = (!empty($general_settings['arm_country_tax_val'])) ? maybe_unserialize($general_settings['arm_country_tax_val']) : array();
+                    $member_data_country = $wpdb->get_var( $wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",$user_id, $country_tax_field)); //phpcs:ignore --Reason: $wpdb->usermeta is table name
+                    $country_tax_arr = (!empty($general_settings['arm_tax_country_name'])) ? arm_maybe_unserialize($general_settings['arm_tax_country_name']) : array();
+                    $country_tax_val_arr = (!empty($general_settings['arm_country_tax_val'])) ? arm_maybe_unserialize($general_settings['arm_country_tax_val']) : array();
                     $country_default_tax = (!empty($general_settings['arm_country_tax_default_val'])) ? $general_settings['arm_country_tax_default_val'] : 0;                   
                     if(!empty($member_data_country) && in_array($member_data_country, $country_tax_arr)) {
                         $opt_index = array_search($member_data_country, $country_tax_arr);
@@ -242,7 +243,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             $current_plan = $arm_subscription_plans->arm_get_subscription_plan($current_plan_id);
             $new_plan = $arm_subscription_plans->arm_get_subscription_plan($new_plan_id);
 
-            $current_planData = get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
+            $current_planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
             $date_format = $arm_global_settings->arm_get_wp_date_format();
             $starts_date = !empty($current_planData['arm_start_plan']) ? $current_planData['arm_start_plan'] : '';
             $started_date = !empty($current_planData['arm_started_plan_date']) ? $current_planData['arm_started_plan_date'] : '';
@@ -457,9 +458,9 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
                     $country_tax_field = !empty($general_settings['country_tax_field']) ? $general_settings['country_tax_field'] : 'country';
 
-                    $member_data_country = $wpdb->get_var( $wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",$user_id, $country_tax_field));
-                    $country_tax_arr = (!empty($general_settings['arm_tax_country_name'])) ? maybe_unserialize($general_settings['arm_tax_country_name']) : array();
-                    $country_tax_val_arr = (!empty($general_settings['arm_country_tax_val'])) ? maybe_unserialize($general_settings['arm_country_tax_val']) : array();
+                    $member_data_country = $wpdb->get_var( $wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",$user_id, $country_tax_field)); //phpcs:ignore --Reason: $wpdb->usermeta is table name
+                    $country_tax_arr = (!empty($general_settings['arm_tax_country_name'])) ? arm_maybe_unserialize($general_settings['arm_tax_country_name']) : array();
+                    $country_tax_val_arr = (!empty($general_settings['arm_country_tax_val'])) ? arm_maybe_unserialize($general_settings['arm_country_tax_val']) : array();
                     $country_default_tax = (!empty($general_settings['arm_country_tax_default_val'])) ? $general_settings['arm_country_tax_default_val'] : 0;                   
                     if(!empty($member_data_country) && in_array($member_data_country, $country_tax_arr)) {
                         $opt_index = array_search($member_data_country, $country_tax_arr);
@@ -495,7 +496,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
             $percent_used_decimal = $seconds_used / $current_membership_length_seconds;
             
-            $current_plan_data          = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d AND arm_transaction_status = 'success' ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) );
+            $current_plan_data          = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d AND arm_transaction_status = 'success' ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) ); //phpcs:ignore --Reason: $ARMember->tbl_arm_payment_log is table name
 
             $arm_current_plan_amount    = $current_plan_data->arm_amount;
             $credit                 = $arm_current_plan_amount * abs( 1 - $percent_used_decimal );
@@ -573,7 +574,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             if($new_membership_type == 'recurring' && !empty($new_plan['arm_subscription_plan_options']['trial']) && !empty($new_plan['arm_subscription_plan_options']['trial']['is_trial_period'])){
 
                 $current_plan = $arm_subscription_plans->arm_get_subscription_plan($old_plan_id);
-                $planData = get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
+                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $old_plan_id, true);
 
                 $starts_date = !empty($planData['arm_start_plan']) ? $planData['arm_start_plan'] : '';
                 $started_date = !empty($planData['arm_started_plan_date']) ? $planData['arm_started_plan_date'] : '';
@@ -628,7 +629,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             {
                 $payment_cycle = !empty($payment_cycle) ? $payment_cycle : 0;
                 $user_id = get_current_user_id();
-                $selected_plan_id = get_user_meta( get_current_user_id(), 'arm_user_last_plan', true );
+                $selected_plan_id = arm_get_user_meta( get_current_user_id(), 'arm_user_last_plan', true );
                 $plan = new ARM_Plan($selected_plan_id);
                 $is_recurring = $plan->is_recurring();
                 $current_plan = $arm_subscription_plans->arm_get_subscription_plan($selected_plan_id);                
@@ -647,11 +648,10 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
         function arm_prorata_before_setup_form_content($content, $setupID, $setup_data)
         {
-            $content = '';
             global $arm_subscription_plans, $arm_global_settings,$ARMember,$wpdb;
             if ($this->isProRationFeature && is_user_logged_in()) {
                 $user_id = get_current_user_id();
-                $selected_plan_id = get_user_meta( $user_id, 'arm_user_last_plan', true );
+                $selected_plan_id = arm_get_user_meta( $user_id, 'arm_user_last_plan', true );
                 $general_settings = $arm_global_settings->global_settings;               
                 
                 if(!empty($selected_plan_id))
@@ -709,7 +709,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
             $current_membership_length_type = $current_plan['arm_subscription_plan_options']['trial']['type'];
 
-            $current_planData = get_user_meta( $user_id, 'arm_user_plan_'.$current_plan_id, true );
+            $current_planData = arm_get_user_meta( $user_id, 'arm_user_plan_'.$current_plan_id, true );
             
             $current_membership_type = $current_planData['arm_current_plan_detail']['arm_subscription_plan_type'];
 
@@ -934,7 +934,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
             $current_plan = $arm_subscription_plans->arm_get_subscription_plan($current_plan_id);
             
-            $planData = get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
+            $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
 
             $date_format = $arm_global_settings->arm_get_wp_date_format();
             $starts_date = !empty($planData['arm_start_plan']) ? $planData['arm_start_plan'] : '';
@@ -1044,7 +1044,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
             $percent_used_decimal   = $seconds_used / $current_membership_length_seconds;
 
-            $current_plan_data          = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) );
+            $current_plan_data          = $wpdb->get_row( $wpdb->prepare("SELECT `arm_amount` FROM `" . $ARMember->tbl_arm_payment_log . "` WHERE arm_plan_id = %d AND arm_user_id=%d ORDER BY arm_log_id DESC LIMIT 1", $current_plan_id, $user_id) ); //phpcs:ignore --Reason: $ARMember->tbl_arm_payment_log is table name
 
             $arm_old_plan_amount    = $current_plan_data->arm_amount;
             $credit                 = $arm_old_plan_amount * abs( 1 - $percent_used_decimal );
@@ -1093,10 +1093,10 @@ if (!class_exists('ARM_pro_ration_feature')) {
                             
                             //update to entries table if plan is upgrade/downgrade
                             $entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($entry_id);
-                            $entry_values = !empty($entry_data['arm_entry_value']) ? maybe_unserialize($entry_data['arm_entry_value']) : array();
+                            $entry_values = !empty($entry_data['arm_entry_value']) ? arm_maybe_unserialize($entry_data['arm_entry_value']) : array();
                             $entry_values['arm_return_data'] = $arm_return_data;
                             $arm_updated_entry_values = maybe_serialize($entry_values);
-                            $wpdb->update($ARMember->tbl_arm_entries, array('arm_entry_value' => $arm_updated_entry_values), array('arm_entry_id' => $entry_id));
+                            $wpdb->update($ARMember->tbl_arm_entries, array('arm_entry_value' => $arm_updated_entry_values), array('arm_entry_id' => $entry_id)); //phpcs:ignore --Reason: $ARMember->tbl_arm_entries is table name
                             $arm_return_data['arm_entry_data']['arm_return_data'] = maybe_serialize($arm_return_data);
                         }
                     }
@@ -1127,7 +1127,6 @@ if (!class_exists('ARM_pro_ration_feature')) {
             {
                 $allowed_trial_days = !empty($arm_pro_ration_supported_payment_gateways['allow_auto_debit_trial_interval'][$payment_gateway]['interval']) ? $arm_pro_ration_supported_payment_gateways['allow_auto_debit_trial_interval'][$payment_gateway]['interval'] : 0;
                 if(in_array($payment_gateway, $arm_pro_ration_supported_payment_gateways['allow_auto_debit_trial'])) {
-    
                     if ( ($allowed_trial_days != 0 && $trial_days <= $allowed_trial_days) || $allowed_trial_days == 0 ) {     
                         $arm_pro_ration_supported_payment_gateways['arm_is_trial_allowed'] = 1;
                     }
@@ -1146,7 +1145,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             $new_plan_id = $arm_return_data['arm_plan_obj']->ID;
 
             $current_plan = $arm_subscription_plans->arm_get_subscription_plan($current_plan_id);
-            $current_planData = get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
+            $current_planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
             $new_plan = $arm_subscription_plans->arm_get_subscription_plan($new_plan_id);
             $general_settings = $arm_global_settings->global_settings;
             $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
@@ -1172,7 +1171,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             $is_payment_gateway_support = 1;
             if ($new_membership_type == 'recurring') {
                 $date_format = $arm_global_settings->arm_get_wp_date_format();
-                $startDate = current_datetime()->format($date_format);
+                $startDate = current_time( 'mysql');
                 $endDate = $startDate;
                 $endDate = strtotime($new_membership_length,strtotime($endDate));
                 $interval = $endDate - strtotime($startDate);
@@ -1193,6 +1192,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             if ($is_payment_gateway_support) {
 
                 $arm_prorated_amount = number_format((float)$arm_prorated_amount, $arm_currency_decimal, '.','');
+                $arm_org_prorated_amt = $arm_prorated_amount;
                 if (!empty($arm_return_data['arm_coupon_data']) && $arm_prorated_amount > 0 ) {
                     $arm_coupon_type = $arm_return_data['arm_coupon_data']['discount_type'];
                     if ($arm_coupon_type == 'percentage') {
@@ -1246,6 +1246,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
                 if ($new_membership_type == 'recurring' && !empty($new_plan['arm_subscription_plan_options']['trial']) && in_array($current_membership_type,array('recurring','paid_finite') )) {
                     $arm_return_data['allow_trial'] = 1;
+                    $arm_return_data['arm_prorated_amount'] = $arm_org_prorated_amt;
                     $arm_return_data['arm_trial_amount'] = $arm_prorated_amount;
                     $arm_return_data['arm_recurring_data']['trial']['amount'] = $arm_prorated_amount;
                     $arm_return_data['arm_recurring_data']['trial']['period'] = 'D';
@@ -1294,7 +1295,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             $current_plan = $arm_subscription_plans->arm_get_subscription_plan($current_plan_id);
             $new_plan = $arm_subscription_plans->arm_get_subscription_plan($new_plan_id);
 
-            $current_planData = get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
+            $current_planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $current_plan_id, true);
             $date_format = $arm_global_settings->arm_get_wp_date_format();
             $starts_date = !empty($current_planData['arm_start_plan']) ? $current_planData['arm_start_plan'] : '';
             $started_date = !empty($current_planData['arm_started_plan_date']) ? $current_planData['arm_started_plan_date'] : '';
@@ -1428,7 +1429,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             $is_payment_gateway_support = 1;
             if (!empty($general_settings['arm_enable_reset_billing']) && ($new_membership_type == 'recurring' && $payment_mode == 'auto_debit_subscription')) {
                 $date_format = $arm_global_settings->arm_get_wp_date_format();
-                $startDate = current_datetime()->format($date_format);
+                $startDate = current_time('mysql');
                 $endDate = $startDate;
                 $endDate = strtotime($new_membership_length,strtotime($endDate));
                 $interval = $endDate - strtotime($startDate);
@@ -1446,6 +1447,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
             if ($is_payment_gateway_support) {
                 $arm_currency_decimal = isset($general_settings['arm_currency_decimal_digit']) ? $general_settings['arm_currency_decimal_digit'] : 2;
                 $arm_prorated_amount = number_format((float)$arm_prorated_amount, $arm_currency_decimal, '.','');
+                $arm_org_prorated_amt = $arm_prorated_amount;
                 if (!empty($arm_return_data['arm_coupon_data']) && $arm_prorated_amount > 0 ) {
                     $arm_coupon_type = $arm_return_data['arm_coupon_data']['discount_type'];
                     if ($arm_coupon_type == 'percentage') {
@@ -1513,6 +1515,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
                 if ($new_membership_type == 'recurring' && !empty($new_plan['arm_subscription_plan_options']['trial']) && in_array($current_membership_type,array('recurring','paid_finite') )) {
 
                     $arm_return_data['allow_trial'] = 1;
+                    $arm_return_data['arm_prorated_amount'] = $arm_org_prorated_amt;
                     $arm_return_data['arm_trial_amount'] = $arm_prorated_amount;
                     $arm_return_data['arm_trial_amount'] = $arm_prorated_amount;
                     $arm_return_data['arm_recurring_data']['trial']['amount'] = $arm_prorated_amount;
@@ -1554,12 +1557,12 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
             if( !empty( $user_id ) )
             {
-                $entry_data = $wpdb->get_row( $wpdb->prepare( "SELECT arm_entry_id, arm_plan_id, arm_entry_value FROM " . $ARMember->tbl_arm_entries ." WHERE arm_user_id=%d AND arm_plan_id=%d ORDER BY arm_entry_id DESC",$user_id,$plan_id ), ARRAY_A );
-                //execute query $entry_data = 
+                $entry_data = $wpdb->get_row( $wpdb->prepare( "SELECT arm_entry_id, arm_plan_id, arm_entry_value FROM " . $ARMember->tbl_arm_entries ." WHERE arm_user_id=%d AND arm_plan_id=%d ORDER BY arm_entry_id DESC",$user_id,$plan_id ), ARRAY_A ); //phpcs:ignore --Reason: $ARMember->tbl_arm_entries is a table name which is defined in ARMember class.
+                
 
                 if(empty($entry_data))
                 {
-                    $arm_get_entry_id = get_user_meta($user_id,'arm_entry_id',true);
+                    $arm_get_entry_id = arm_get_user_meta($user_id,'arm_entry_id',true);
                     $entry_data = $arm_payment_gateways->arm_get_entry_data_by_id($arm_get_entry_id);
 
                 }
@@ -1570,12 +1573,12 @@ if (!class_exists('ARM_pro_ration_feature')) {
                 if( !empty($entry_data) )
                 {
 
-                    $entry_values = !empty($entry_data['arm_entry_value']) ? maybe_unserialize($entry_data['arm_entry_value']) : array();
+                    $entry_values = !empty($entry_data['arm_entry_value']) ? arm_maybe_unserialize($entry_data['arm_entry_value']) : array();
 
-                    $arm_return_data = !empty($entry_values['arm_return_data']) ? maybe_unserialize($entry_values['arm_return_data']) : array();
+                    $arm_return_data = !empty($entry_values['arm_return_data']) ? arm_maybe_unserialize($entry_values['arm_return_data']) : array();
                     if(empty($arm_return_data))
                     {
-                        $arm_return_data = !empty($entry_values['arm_return_data_used']) ? maybe_unserialize($entry_values['arm_return_data_used']) : array();
+                        $arm_return_data = !empty($entry_values['arm_return_data_used']) ? arm_maybe_unserialize($entry_values['arm_return_data_used']) : array();
                     }
                     $last_plan_id = !empty($last_plan_ids[0]) ? $last_plan_ids[0] : 0;
 
@@ -1586,9 +1589,9 @@ if (!class_exists('ARM_pro_ration_feature')) {
                         if(!empty($last_plan_id))
                         {
                             $general_settings = $arm_global_settings->global_settings;
-                            $current_plan = get_user_meta( $user_id, 'arm_user_plan_'.$last_plan_id, true );
+                            $current_plan = arm_get_user_meta( $user_id, 'arm_user_plan_'.$last_plan_id, true );
                             
-                            $current_plan = maybe_unserialize( $current_plan );
+                            $current_plan = arm_maybe_unserialize( $current_plan );
                 
                             $arm_enable_reset_billing = isset($general_settings['arm_enable_reset_billing']) ? $general_settings['arm_enable_reset_billing'] : 0;
     
@@ -1621,7 +1624,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
                                     $arm_rec_end_date= '';
                                     $new_plan = new ARM_Plan($plan_id);
                                     
-                                    $planData = get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true);
+                                    $planData = arm_get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true);
                                     if($old_plan->is_recurring())
                                     {
                                         $old_plan_cycle = !empty($planData['arm_payment_cycle']) ? $planData['arm_payment_cycle'] : 0;
@@ -1648,23 +1651,23 @@ if (!class_exists('ARM_pro_ration_feature')) {
                                         $planData = shortcode_atts($defaultPlanData, $planData);
                                         if(!empty($planData))
                                         {
-                                            $planData = maybe_unserialize( $planData );                       
+                                            $planData = arm_maybe_unserialize( $planData );                       
                                             $new_recurring_plan_options = $new_plan->prepare_recurring_data($payment_cycle);
                                             $recurring_time = !empty($new_recurring_plan_options['rec_time']) ? $new_recurring_plan_options['rec_time'] : '';
                                             $new_expire_plan_date = $new_plan->arm_plan_expire_time($arm_rec_end_date, $planData['arm_payment_mode'], $payment_cycle);
                                             if($new_plan->is_recurring())
                                             {
-                                                $arm_activity_plan_end_date = !empty($arm_rec_end_date) ? date('Y-m-d H:i:s',$arm_rec_end_date) : '';
+                                                $arm_activity_plan_end_date = !empty($arm_rec_end_date) ? date('Y-m-d H:i:s',$arm_rec_end_date) : ''; //phpcs:ignore
                                                 if($recurring_time != 'infinite')
                                                 {
-                                                    $arm_activity_plan_end_date = date('Y-m-d H:i:s', $new_expire_plan_date);
+                                                    $arm_activity_plan_end_date = date('Y-m-d H:i:s', $new_expire_plan_date); //phpcs:ignore
                                                 }
                                                 $planData['arm_completed_recurring'] = 0;
                                                 $planData['arm_next_due_payment'] = !empty($arm_rec_end_date) ? $arm_rec_end_date : '';
                                             }
                                             else
                                             {
-                                                $arm_activity_plan_end_date = !empty($new_expire_plan_date) ? date('Y-m-d H:i:s', $new_expire_plan_date) : ''; 
+                                                $arm_activity_plan_end_date = !empty($new_expire_plan_date) ? date('Y-m-d H:i:s', $new_expire_plan_date) : ''; //phpcs:ignore
                                             }
                                             $planData['arm_is_trial_plan'] = 1;
                                             $planData['arm_trial_start']=$arm_start_date;
@@ -1674,18 +1677,42 @@ if (!class_exists('ARM_pro_ration_feature')) {
                                             $planData['arm_next_due_payment'] = !empty($arm_rec_end_date) ? $arm_rec_end_date : '';
                                             $planData['arm_expire_plan'] = $new_expire_plan_date;
                                             $planData['arm_pro_rated'] = 1;
+
+                                            if (!empty($old_plan)) {
+                                                $old_plan_id = $last_plan_id;
+                                                $plan_upgrade_downgrade_action = '';
+                                                $change_act = 'immediate';
+                                                if ($old_plan->enable_upgrade_downgrade_action == 1) {
+                                                    if (!empty($old_plan->downgrade_plans) && in_array($new_plan->ID, $old_plan->downgrade_plans)) {
+                                                        $plan_upgrade_downgrade_action = 'downgrade';
+                                                    }
+                                                    if (!empty($old_plan->upgrade_plans) && in_array($new_plan->ID, $old_plan->upgrade_plans)) {
+                                                        $plan_upgrade_downgrade_action = 'upgrade';
+                                                    }              
+                                                }
+
+                                                if ($plan_upgrade_downgrade_action == 'downgrade') {
+                                                    $planData['arm_upgrade_from'] = '';
+                                                    $planData['arm_downgrade_from'] = $old_plan_id;
+                                                }
+                                                if ($plan_upgrade_downgrade_action == 'upgrade') {
+                                                    $planData['arm_upgrade_from'] = $old_plan_id;
+                                                    $planData['arm_downgrade_from'] = '';
+                                                }
+                                            }
+
                         
-                                            $get_activity =$wpdb->get_row($wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity .' WHERE arm_user_id=%d AND arm_item_id=%d AND arm_action="new_subscription"',$user_id,$plan_id),ARRAY_A);
+                                            $get_activity =$wpdb->get_row($wpdb->prepare("SELECT * FROM ".$ARMember->tbl_arm_activity .' WHERE arm_user_id=%d AND arm_item_id=%d AND arm_action="new_subscription"',$user_id,$plan_id),ARRAY_A); //phpcs:ignore --Reason: $ARMember->tbl_arm_activity is a table name which is defined in ARMember class.
                                             
-                                            $arm_activity_plan_due_date = !empty($arm_rec_end_date) ? date('Y-m-d H:i:s', $arm_rec_end_date) : '';
+                                            $arm_activity_plan_due_date = !empty($arm_rec_end_date) ? date('Y-m-d H:i:s', $arm_rec_end_date) : '';//phpcs:ignore
                         
-                                            $arm_content = maybe_unserialize( $get_activity['arm_content']);
+                                            $arm_content = arm_maybe_unserialize( $get_activity['arm_content']);
                                             $arm_content['start']=$arm_rec_end_date;
                                             $arm_content['expire']= !empty($new_expire_plan_date) ? $new_expire_plan_date : '';
                                             
-                                            $wpdb->update($ARMember->tbl_arm_activity,array('arm_content'=>maybe_serialize( $arm_content ),'arm_activity_plan_start_date'=>date('Y-m-d H:i:s', $arm_start_date),'arm_activity_plan_end_date'=>$arm_activity_plan_end_date,'arm_activity_plan_next_cycle_date'=>$arm_activity_plan_due_date),array('arm_user_id'=>$user_id,'arm_item_id'=>$plan_id));
+                                            $wpdb->update($ARMember->tbl_arm_activity,array('arm_content'=>maybe_serialize( $arm_content ),'arm_activity_plan_start_date'=>date('Y-m-d H:i:s', $arm_start_date),'arm_activity_plan_end_date'=>$arm_activity_plan_end_date,'arm_activity_plan_next_cycle_date'=>$arm_activity_plan_due_date),array('arm_user_id'=>$user_id,'arm_item_id'=>$plan_id)); //phpcs:ignore --Reason: $ARMember->tbl_arm_activity is a table name which is defined in ARMember class.
                                             
-                                            update_user_meta( $user_id, 'arm_user_plan_'.$plan_id, $planData);
+                                            arm_update_user_meta( $user_id, 'arm_user_plan_'.$plan_id, $planData);
                         
                                         }
                                     }
@@ -1694,7 +1721,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
 
                                 $payment_cycle = !empty($current_plan['arm_payment_cycle']) ? $current_plan['arm_payment_cycle'] : 0;
 
-                                $planData = get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true);
+                                $planData = arm_get_user_meta( $user_id, 'arm_user_plan_'.$plan_id, true);
                                 
                                 $planData['arm_start_plan'] = $arm_plan_start_date;
 
@@ -1721,8 +1748,32 @@ if (!class_exists('ARM_pro_ration_feature')) {
                                     }
                                 }
 
+                                if (!empty($old_plan)) {
+                                    $old_plan_id = $last_plan_id;
+                                    $plan_upgrade_downgrade_action = '';
+                                    $change_act = 'immediate';
+                                    if ($old_plan->enable_upgrade_downgrade_action == 1) {
+                                        if (!empty($old_plan->downgrade_plans) && in_array($new_plan->ID, $old_plan->downgrade_plans)) {
+                                            $plan_upgrade_downgrade_action = 'downgrade';
+                                        }
+                                        if (!empty($old_plan->upgrade_plans) && in_array($new_plan->ID, $old_plan->upgrade_plans)) {
+                                            $plan_upgrade_downgrade_action = 'upgrade';
+                                        }              
+                                    }
+
+                                    if ($plan_upgrade_downgrade_action == 'downgrade') {
+                                        $planData['arm_upgrade_from'] = '';
+                                        $planData['arm_downgrade_from'] = $old_plan_id;
+                                    }
+                                    if ($plan_upgrade_downgrade_action == 'upgrade') {
+                                        $planData['arm_upgrade_from'] = $old_plan_id;
+                                        $planData['arm_downgrade_from'] = '';
+                                    }
+                                }
+
+
                                 $planData['arm_completed_recurring'] = 0;
-                                update_user_meta( $user_id, 'arm_user_plan_'.$plan_id, $planData);
+                                arm_update_user_meta( $user_id, 'arm_user_plan_'.$plan_id, $planData);
                             }
     
                             $arm_return_data['arm_is_prorated'] = 0; // update pro rated to 0 now.
@@ -1730,7 +1781,7 @@ if (!class_exists('ARM_pro_ration_feature')) {
                             $entry_values['arm_return_data']=maybe_serialize($arm_return_data);
                             $arm_updated_entry_values = maybe_serialize($entry_values);
                             
-                            $wpdb->update($ARMember->tbl_arm_entries, array('arm_entry_value' => $arm_updated_entry_values), array('arm_entry_id' => $arm_get_entry_id));
+                            $wpdb->update($ARMember->tbl_arm_entries, array('arm_entry_value' => $arm_updated_entry_values), array('arm_entry_id' => $arm_get_entry_id)); //phpcs:ignore --Reason: $ARMember->tbl_arm_entries is a table name.
                         }
                     }
                 }

@@ -1,4 +1,6 @@
-<?php
+<?php 
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $ARMemberLite, $arm_slugs, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_social_feature,$arm_common_lite;
 $date_format       = $arm_global_settings->arm_get_wp_date_format();
 $globalSettings    = $arm_global_settings->global_settings;
@@ -21,7 +23,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 					
 					<?php
 					$arm_add_member_form_btn = '';
-					echo apply_filters('arm_add_member_reg_form_btn',$arm_add_member_form_btn,'register'); //phpcs:ignore?>
+					echo apply_filters('arm_add_member_reg_form_btn',$arm_add_member_form_btn,'register'); //phpcs:ignore ?>
 					<div class="armclear"></div>
 				</div>
 				<div class="armclear"></div>
@@ -61,7 +63,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 								foreach ( $registration_forms as $_form ) { ?>
 									<?php
 									$_fid             = $_form['arm_form_id'];
-									$form_label = wp_strip_all_tags(stripslashes_deep($_form['arm_form_label']));
+									$form_label = wp_strip_all_tags(wp_unslash($_form['arm_form_label']));
 							if(!empty($form_label)){
 								// Convert quotes safely for attribute
 								$form_label = htmlspecialchars($form_label, ENT_QUOTES);
@@ -69,7 +71,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 									$add_form_select .='<li data-label="'. $form_label.'" data-value="'.esc_attr($_fid).'" class="existing_form_li_'.esc_attr($_fid).'">'. $form_label.'</li>';
 									if($ARMemberLite->is_arm_pro_active)
 									{
-										$arm_profile_form_select .='<li data-label="'. wp_strip_all_tags( stripslashes($form_label)).'" data-value="'.esc_attr($_fid).'" class="existing_form_li_'.esc_attr($_fid).'">'. stripslashes_deep($form_label).'</li>';
+										$arm_profile_form_select .='<li data-label="'. wp_strip_all_tags( wp_unslash($form_label)).'" data-value="'.esc_attr($_fid).'" class="existing_form_li_'.esc_attr($_fid).'">'. wp_unslash($form_label).'</li>';
 									}
 									?>
 									<div class="divTableRow member_row_<?php echo intval($_fid); ?> arm_register_form_section">
@@ -77,7 +79,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 											<span class="arm_display_block"><?php echo intval($_fid); ?></span>
 										</div>
 										<div class="divTableCell arm_padding_0">
-											<a href="<?php echo esc_url(admin_url( 'admin.php?page=' . $arm_slugs->manage_forms . '&action=edit_form&form_id=' . $_fid )); //phpcs:ignore ?>" class="arm_get_form_link arm_display_block " data-form_id="<?php echo esc_attr($_fid); ?>"><?php echo strip_tags( stripslashes( $_form['arm_form_label'] ) ); //phpcs:ignore ?></a>
+											<a href="<?php echo esc_url(admin_url( 'admin.php?page=' . $arm_slugs->manage_forms . '&action=edit_form&form_id=' . $_fid )); //phpcs:ignore ?>" class="arm_get_form_link arm_display_block " data-form_id="<?php echo esc_attr($_fid); ?>"><?php echo strip_tags( wp_unslash( $_form['arm_form_label'] ) ); //phpcs:ignore ?></a>
 										</div>
 										<div class="divTableCell arm_padding_0"> <span class="arm_display_block"><?php echo date_i18n( $date_format, strtotime( $_form['arm_form_updated_date'] ) ); //phpcs:ignore ?></span></div>
 										<div class="divTableCell arm_padding_0">
@@ -108,7 +110,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 														$formDeleteHtml .= '<input type="checkbox" class="arm_icheckbox arm_form_field_chk_' . esc_attr($_fid) . '" value="1">';
 														$formDeleteHtml .= '<span>' . esc_html__( 'Delete fields of this specific form.', 'armember-membership' ) . '</span>';
 														$formDeleteHtml .= '</label>';
-														$formDeleteHtml .= '<span class="armnote">(' . esc_html__( 'Fields those which are used somewhere else, will not be deleted.', 'armember-membership' ) . ')</span>';
+														$formDeleteHtml .= '<span class="armnote">(' . esc_html__( 'Fields that are used elsewhere will not be deleted.', 'armember-membership' ) . ')</span>';
 														echo $arm_global_settings->arm_get_confirm_box( $_fid, $formDeleteHtml, 'arm_delete_form_confirm_ok','', esc_html__('Delete', 'armember-membership'), esc_attr__('Cancel', 'armember-membership'), esc_attr__('Delete', 'armember-membership') ); //phpcs:ignore
 														?>
 													<?php endif; ?>
@@ -165,7 +167,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 												<span class="arm_display_block"><?php echo intval($firstForm['arm_form_id']); ?></span>
 											</div>
 											<div class="divTableCell arm_padding_0">
-												<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $arm_slugs->manage_forms . '&action=edit_form&form_id=' . $firstForm['arm_form_id'] ) ); //phpcs:ignore ?>" class="arm_get_form_link arm_display_block" data-form_id="<?php echo esc_attr($firstForm['arm_form_id']); ?>"><?php echo stripslashes( $firstForm['arm_set_name'] ); //phpcs:ignore ?></a>
+												<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $arm_slugs->manage_forms . '&action=edit_form&form_id=' . $firstForm['arm_form_id'] ) ); //phpcs:ignore ?>" class="arm_get_form_link arm_display_block" data-form_id="<?php echo esc_attr($firstForm['arm_form_id']); ?>"><?php echo wp_unslash( $firstForm['arm_set_name'] ); //phpcs:ignore ?></a>
 											</div>
 											<div class="divTableCell arm_padding_0"><span class="arm_display_block"><?php echo date_i18n( $date_format, strtotime( $firstForm['arm_form_updated_date'] ) ); //phpcs:ignore ?></span></div>
 											<?php
@@ -189,7 +191,7 @@ echo $arm_loader; //phpcs:ignore ?></div>
 												<div class="arm_form_action_btns">
 													<?php 
 													$arm_duplicate_form_fields_btn ='';
-													echo apply_filters('arm_duplicate_form_fields_btn',$arm_duplicate_form_fields_btn,$firstForm['arm_form_id']); //phpcs:ignore?>
+													echo apply_filters('arm_duplicate_form_fields_btn',$arm_duplicate_form_fields_btn,$firstForm['arm_form_id']); //phpcs:ignore ?>
 													<a href="<?php echo esc_url(admin_url( 'admin.php?page=' . $arm_slugs->manage_forms . '&action=edit_form&form_id=' . $firstForm['arm_form_id'] ) ); ?>" class="arm_get_form_link armhelptip" title="<?php esc_html_e( 'Edit Form', 'armember-membership' ); ?>" data-form_id="<?php echo esc_attr($_fid); ?>">
 														<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.2594 3.60022L5.04936 12.2902C4.73936 12.6202 4.43936 13.2702 4.37936 13.7202L4.00936 16.9602C3.87936 18.1302 4.71936 18.9302 5.87936 18.7302L9.09936 18.1802C9.54936 18.1002 10.1794 17.7702 10.4894 17.4302L18.6994 8.74022C20.1194 7.24022 20.7594 5.53022 18.5494 3.44022C16.3494 1.37022 14.6794 2.10022 13.2594 3.60022Z" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.8906 5.0498C12.3206 7.8098 14.5606 9.9198 17.3406 10.1998" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 22H21" stroke="#617191" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/></svg>
 													</a><?php //phpcs:ignore ?>
@@ -224,38 +226,6 @@ echo $arm_loader; //phpcs:ignore ?></div>
 				<div class="arm_form_list_container arm_form_additional_shortcodes">
 				<div class="divTable">
 						<div class="divTableBody arm_display_grid arm_grid_col_3">
-							<?php if(!$ARMemberLite->is_arm_pro_active){?>
-								<div class="divTableRow member_row_member_profile arm_form_additional_shortcodes">
-									<div class="divTableCell arm_padding_left_24 arm_padding_right_0">
-										<?php esc_html_e( 'Edit Profile', 'armember-membership' ); ?>
-									</div>
-									<div class="divTableCell arm_padding_0">
-										<div class="arm_shortcode_text arm_form_shortcode_box">
-											<?php
-											$arm_default_signup_form_label = $arm_member_forms->arm_get_default_form_label( 'registration' );
-											$edit_profile_code             = '[arm_edit_profile title="' . esc_html__( 'Edit Profile', 'armember-membership' ) . '" form_id="101" form_position="center" social_fields="facebook,twitter,linkedin" submit_text="' . esc_html__( 'Update Profile', 'armember-membership' ) . '" message="' . esc_html__( 'Your profile has been updated successfully.', 'armember-membership' ) . '" view_profile="true" view_profile_link="' . esc_html__( 'View Profile', 'armember-membership' ) . '"]';
-											?>
-											<span class="armCopyText"><?php echo esc_attr( $edit_profile_code ); ?></span>
-											<span class="arm_click_to_copy_text" data-code="<?php echo esc_attr( $edit_profile_code ); ?>"><?php esc_html_e( 'Click to copy', 'armember-membership' ); ?></span>
-											<span class="arm_copied_text"><img src="<?php echo esc_attr(MEMBERSHIPLITE_IMAGES_URL); //phpcs:ignore ?>/copied_ok.png" alt="ok"/><?php esc_html_e( 'Code Copied', 'armember-membership' ); ?></span>
-										</div>
-									</div>
-									<div class="divTableCell arm_padding_0">
-										<?php $additional_profile_title='<h5 class="arm_font_size_16">'. esc_html__( 'Shortcode Parameters', 'armember-membership' ).'</h5><ul>
-											<li>title="'. esc_html__( 'Edit Profile', 'armember-membership' ).'"</li>
-											<li>form_id="101"</li>
-											<li><small><i>'. esc_html__( 'In form_id pass id of registration form of which styling and fields you want to inherit in Edit Profile Form.', 'armember-membership' ).'</i></small></li>
-											<li>submit_text="'. esc_html__( 'Update Profile', 'armember-membership' ).'"</li>
-											<li>message="'. esc_html__( 'Your profile has been updated successfully.', 'armember-membership' ).'"</li>
-											<li>view_profile="true"</li>
-											<li>view_profile_link="'. esc_html__( 'View Profile', 'armember-membership' ).'"</li>
-											<li>social_fields="facebook,twitter,linkedin"</li>
-											<li><small><i>'. esc_html__( 'In social_fields, pass coma seperated social networks name (facebook, twitter,linkedin, vk, instagram,  pinterest,youtube, dribbble, delicious, tumblr, vine).', 'armember-membership' ).'</i></small></li>
-										</ul>';?>
-										<div class="arm_tooltip armhelptip arm_margin_top_10" title="<?php echo esc_html($additional_profile_title);?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#617191" stroke-width="1.5"/><path d="M12 17V11" stroke="#617191" stroke-width="1.5" stroke-linecap="round"/><path d="M12 7C12.5523 7 13 7.44772 13 8C13 8.55228 12.5523 9 12 9C11.4477 9 11 8.55228 11 8C11 7.44772 11.4477 7 12 7Z" fill="#617191"/></svg></div>
-									</div>
-								</div>
-							<?php }?>
 							<div class="divTableRow member_row_member_logout arm_form_additional_shortcodes">
 								<div class="divTableCell arm_padding_left_24 arm_padding_right_0">
 									<?php esc_html_e( 'Logout', 'armember-membership' ); ?>
@@ -324,13 +294,13 @@ echo $arm_loader; //phpcs:ignore ?></div>
 				</td>
 				<td class="popup_content_text">
 					<div class="arm_message arm_error_message arm_add_new_form_error">
-						<div class="arm_message_text"><?php esc_html_e( 'There is a error while adding form, Please try again.', 'armember-membership' ); ?></div>
+						<div class="arm_message_text"><?php esc_html_e( 'Failed to add the form. Please try again.', 'armember-membership' ); ?></div>
 					</div>
 					<div class="arm_registration_popup_inner_content_wrapper arm_position_relative" style="min-height: 400px;">
 					<table class="arm_table_label_on_top arm_padding_top_0">
 						<tr>
 							<th class="arm_padding_left_10 arm_padding_top_0 arm_margin_top_12 arm_margin_bottom_12"><label class="arm_font_size_16 "><?php esc_html_e( 'Form Name', 'armember-membership' ); ?><span class="required_star">*</span></label></th>
-							<td class="arm_padding_right_0 arm_padding_top_0"><input type="text" id="unique_form_name" name="arm_new_form[arm_form_label]" value="" required data-msg-required="<?php esc_html_e( 'Form name can not be left blank.', 'armember-membership' ); ?>" class="arm_width_422"></td>
+							<td class="arm_padding_right_0 arm_padding_top_0"><input type="text" id="unique_form_name" name="arm_new_form[arm_form_label]" value="" required data-msg-required="<?php esc_html_e( 'Form name cannot be left blank.', 'armember-membership' ); ?>" class="arm_width_422"></td>
 						</tr>
 						<tr>
 							<th class="arm_padding_top_20 arm_padding_left_10"><label  class="arm_font_size_16"><?php esc_html_e( 'Form Fields', 'armember-membership' ); ?></label></th>
@@ -440,7 +410,7 @@ echo apply_filters('arm_member_form_add_edit_popup',$arm_member_add_edit_form_po
 ?>
 
 <script type="text/javascript">
-<?php if ( isset( $_REQUEST['setup'] ) && $_REQUEST['setup'] == 'true' ) : //phpcs:ignore?>
+<?php if ( isset( $_REQUEST['setup'] ) && $_REQUEST['setup'] == 'true' ) : //phpcs:ignore ?>
 jQuery(window).on("load", function(){
 	jQuery('.arm_add_new_form_btn').trigger('click');
 });

@@ -1,4 +1,5 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_manage_communication')) {
 
@@ -8,7 +9,6 @@ if (!class_exists('ARM_manage_communication')) {
             global $wpdb, $ARMember, $arm_slugs;
             add_action('wp_ajax_arm_message_operation', array($this, 'arm_message_operation'));
             add_action('wp_ajax_arm_delete_single_communication', array($this, 'arm_delete_single_communication'));
-            add_action('wp_ajax_arm_delete_bulk_communication', array($this, 'arm_delete_bulk_communication'));
             add_action('arm_user_plan_status_action_failed_payment', array($this, 'arm_user_plan_status_action_mail'), 10, 2);
             add_action('arm_user_plan_status_action_cancel_payment', array($this, 'arm_user_plan_status_action_mail'), 10, 2);
             add_action('arm_user_plan_status_action_eot', array($this, 'arm_user_plan_status_action_mail'), 10, 2);
@@ -48,8 +48,8 @@ if (!class_exists('ARM_manage_communication')) {
             $msg_admin_message = isset($posted_data['arm_admin_message_content']) ? $posted_data['arm_admin_message_content'] : '';
            // if ($msg_type != 'before_expire') {
                 $where = '';
-                if ($op_type == 'edit' && !empty($_REQUEST['edit_id']) && $_REQUEST['edit_id'] != 0) {
-                    $where = $wpdb->prepare(" AND `arm_message_id` != %d",intval($_REQUEST['edit_id']));
+                if ($op_type == 'edit' && !empty($_REQUEST['edit_id']) && $_REQUEST['edit_id'] != 0) { //phpcs:ignore
+                    $where = $wpdb->prepare(" AND `arm_message_id` != %d",intval($_REQUEST['edit_id'])); //phpcs:ignore
                 }
                 $where .= $wpdb->prepare(" AND `arm_message_period_unit` = %d AND `arm_message_period_type` = %s",$msg_per_unit,$msg_per_type);
                 $check_res = $wpdb->get_results( $wpdb->prepare("SELECT `arm_message_subscription` FROM `" . $ARMember->tbl_arm_auto_message . "` WHERE `arm_message_type`=%s AND `arm_message_status`=%d " . $where . " ",$msg_type,1) ); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
@@ -101,10 +101,10 @@ if (!class_exists('ARM_manage_communication')) {
 
             $message_values = apply_filters('arm_automated_email_template_save_external',$message_values,$_POST);//phpcs:ignore
 
-            $mid = !empty($_REQUEST['edit_id']) ? intval($_REQUEST['edit_id']) : 0;
+            $mid = !empty($_REQUEST['edit_id']) ? intval($_REQUEST['edit_id']) : 0; //phpcs:ignore
             if ($op_type == 'add' && empty($mid)) {
                 if (!in_array(1, $check_status)) {
-                    $email_added = $wpdb->insert($ARMember->tbl_arm_auto_message, $message_values);
+                    $email_added = $wpdb->insert($ARMember->tbl_arm_auto_message, $message_values); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
                     $mid = $wpdb->insert_id;
                     $message_values['id'] = $mid;
                     if ($email_added) {
@@ -122,7 +122,7 @@ if (!class_exists('ARM_manage_communication')) {
             } else {
                 if (!in_array(1, $check_status)) {
                     $where = array('arm_message_id' => $mid);
-                    $up_message = $wpdb->update($ARMember->tbl_arm_auto_message, $message_values, $where); 
+                    $up_message = $wpdb->update($ARMember->tbl_arm_auto_message, $message_values, $where);  //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
                     $message = esc_html__('Message Updated Successfully', 'ARMember');
                     $status = 'success';
                     $message_values['id'] = $mid;
@@ -232,7 +232,7 @@ if (!class_exists('ARM_manage_communication')) {
                 $msg_sub_lbl = esc_html__('All Membership plans','ARMember');
             }
             $arm_message_response_html = '';
-            if(empty($_REQUEST['edit_id'])){
+            if(empty($_REQUEST['edit_id'])){ //phpcs:ignore
                 $arm_message_response_html = '<div class="divTableRow arm_message_tr_'.$mid.' member_row_'.$mid.' arm_email_template_table" onmouseover="arm_datatable_row_hover(\'member_row_'.$mid.'\',\'hovered\')" onmouseleave="arm_datatable_row_hover(\'member_row_'.$mid.'\');" bis_skin_checked="1">';    
             }
             $is_email_checked = '';
@@ -248,9 +248,9 @@ if (!class_exists('ARM_manage_communication')) {
                     <label class="armswitch_label" for="arm_communication_status_input_'.$mid.'"></label>
                     <span class="arm_status_loader_img arm_right_30"></span>
                 </div></div>
-                <div class="divTableCell" bis_skin_checked="1">'.$msg_subject.'</div>
-                <div class="divTableCell" bis_skin_checked="1">'.$msg_sub_lbl.'</div>
-                <div class="divTableCell" bis_skin_checked="1">'.$msge_type.'</div>
+                <div class="divTableCell" bis_skin_checked="1">'. wp_unslash($msg_subject) .'</div>
+                <div class="divTableCell" bis_skin_checked="1">'. wp_unslash($msg_sub_lbl) .'</div>
+                <div class="divTableCell" bis_skin_checked="1">'. wp_unslash($msge_type) .'</div>
                 <div class="divTableCell arm_grid_action_wrapper hidden_section" bis_skin_checked="1" style="display: none;">
                     <div class="arm_grid_action_wrapper" bis_skin_checked="1">
                         <div class="arm_grid_action_btn_container" bis_skin_checked="1">
@@ -261,13 +261,13 @@ if (!class_exists('ARM_manage_communication')) {
                         </div>
                     </div>
                 </div>';
-            if(empty($_REQUEST['edit_id'])){
-                $arm_message_response_html .= '</div>';    
+            if(empty($_REQUEST['edit_id'])){ //phpcs:ignore
+                $arm_message_response_html .= '</div>';
             }
 
             $response = array('status' => $status, 'message' => $message,'response_html' => $arm_message_response_html);
             
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -279,10 +279,10 @@ if (!class_exists('ARM_manage_communication')) {
                 $message_id = intval($_POST['arm_message_id']);//phpcs:ignore
                 $msg_status = (!empty($_POST['arm_message_status'])) ? intval($_POST['arm_message_status']) : 0;//phpcs:ignore
                 $message_values = array('arm_message_status' => $msg_status);
-                $update_temp = $wpdb->update($ARMember->tbl_arm_auto_message, $message_values, array('arm_message_id' => $message_id));
+                $update_temp = $wpdb->update($ARMember->tbl_arm_auto_message, $message_values, array('arm_message_id' => $message_id)); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
                 $response = array('type' => 'success', 'msg' => esc_html__('Message Updated Successfully.', 'ARMember'));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
@@ -298,7 +298,7 @@ if (!class_exists('ARM_manage_communication')) {
                     if (!current_user_can('arm_manage_communication')) {
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                     } else {
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_auto_message, array('arm_message_id' => $id));
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_auto_message, array('arm_message_id' => $id)); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table name
                         if ($res_var) {
                             $message = esc_html__('Message has been deleted successfully.', 'ARMember');
                         }
@@ -306,46 +306,7 @@ if (!class_exists('ARM_manage_communication')) {
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
-            exit;
-        }
-
-        function arm_delete_bulk_communication() {
-            if (!isset($_POST)) {//phpcs:ignore
-                return;
-            }
-            global $wp, $wpdb, $current_user, $arm_errors, $ARMember, $arm_members_class, $arm_member_forms, $arm_global_settings, $arm_capabilities_global;
-            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $bulkaction = $arm_global_settings->get_param('action1');
-            if ($bulkaction == -1) {
-                $bulkaction = $arm_global_settings->get_param('action2');
-            }
-            $ids = $arm_global_settings->get_param('item-action', '');
-            if (empty($ids)) {
-                $errors[] = esc_html__('Please select one or more records.', 'ARMember');
-            } else {
-                if (!current_user_can('arm_manage_communication')) {
-                    $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
-                } else {
-                    if (!is_array($ids)) {
-                        $ids = explode(',', $ids);
-                    }
-                    if (is_array($ids)) {
-                        if ($bulkaction == 'delete_communication') {
-                            foreach ($ids as $msg_id) {
-                                $res_var = $wpdb->delete($ARMember->tbl_arm_auto_message, array('arm_message_id' => $msg_id));
-                            }
-                            if ($res_var) {
-                                $message = esc_html__('Message(s) has been deleted successfully.', 'ARMember');
-                            }
-                        } else {
-                            $errors[] = esc_html__('Please select valid action.', 'ARMember');
-                        }
-                    }
-                }
-            }
-            $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
@@ -359,7 +320,7 @@ if (!class_exists('ARM_manage_communication')) {
                 
                 
                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
+                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$plan_id, true);
                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                 $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
                
@@ -431,10 +392,10 @@ if (!class_exists('ARM_manage_communication')) {
                     $alreadysentmsgs[$now] = $notification_type;
                     if($arm_pro_ration_feature->isProRationFeature)
                     {
-                        $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                        $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                     }
                     $planData['arm_sent_msgs'] = $alreadysentmsgs;
-                    update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
+                    arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
                 }
                 return $notification;
             }
@@ -484,7 +445,7 @@ if (!class_exists('ARM_manage_communication')) {
                             $wp_hasher = new PasswordHash(8, true);
                         }
                         $hashed = $wp_hasher->HashPassword($key);
-                        $key_saved = $wpdb->update($wpdb->users, array('user_activation_key' => $hashed), array('user_login' => $user_login));
+                        $key_saved = $wpdb->update($wpdb->users, array('user_activation_key' => $hashed), array('user_login' => $user_login)); //phpcs:ignore --Reason $wpdb->users is a table name
                         if (false === $key_saved) {
                             $key = '';
                         }
@@ -541,18 +502,18 @@ if (!class_exists('ARM_manage_communication')) {
             global $wpdb, $ARMember, $arm_slugs, $arm_subscription_plans, $arm_global_settings, $arm_payment_gateways, $wp_hasher, $arm_email_settings,$arm_subscription_class;
             if (!empty($content) && !empty($user_id)) {
                 $date_format = $arm_global_settings->arm_get_wp_date_format();
-                $currency = $arm_payment_gateways->arm_get_global_currency();
                 $user_plan = (!empty($user_plan) && $user_plan != 0) ? $user_plan : 0;
                 $plan_name = $arm_subscription_plans->arm_get_plan_name_by_id($user_plan);
        
                 $defaultPlanData = $arm_subscription_plans->arm_default_plan_array();
-                $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_'.$user_plan, true); 
+                $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_'.$user_plan, true); 
                 $userPlanDatameta = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                 $planData = shortcode_atts($defaultPlanData, $userPlanDatameta);
 
                 $arm_plan_detail = $planData['arm_current_plan_detail'];
                 $using_gateway = $planData['arm_user_gateway'];
                 $arm_plan_description = !empty($arm_plan_detail['arm_subscription_plan_description']) ? $arm_plan_detail['arm_subscription_plan_description'] : '';
+                $arm_user_payment_cycle = 0;
                 if( isset( $arm_plan_detail['arm_subscription_plan_type'] ) && $arm_plan_detail['arm_subscription_plan_type'] == 'recurring' )
                 {
                     $arm_user_plan_info = new ARM_Plan(0);
@@ -563,6 +524,8 @@ if (!class_exists('ARM_manage_communication')) {
                 } else {
                     $plan_amount = isset( $arm_plan_detail['arm_subscription_plan_amount'] ) ? $arm_plan_detail['arm_subscription_plan_amount'] : 0;
                 }
+
+                $plan_amount = apply_filters('arm_modify_email_notification_main_amount_outside', $plan_amount,$user_plan,$user_id,$arm_user_payment_cycle); //phpcs:ignore
 
                 $u_payable_amount = 0;
                 $u_tax_percentage = '-';
@@ -613,6 +576,9 @@ if (!class_exists('ARM_manage_communication')) {
                 $networ_name = get_site_option('site_name');
                 $networ_url = get_site_option('siteurl');
 
+                $currency = $arm_payment_gateways->arm_get_global_currency();
+                $currency = apply_filters('arm_modify_currency_for_payment_gateway', $currency,$u_email,$user_plan); //phpcs:ignore
+
                
                 if ($key != '' && !empty($key)) {
 
@@ -656,7 +622,7 @@ if (!class_exists('ARM_manage_communication')) {
                     $u_transaction_id = $log_detail->arm_transaction_id;
                     $u_payable_amount = $log_detail->arm_amount;
 
-                    $extravars = maybe_unserialize($log_detail->arm_extra_vars);
+                    $extravars = arm_maybe_unserialize($log_detail->arm_extra_vars);
                     if (!empty($log_detail->arm_coupon_discount) && $log_detail->arm_coupon_discount > 0) {
 
 
@@ -685,7 +651,7 @@ if (!class_exists('ARM_manage_communication')) {
                     }
 
 
-                    if (!empty($log_detail->arm_is_trial) && $log_detail->arm_is_trial == 1) {
+                    if (!empty($extravars['trial']) && is_array($extravars['trial']) && isset($extravars['trial']['amount'])) {
                         $u_trial_amount= isset($extravars['trial']['amount']) ? $extravars['trial']['amount'] : 0;
 
                     }
@@ -701,7 +667,7 @@ if (!class_exists('ARM_manage_communication')) {
                 $admin_email = (!empty($all_email_settings['arm_email_admin_email'])) ? $all_email_settings['arm_email_admin_email'] : get_option('admin_email');
                 
 
-                $activation_key = get_user_meta($user_id, 'arm_user_activation_key', true);
+                $activation_key = arm_get_user_meta($user_id, 'arm_user_activation_key', true);
                 $login_page_id = isset($arm_global_settings->global_settings['login_page_id']) ? $arm_global_settings->global_settings['login_page_id'] : 0;
                 
                 $login_url = $arm_global_settings->arm_get_permalink('', $login_page_id);
@@ -711,7 +677,7 @@ if (!class_exists('ARM_manage_communication')) {
                 $u_payment_gateway = '-';
                 $planObj = "";
                 if (!empty($arm_plan_detail)) {
-                    $plan_detail = maybe_unserialize($arm_plan_detail);
+                    $plan_detail = arm_maybe_unserialize($arm_plan_detail);
                     if (!empty($plan_detail)) {
                         $planObj = new ARM_Plan(0);
                         $planObj->init((object) $plan_detail);
@@ -874,7 +840,7 @@ if (!class_exists('ARM_manage_communication')) {
                             $unit = 0;
                             for($i=1; $i<=$period_unit; $i++) {
                                 $new_date = strtotime("+$i Months", $now);
-                                $date = date_create(date("Y-m-d",$new_date));
+                                $date = date_create(date("Y-m-d",$new_date)); //phpcs:ignore
                                 $unit += date_format($date,"t");
                             }
                             $notifications[$key]->arm_message_period_unit = $unit;
@@ -886,8 +852,8 @@ if (!class_exists('ARM_manage_communication')) {
                             //$endtime = strtotime("+$period_unit Years", $now);
                             $unit = 0;
                             $new_date = strtotime("+$period_unit Years", $now);
-                            $date1 = date_create(date("Y-m-d",$now));
-                            $date2 = date_create(date("Y-m-d",$new_date));
+                            $date1 = date_create(date("Y-m-d",$now)); //phpcs:ignore
+                            $date2 = date_create(date("Y-m-d",$new_date)); //phpcs:ignore
                             $unit = (abs(date_diff($date1,$date2)->days)) ? abs(date_diff($date1,$date2)->days): 0;
                             $notifications[$key]->arm_message_period_unit = $unit;
                             $notifications[$key]->arm_message_period_type = "day";
@@ -919,9 +885,9 @@ if (!class_exists('ARM_manage_communication')) {
             global $wpdb, $ARMember, $arm_slugs, $arm_members_class, $arm_global_settings, $arm_email_settings, $arm_manage_coupons, $arm_manage_communication, $arm_capabilities_global;
             $return = array('status' => 'error');
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_email_notifications'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            if (isset($_REQUEST['action']) && isset($_REQUEST['message_id']) && $_REQUEST['message_id'] != '') {
+            if (isset($_REQUEST['action']) && isset($_REQUEST['message_id']) && $_REQUEST['message_id'] != '') { //phpcs:ignore --Reason:Verifying nonce
                 $form_id = 'arm_edit_message_wrapper_frm';
-                $mid = intval($_REQUEST['message_id']);
+                $mid = intval($_REQUEST['message_id']); //phpcs:ignore --Reason:Verifying nonce
                 $result = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_auto_message . "` WHERE `arm_message_id`= %d ",$mid) ); //phpcs:ignore --Reason $ARMember->tbl_arm_auto_message is a table 
                 $msg_per_subscription = $result->arm_message_subscription;
                 $c_subs = @explode(',', $msg_per_subscription);
@@ -1007,7 +973,7 @@ if (!class_exists('ARM_manage_communication')) {
 
                 $return = array(
                     'status' => 'success',
-                    'id' => intval($_REQUEST['message_id']),
+                    'id' => intval($_REQUEST['message_id']), //phpcs:ignore --Reason:Verifying nonce
                     'popup_heading' => $msge_type,
                     'arm_message_type' => $result->arm_message_type,
                     'arm_message_period_unit' => $result->arm_message_period_unit,
@@ -1022,7 +988,7 @@ if (!class_exists('ARM_manage_communication')) {
                 );
                 $return = apply_filters('arm_automated_email_attachment_file_outside',$return);
             }
-            echo arm_pattern_json_encode($return);
+            echo arm_pattern_json_encode($return); //phpcs:ignore
             exit;
         }
 

@@ -1,4 +1,6 @@
-<?php
+<?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 if (!class_exists('ARM_manage_coupons'))
 {
     class ARM_manage_coupons
@@ -21,6 +23,7 @@ if (!class_exists('ARM_manage_coupons'))
 
             //Load coupon data with ajax
             add_action('wp_ajax_arm_get_coupon_data', array($this, 'arm_load_coupon_data'));
+            add_action('wp_ajax_get_coupon_expand_grid', array($this, 'arm_get_coupon_expand_grid_func'));
 
             add_action( 'wp_ajax_arm_get_paid_post_item_coupon_options', array( $this, 'arm_get_paid_post_item_coupon_options' ) );
             add_action('wp_ajax_arm_edit_coupon_detail',array($this,'arm_edit_coupon_detail_func'));
@@ -36,7 +39,7 @@ if (!class_exists('ARM_manage_coupons'))
 
             $arm_common_date_format = $arm_global_settings->arm_check_common_date_format(get_option('date_format'));
 
-            $cid = intval($_REQUEST['id']);
+            $cid = intval($_REQUEST['id']); //phpcs:ignore
             $result = $wpdb->get_row( $wpdb->prepare("SELECT * FROM `" . $ARMember->tbl_arm_coupons . "` WHERE `arm_coupon_id`=%d",$cid) ); //phpcs:ignore --Reason $ARMember->tbl_arm_coupons is a table name
             $c_data=$result;
             $response['c_page_title'] = esc_html__('Edit Coupon','ARMember'); 
@@ -45,8 +48,8 @@ if (!class_exists('ARM_manage_coupons'))
             $response['c_discount'] = $result->arm_coupon_discount;
             $response['c_type'] = $result->arm_coupon_discount_type;
             $response['c_coupon_on_each_subscriptions'] = isset($result->arm_coupon_on_each_subscriptions) ? $result->arm_coupon_on_each_subscriptions : 0;
-            $response['c_sdate'] = !empty($result->arm_coupon_start_date) ? date($arm_common_date_format, strtotime($result->arm_coupon_start_date)) : '';
-            $response['c_edate'] = !empty($result->arm_coupon_expire_date) ? date($arm_common_date_format, strtotime($result->arm_coupon_expire_date)) : '';
+            $response['c_sdate'] = !empty($result->arm_coupon_start_date) ? date($arm_common_date_format, strtotime($result->arm_coupon_start_date)) : ''; //phpcs:ignore
+            $response['c_edate'] = !empty($result->arm_coupon_expire_date) ? date($arm_common_date_format, strtotime($result->arm_coupon_expire_date)) : ''; //phpcs:ignore
             $c_subs = $result->arm_coupon_subscription;
             $response['c_subs'] = @explode(',', $c_subs);
             $c_paid_posts = !empty($result->arm_coupon_paid_posts) ? $result->arm_coupon_paid_posts : array();
@@ -64,7 +67,7 @@ if (!class_exists('ARM_manage_coupons'))
                 }
                 $response['c_paid_posts'] = $arm_coupon_form_html;
             }
-            $arm_coupon_label = !empty($result->arm_coupon_label) ? stripslashes($result->arm_coupon_label) : '';
+            $arm_coupon_label = !empty($result->arm_coupon_label) ? wp_unslash($result->arm_coupon_label) : '';
             $response['c_allowed_uses'] = $result->arm_coupon_allowed_uses;
             $response['c_label']= $arm_coupon_label;
             $response['coupon_status'] = $result->arm_coupon_status;
@@ -74,7 +77,7 @@ if (!class_exists('ARM_manage_coupons'))
             $response['period_type'] = (!empty($result->arm_coupon_period_type)) ? $result->arm_coupon_period_type : 'daterange';
             $response['arm_coupon_type'] = isset($result->arm_coupon_type) ? $result->arm_coupon_type : 1;
             $response['edit_mode'] = true;
-            $response['today'] = date('Y-m-d H:i:s');
+            $response['today'] = current_time('mysql'); //phpcs:ignore
             $response['action'] = 'edit_coupon';
             if ($response['today']  > $response['c_sdate']) {
                 $response['sdate_status'] = $readonly;
@@ -82,10 +85,133 @@ if (!class_exists('ARM_manage_coupons'))
                 $response['sdate_status'] = '';
             }
 
-            echo arm_pattern_json_encode($response);
+            $response = apply_filters( 'arm_before_admin_display_coupon', $response );
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
 
+        function arm_get_coupon_expand_grid_func(){
+            global $wpdb, $ARMember, $arm_global_settings, $arm_payment_gateways, $arm_subscription_plans, $arm_capabilities_global;
+
+            $coupon_id = intval($_POST['coupon_id']); //phpcs:ignore
+            $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_coupons'], 1, 1);
+
+            $grid_columns = array();
+            if ( ! empty( $_REQUEST['exclude_headers'] ) ) {  //phpcs:ignore
+                $keys   = explode( ',', sanitize_text_field( $_REQUEST['exclude_headers'] ) ); //phpcs:ignore
+                $labels = explode( '|~|ARM|~|', sanitize_text_field( $_REQUEST['header_label'] ) ); //phpcs:ignore
+                $grid_columns = array_combine( $keys, $labels );
+            }
+
+
+            $date_format = $arm_global_settings->arm_get_wp_date_format();
+
+            $coupon = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ARMember->tbl_arm_coupons} WHERE arm_coupon_id = %d", $coupon_id ) ); //phpcs:ignore --Reason $ARMember->tbl_arm_coupons is a table name
+
+            if(!empty($coupon)){
+                $global_currency = $arm_payment_gateways->arm_get_global_currency();
+
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Coupon details','ARMember').'</div>';
+                $return .= '<table class="form-table">';
+
+                foreach($grid_columns as $mkey => $mlabel){
+                    $meta_val = '';
+
+                    if($mkey == 'arm_coupon_label'){
+                        $meta_val = wp_unslash($coupon->arm_coupon_label);
+                    }
+                    else if($mkey == 'arm_coupon_code'){
+                        $meta_val = wp_unslash($coupon->arm_coupon_code);
+                    }
+                    else if($mkey == 'arm_coupon_discount'){
+                        $meta_val = $arm_payment_gateways->arm_amount_set_separator(
+                            $global_currency,
+                            $coupon->arm_coupon_discount
+                        ) . (($coupon->arm_coupon_discount_type != 'percentage') ? ' '.$global_currency : '%');
+                    }
+                    else if($mkey == 'arm_coupon_start_date'){
+                        $meta_val = date_i18n($date_format, strtotime($coupon->arm_coupon_start_date));
+                    }
+                  else if ($mkey == 'arm_parent_user') {
+                        $filter_data = '';
+                        $filter_data = apply_filters('arm_add_new_coupon_field_body', $filter_data, $coupon);
+                        if (!empty($filter_data)) {
+                            $meta_val = $filter_data;
+                        } else {
+                            $meta_val = '-';
+                        }
+                    }
+
+                    else if($mkey == 'arm_coupon_expire_date'){
+                        if($coupon->arm_coupon_period_type == 'daterange'){
+                            $meta_val = date_i18n($date_format, strtotime($coupon->arm_coupon_expire_date));
+                        } else {
+                            $meta_val = esc_html__('Unlimited','ARMember');
+                        }
+                    }
+                    else if($mkey == 'arm_coupon_used'){
+
+                         $used_coupon_cnt = $coupon->arm_coupon_used;
+                        if($coupon->arm_coupon_used > 0) 
+                        {
+                            $used_coupon_cnt = '<a class="arm_coupon_members_list_detail" href="javascript:void(0);" data-list_id="'.esc_attr($coupon_id).'">'.$coupon->arm_coupon_used.'</a>';
+                            $nonce = wp_create_nonce('arm_wp_nonce');
+                            $used_coupon_cnt .='<input type="hidden" name="arm_wp_nonce" value="'.esc_attr( $nonce ).'">';
+                        }
+                        $meta_val = $used_coupon_cnt;
+                    }
+                    else if($mkey == 'arm_coupon_allowed_users'){
+                        $meta_val = ($coupon->arm_coupon_allowed_uses == 0)
+                            ? esc_html__('Unlimited','ARMember')
+                            : intval($coupon->arm_coupon_allowed_uses);
+                    }
+                    else if($mkey == 'arm_coupon_subscription'){
+                        $subs_plan_title = '';
+                        $arm_coupon_type = isset($coupon->arm_coupon_type) ? $coupon->arm_coupon_type : 1;
+                        $arm_coupon_subscription_plans = !empty($coupon->arm_coupon_subscription) ? explode(',', $coupon->arm_coupon_subscription) : array();
+                        $arm_coupon_paid_posts = !empty($coupon->arm_coupon_paid_posts) ? explode(',', $coupon->arm_coupon_paid_posts) : array();
+
+                        if($arm_coupon_type == 1){
+                            if(!empty($arm_coupon_subscription_plans)){
+                                $subs_plan_title = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_subscription_plans, 1);
+                            } else {
+                                $subs_plan_title = esc_html__('All Membership Plans','ARMember');
+                            }
+                        }
+                        else if($arm_coupon_type == 2){
+                            if(!empty($arm_coupon_paid_posts)){
+                                $subs_plan_title = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_paid_posts, 0);
+                            } else {
+                                $subs_plan_title = esc_html__('All Paid Posts','ARMember');
+                            }
+                        }
+                        else{
+                            $subs_plan_title = esc_html__('All Membership Plans and Paid Posts','ARMember');
+                        }
+
+                        $meta_val = (!empty($subs_plan_title)) ? wp_unslash($subs_plan_title) : '--';
+                    }
+
+                    $return .= '<tr class="form-field arm_detail_expand_container_child_row">
+                        <th class="arm-form-table-label">'.$mlabel.'</th>
+                        <td class="arm-form-table-content">'.$meta_val.'</td>
+                    </tr>';
+                }
+
+                $return .= '</table></div></div></div>';
+            } else {
+                $return  = '<div class="arm_child_row_div"><div class="arm_child_user_data_section">';
+                $return .= '<div class="arm_view_member_left_box arm_no_border arm_margin_top_0">';
+                $return .= '<div class="arm_view_member_sub_title arm_padding_0 arm_margin_bottom_24">'.esc_html__('Coupon details','ARMember').'</div>';
+                $return .= '<div>'.esc_html__('Coupon details not found','ARMember').'</div>';
+                $return .= '</div></div></div>';
+            }
+
+            echo $return; //phpcs:ignore
+            die;
+        }
 
         function arm_load_coupon_data()
         {
@@ -130,7 +256,7 @@ if (!class_exists('ARM_manage_coupons'))
             $grid_data = array();
             $ai = 0;
 
-
+	    $return = 0;
             if( !empty( $get_coupons ))
             {
                 $current_timestamp = current_time('timestamp');
@@ -144,16 +270,18 @@ if (!class_exists('ARM_manage_coupons'))
                     $edit_link = admin_url('admin.php?page='.$arm_slugs->coupon_management.'&action=edit_coupon&coupon_eid='.$couponID);
 
                     $global_currency = $arm_payment_gateways->arm_get_global_currency();
+                     $grid_data[$ai][] = "<div class='arm_show_coupons arm_max_width_40 arm_expand_arrow_icon' id='arm_show_coupons_" . esc_attr($couponID) . "' data-id='" . esc_attr($couponID) . "'><svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 20 20' fill='none'><path d='M6 8L10 12L14 8' stroke='#BAC2D1' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/></svg></div>";   
+					$return .= '<tr class="arm_child_transaction_row">';
                     $grid_data[$ai][] = '<tr class="arm_coupons_tr_'.esc_attr($couponID).' row_'.esc_attr($couponID).'">
                     <td class="dt-center"><input class="chkstanard arm_bulk_select_single" type="checkbox" value="'.esc_attr($couponID).'" name="item-action[]"></td>';
 
                     $switchChecked = ($coupon_val->arm_coupon_status == '1') ? 'checked="checked"' : '';
                     $grid_data[$ai][] = '<td class="center"><div class="armswitch"><input type="checkbox" class="armswitch_input arm_coupon_status_action" id="arm_coupon_status_input_'.esc_attr($couponID).'" value="1" data-item_id="'.esc_attr($couponID).'" '.$switchChecked.'><label class="armswitch_label" for="arm_coupon_status_input_'.esc_attr($couponID).'"></label><span class="arm_status_loader_img"></span></div></td>';
-                    $arm_coupon_label = !empty($coupon_val->arm_coupon_label) ? stripslashes($coupon_val->arm_coupon_label) : '';
+                    $arm_coupon_label = !empty($coupon_val->arm_coupon_label) ? wp_unslash($coupon_val->arm_coupon_label) : '';
 
                     $grid_data[$ai][] = '<td>'.$arm_coupon_label.'</td>';
 
-                    $grid_data[$ai][] = '<td><a href="javascript:void(0)" class="arm_edit_coupon_data_btn" data-coupon_id="'.$couponID.'">'.stripslashes($coupon_val->arm_coupon_code).'</a></td>';
+                    $grid_data[$ai][] = '<td><a href="javascript:void(0)" class="arm_edit_coupon_data_btn" data-coupon_id="'.$couponID.'">'.wp_unslash($coupon_val->arm_coupon_code).'</a></td>';
 
                     $grid_data[$ai][] = '<td class="center">'.$arm_payment_gateways->arm_amount_set_separator($global_currency, $coupon_val->arm_coupon_discount) . (($coupon_val->arm_coupon_discount_type != 'percentage') ? " " .$global_currency : "%").'</td>';
 		    
@@ -188,7 +316,7 @@ if (!class_exists('ARM_manage_coupons'))
                         {
                             $exclude_paid_posts = 1;
                             $subs_plan_title = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_subscription_plans, $exclude_paid_posts);
-                            $subs_plan_title = (!empty($subs_plan_title)) ? stripslashes($subs_plan_title) : '--';
+                            $subs_plan_title = (!empty($subs_plan_title)) ? wp_unslash($subs_plan_title) : '--';
                         }
                         else{
                             $subs_plan_title = esc_html__('All Membership Plans', 'ARMember');
@@ -200,7 +328,7 @@ if (!class_exists('ARM_manage_coupons'))
                         {
                             $exclude_paid_posts = 0;
                             $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_paid_posts, $exclude_paid_posts);
-                            $subs_plan_title = (!empty($subs_plan_title_data)) ? stripslashes($subs_plan_title_data) : '';
+                            $subs_plan_title = (!empty($subs_plan_title_data)) ? wp_unslash($subs_plan_title_data) : '';
                         }
                         else
                         {
@@ -217,7 +345,7 @@ if (!class_exists('ARM_manage_coupons'))
                         {
                             $exclude_paid_posts = 1;
                             $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_subscription_plans, $exclude_paid_posts);
-                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? stripslashes($subs_plan_title_data) : '';
+                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? wp_unslash($subs_plan_title_data) : '';
                             
                             $subs_plan_title .= "<br>";
                             $subs_plan_title .= esc_html__('All Paid Posts', 'ARMember');
@@ -228,21 +356,19 @@ if (!class_exists('ARM_manage_coupons'))
                             $subs_plan_title .= "<br>";
                             $exclude_paid_posts = 0;
                             $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_paid_posts, $exclude_paid_posts);
-                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? stripslashes($subs_plan_title_data) : '--';
+                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? wp_unslash($subs_plan_title_data) : '--';
                         }
-			else if(!empty($arm_coupon_subscription_plans) && !empty($arm_coupon_paid_posts))
+                        else if(!empty($arm_coupon_subscription_plans) && !empty($arm_coupon_paid_posts))
                         {
                             $exclude_paid_posts = !empty($exclude_paid_posts) ? $exclude_paid_posts : 0;
-                            $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_subscription_plans, $exclude_paid_posts);
-                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? stripslashes($subs_plan_title_data) : '';
+                            $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids    ($arm_coupon_subscription_plans, $exclude_paid_posts);
+                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? wp_unslash($subs_plan_title_data) : '';
                             $subs_plan_title .= "<br>";
                             $exclude_paid_posts = 0;
                             $subs_plan_title_data = $arm_subscription_plans->arm_get_comma_plan_names_by_ids($arm_coupon_paid_posts, $exclude_paid_posts);
-                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? stripslashes($subs_plan_title_data) : '';
+                            $subs_plan_title .= (!empty($subs_plan_title_data)) ? wp_unslash($subs_plan_title_data) : '';
                         }
                     }
-
-                    
 
                     $used_coupon_cnt = $coupon_val->arm_coupon_used;
                     if($coupon_val->arm_coupon_used > 0) 
@@ -272,7 +398,7 @@ if (!class_exists('ARM_manage_coupons'))
                 }
             }
 
-            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10);
+            $sEcho = isset($_REQUEST['sEcho']) ? intval($_REQUEST['sEcho']) : intval(10); //phpcs:ignore
             $after_filter = $total_coupons;
             if( $search_term ){
                 $after_filter = $ai;
@@ -298,7 +424,7 @@ if (!class_exists('ARM_manage_coupons'))
             $common_message = apply_filters('arm_modify_common_message_settings_externally', $common_message);
             $return = array(
                 'status' => 'error',
-                'message' => esc_html__('You can not redeem this coupon code right now.', 'ARMember'),
+                'message' => esc_html__('You cannot redeem this coupon code right now.', 'ARMember'),
                 'validity' => 'invalid_coupon',
                 'coupon_amt' => 0,
                 'total_amt' => 0,
@@ -315,14 +441,14 @@ if (!class_exists('ARM_manage_coupons'))
 
             $success_coupon = !empty($common_message['arm_success_coupon']) ? $common_message['arm_success_coupon'] : esc_html__('Coupon has been successfully applied', 'ARMember');
      
-            $gateway = (isset($_REQUEST['gateway']) && !empty($_REQUEST['gateway'])) ? sanitize_text_field($_REQUEST['gateway']) : '';
-            $payment_mode = (isset($_REQUEST['payment_mode']) && !empty($_REQUEST['payment_mode'])) ? sanitize_text_field($_REQUEST['payment_mode']) : '';
+            $gateway = (isset($_REQUEST['gateway']) && !empty($_REQUEST['gateway'])) ? sanitize_text_field($_REQUEST['gateway']) : ''; //phpcs:ignore
+            $payment_mode = (isset($_REQUEST['payment_mode']) && !empty($_REQUEST['payment_mode'])) ? sanitize_text_field($_REQUEST['payment_mode']) : ''; //phpcs:ignore
             if ($this->isCouponFeature) {
-                $reqCoupon = (isset($_REQUEST['coupon_code']) && !empty($_REQUEST['coupon_code'])) ? sanitize_text_field($_REQUEST['coupon_code']) : '';
-                $reqPlanID = (isset($_REQUEST['plan_id']) && !empty($_REQUEST['plan_id'])) ? intval($_REQUEST['plan_id']) : 0;
-                $reqSetupID = (isset($_REQUEST['setup_id']) && !empty($_REQUEST['setup_id'])) ? intval($_REQUEST['setup_id']) : 0;
-                $reqUserOldPlan = (isset($_REQUEST['user_old_plan']) && !empty($_REQUEST['user_old_plan'])) ? explode(",",sanitize_text_field($_REQUEST['user_old_plan'])) : 0;
-                $paymentCycle = (isset($_REQUEST['payment_cycle']) && !empty($_REQUEST['payment_cycle']))? intval($_REQUEST['payment_cycle']) : 0;
+                $reqCoupon = (isset($_REQUEST['coupon_code']) && !empty($_REQUEST['coupon_code'])) ? sanitize_text_field($_REQUEST['coupon_code']) : ''; //phpcs:ignore
+                $reqPlanID = (isset($_REQUEST['plan_id']) && !empty($_REQUEST['plan_id'])) ? intval($_REQUEST['plan_id']) : 0; //phpcs:ignore
+                $reqSetupID = (isset($_REQUEST['setup_id']) && !empty($_REQUEST['setup_id'])) ? intval($_REQUEST['setup_id']) : 0; //phpcs:ignore
+                $reqUserOldPlan = (isset($_REQUEST['user_old_plan']) && !empty($_REQUEST['user_old_plan'])) ? explode(",",sanitize_text_field($_REQUEST['user_old_plan'])) : 0; //phpcs:ignore
+                $paymentCycle = (isset($_REQUEST['payment_cycle']) && !empty($_REQUEST['payment_cycle']))? intval($_REQUEST['payment_cycle']) : 0; //phpcs:ignore
                 $coupon_code = (!empty($coupon_code)) ? $coupon_code : $reqCoupon;
                 $couponData = $this->arm_get_coupon($coupon_code);
                 $setupid = (!empty($setup_id)) ? $setup_id : $reqSetupID;
@@ -397,7 +523,6 @@ if (!class_exists('ARM_manage_coupons'))
                             else {
                                 $planAmt = str_replace(',','',$planObj->amount);
                             }
-                            $planAmt = apply_filters('arm_modify_plan_amount_for_coupon', $planAmt, $planObj, $paymentCycle,$gateway,$payment_mode );
                             
                             if ($planObj->has_trial_period() && (empty($arm_user_old_plan) || $arm_user_old_plan == 0)) {
                                 if ($allowOnTrial == '1') {
@@ -409,13 +534,15 @@ if (!class_exists('ARM_manage_coupons'))
                                 }
                             }
 
+                            $planAmt = apply_filters('arm_modify_plan_amount_for_coupon', $planAmt, $planObj, $paymentCycle,$gateway,$payment_mode );
+
                             if ((!empty($planAmt) && $planAmt != 0 && $arm_coupon_not_allowed_on_trial == 0) || (!empty($couponData['arm_coupon_on_each_subscriptions']) && $arm_coupon_not_allowed_on_trial == 0)) {
                                 do_action('arm_before_apply_coupon_code', $coupon_code, $planObj->ID);
                                 $couponAmt = $couponData['arm_coupon_discount'];
                                 if ($couponData['arm_coupon_discount_type'] == 'percentage') {
                                     $couponAmt = ($planAmt * $couponAmt) / 100;
                                 }
-                                $discount_amount = floatval(str_replace(',','',$planAmt));
+                                $discount_amount = floatval(str_replace(',','',$planAmt));                               
                                 if (!empty($couponAmt) && $couponAmt > 0) {
                                     if($couponAmt > $discount_amount){
                                         $couponAmt = $planAmt;
@@ -426,8 +553,8 @@ if (!class_exists('ARM_manage_coupons'))
                                 }
                                 
 				                //Group Membership addon Discount calculate if the selected child user not empty.
-                                if(!empty($_REQUEST['arm_selected_child_users'])){
-                                    $_REQUEST['armgm'] = sanitize_text_field($_REQUEST['arm_selected_child_users']);
+                                if(!empty($_REQUEST['arm_selected_child_users'])){ //phpcs:ignore
+                                    $_REQUEST['armgm'] = sanitize_text_field($_REQUEST['arm_selected_child_users']); //phpcs:ignore
                                 }
 
                                 $discount_amount = apply_filters('arm_modify_coupon_pricing', $discount_amount, $planObj, $planAmt, $couponAmt);
@@ -483,7 +610,7 @@ if (!class_exists('ARM_manage_coupons'))
                 $return = apply_filters('arm_change_coupon_code_outside_from_'.$gateway,$return,$payment_mode,$couponData,$planAmt,$planObj);
             }
 
-            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_apply_coupon_code') {
+            if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'arm_apply_coupon_code') { //phpcs:ignore
                 $ARMember->arm_check_user_cap('',0,1);
                 do_action('arm_restrict_specific_coupon_code', $coupon_code);
                 echo json_encode($return);
@@ -496,7 +623,7 @@ if (!class_exists('ARM_manage_coupons'))
         {
             global $wpdb, $ARMember, $arm_subscription_plans, $arm_global_settings;
             if ($this->isCouponFeature) {
-                $coupon_code = (!empty($_REQUEST['arm_coupon_code'])) ? sanitize_text_field($_REQUEST['arm_coupon_code']) : '';
+                $coupon_code = (!empty($_REQUEST['arm_coupon_code'])) ? sanitize_text_field($_REQUEST['arm_coupon_code']) : ''; //phpcs:ignore
                 $plan_id = (isset($plan_data['arm_subscription_plan_id'])) ? $plan_data['arm_subscription_plan_id'] : 0;
                 $check_coupon = $this->arm_apply_coupon_code($coupon_code, $plan_id);
                 $common_message = $arm_global_settings->common_message;
@@ -598,7 +725,7 @@ if (!class_exists('ARM_manage_coupons'))
                         $content .= '<div class="arm_coupon_submit_wrapper arm-df__form-group arm-df__form-group_submit" style="'.$coupon_submit_style.'">';
                             $content .= '<div class="arm-df__form-field">';
                                 $content .= '<div class="arm-df__form-field-wrap_submit arm-df__form-field-wrap arm-controls" id="arm_setup_coupon_button_container">';
-                                $content .= '<button type="button" class="arm_apply_coupon_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input '.$btn_style_class.'"><span class="arm_spinner">'.$arm_loader_img.'</span>' . esc_html(stripslashes($button_text)) . '</button>';
+                                $content .= '<button type="button" class="arm_apply_coupon_btn arm-df__form-control-submit-btn arm-df__form-group_button arm_material_input '.$btn_style_class.'"><span class="arm_spinner">'.$arm_loader_img.'</span>' . esc_html(wp_unslash($button_text)) . '</button>';
                                 $content .= '</div>';
                             $content .= '</div>';
                         $content .= '</div>';
@@ -619,7 +746,7 @@ if (!class_exists('ARM_manage_coupons'))
                 $temp_array = array();
                 foreach ($coupon_char as $char_set) {
                     for ($i = 0; $i < $char_set['count']; $i++) {
-                        $temp_array[] = $char_set['char'][rand(0, strlen($char_set['char']) - 1)];
+                        $temp_array[] = $char_set['char'][wp_rand(0, strlen($char_set['char']) - 1)];
                     }
                 }
                 shuffle($temp_array);
@@ -638,7 +765,7 @@ if (!class_exists('ARM_manage_coupons'))
                 $this->arm_generate_code();
             } else {
                 $response = array('arm_coupon_code' => $arm_code);
-                echo arm_pattern_json_encode($response);
+                echo arm_pattern_json_encode($response); //phpcs:ignore
             }
             die();
         }
@@ -646,10 +773,10 @@ if (!class_exists('ARM_manage_coupons'))
             global $wpdb, $ARMember, $arm_slugs, $arm_global_settings,$arm_capabilities_global;
             
 
-            if(isset($_REQUEST['arm_action']))
+            if(isset($_REQUEST['arm_action'])) //phpcs:ignore
             {
                 $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_coupons'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-                $coupon_data = $_POST;
+                $coupon_data = $_POST; //phpcs:ignore
             }
 
             $op_type = $coupon_data['op_type'];
@@ -660,8 +787,8 @@ if (!class_exists('ARM_manage_coupons'))
             $coupon_discount_type = (isset($coupon_data['arm_discount_type']) && !empty($coupon_data['arm_discount_type'])) ? sanitize_text_field($coupon_data['arm_discount_type']) : '';
             $coupon_label = (isset($coupon_data['arm_coupon_label']) && !empty($coupon_data['arm_coupon_label'])) ? sanitize_text_field($coupon_data['arm_coupon_label']) : '';
             $coupon_period_type = (isset($coupon_data['arm_coupon_period_type']) && !empty($coupon_data['arm_coupon_period_type'])) ? sanitize_text_field($coupon_data['arm_coupon_period_type']) : 'daterange';
-            $coupon_start = (isset($coupon_data['arm_coupon_start_date']) && !empty($coupon_data['arm_coupon_start_date'])) ? $coupon_data['arm_coupon_start_date'] : date('Y-m-d');
-            $coupon_expire = (isset($coupon_data['arm_coupon_expire_date']) && !empty($coupon_data['arm_coupon_expire_date'])) ? $coupon_data['arm_coupon_expire_date'] : date('Y-m-d');
+            $coupon_start = (isset($coupon_data['arm_coupon_start_date']) && !empty($coupon_data['arm_coupon_start_date'])) ? $coupon_data['arm_coupon_start_date'] : date('Y-m-d'); //phpcs:ignore
+            $coupon_expire = (isset($coupon_data['arm_coupon_expire_date']) && !empty($coupon_data['arm_coupon_expire_date'])) ? $coupon_data['arm_coupon_expire_date'] : date('Y-m-d'); //phpcs:ignore
             $coupon_status = (isset($coupon_data['arm_coupon_status']) && !empty($coupon_data['arm_coupon_status'])) ? intval($coupon_data['arm_coupon_status']) : 1;
             $coupon_allow_trial = (isset($coupon_data['arm_coupon_allow_trial']) && !empty($coupon_data['arm_coupon_allow_trial'])) ? intval($coupon_data['arm_coupon_allow_trial']) : 0;
             $coupon_subscription = (isset($coupon_data['arm_subscription_coupons']) && !empty($coupon_data['arm_subscription_coupons'])) ? $coupon_data['arm_subscription_coupons'] : array();                  
@@ -674,11 +801,11 @@ if (!class_exists('ARM_manage_coupons'))
             $paid_post_coupon_subscription = (!empty($paid_post_coupon_subscription)) ? @implode(',', $paid_post_coupon_subscription) : '';
             $coupon_allowed_uses = (!empty($coupon_data['arm_allowed_uses']) && is_numeric($coupon_data['arm_allowed_uses'])) ? $coupon_data['arm_allowed_uses'] : 0;
             $coupon_apply_to = (isset($coupon_data['arm_coupon_apply_to']) && !empty($coupon_data['arm_coupon_apply_to'])) ? $coupon_data['arm_coupon_apply_to'] : '';
-            $coupon_start_date = date('Y-m-d H:i:s', strtotime($coupon_start));
-            $coupon_expire_date = date('Y-m-d 23:59:59', strtotime($coupon_expire));
+            $coupon_start_date = date('Y-m-d H:i:s', strtotime($coupon_start)); //phpcs:ignore
+            $coupon_expire_date = date('Y-m-d 23:59:59', strtotime($coupon_expire)); //phpcs:ignore
             if ($coupon_period_type == 'unlimited') {
-                $coupon_start_date = date('Y-m-d H:i:s');
-                $coupon_expire_date = date('Y-m-d 23:59:59');
+                $coupon_start_date = current_time('mysql'); //phpcs:ignore
+                $coupon_expire_date = date('Y-m-d 23:59:59', current_time('timestamp')); //phpcs:ignore
             }
 
             $c_where = '';
@@ -706,26 +833,32 @@ if (!class_exists('ARM_manage_coupons'))
                 'arm_coupon_allowed_uses' => $coupon_allowed_uses,
                 'arm_coupon_status' => $coupon_status,
                 'arm_coupon_type' => $arm_coupon_type,
-                'arm_coupon_added_date' => date('Y-m-d H:i:s')
+                'arm_coupon_added_date' => current_time('mysql') //phpcs:ignore
             );
             $coupons_values = apply_filters( 'arm_before_admin_save_coupon', $coupons_values, $coupon_data );
             if($op_type == 'bulk_add' && isset($coupon_data['arm_coupon_code_type']) && !empty($coupon_data['arm_coupon_code_type']) && isset($coupon_data['arm_coupon_quantity']) && !empty($coupon_data['arm_coupon_quantity']) && isset($coupon_data['arm_coupon_code_length']) && !empty($coupon_data['arm_coupon_code_length'])){
                 for($c=0;$c<$coupon_data['arm_coupon_quantity'];$c++) {
                      $arm_coupon_code=$this->arm_bulk_generate_code($coupon_data['arm_coupon_code_length'],$coupon_data['arm_coupon_code_type']); 
                      $coupons_values['arm_coupon_code']=$arm_coupon_code;
-                     $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values);
+                     $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values); //phpcs:ignore
+                     $coupon_id = $wpdb->insert_id;   
+                     $coupon_data['arm_edit_coupon_id'] = $coupon_id;
+                     $coupon_data['arm_coupon_code'] = $arm_coupon_code;
+                     $coupons_values = apply_filters( 'arm_after_admin_save_coupon', $coupons_values, $coupon_data );       
                 }
                 
             }
             if ($op_type == 'add') {
                 if ($check_status != 1) {
-                    $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values);
+                    $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values); //phpcs:ignore
                     if ($ins) {
                         $message = esc_html__('Coupon Added Successfully.', 'ARMember');
                         $status = 'success';
-                        $coupon_id = $wpdb->insert_id;                       
+                        $coupon_id = $wpdb->insert_id;    
+                        $coupon_data['arm_edit_coupon_id'] = $coupon_id;
+                        $coupons_values = apply_filters( 'arm_after_admin_save_coupon', $coupons_values, $coupon_data );                   
                     } else {
-                        $message = esc_html__('Error Adding Coupons, Please Again Try Again.', 'ARMember');
+                        $message = esc_html__('Error Adding Coupons. Please Try Again.', 'ARMember');
                         $status = 'failed';                       
                     }
                 } else {
@@ -744,8 +877,9 @@ if (!class_exists('ARM_manage_coupons'))
                 if ($check_status != 1) {
                     unset($coupons_values['arm_coupon_code']);
                     $where = array('arm_coupon_id' => $c_id);
-                    $up = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, $where);
+                    $up = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, $where); //phpcs:ignore
                     if ($up) {
+		    	$coupons_values = apply_filters( 'arm_after_admin_save_coupon', $coupons_values, $coupon_data ); 
                         $message = esc_html__('Coupon Updated Successfully.', 'ARMember');
                         $status = 'success';
                         // $edit_coupon_link = admin_url('admin.php?page=' . $arm_slugs->coupon_management . '&action=edit_coupon&coupon_eid=' . $c_id);
@@ -761,7 +895,7 @@ if (!class_exists('ARM_manage_coupons'))
                 }
             }
 
-            echo arm_pattern_json_encode( array('status'=>$status,'type'=>$status,'msg'=> $message));
+            echo arm_pattern_json_encode( array('status'=>$status,'type'=>$status,'msg'=> $message)); //phpcs:ignore
             die();
         }
         function arm_op_coupons()
@@ -774,24 +908,24 @@ if (!class_exists('ARM_manage_coupons'))
             $coupon_discount = (isset($posted_data['arm_coupon_discount']) && !empty($posted_data['arm_coupon_discount'])) ? $posted_data['arm_coupon_discount'] : '';                
             $coupon_discount_type = (isset($posted_data['arm_discount_type']) && !empty($posted_data['arm_discount_type'])) ? $posted_data['arm_discount_type'] : '';
             $coupon_period_type = (isset($posted_data['arm_coupon_period_type']) && !empty($posted_data['arm_coupon_period_type'])) ? $posted_data['arm_coupon_period_type'] : 'daterange';                               
-            $coupon_start = (isset($posted_data['arm_coupon_start_date']) && !empty($posted_data['arm_coupon_start_date'])) ? $posted_data['arm_coupon_start_date'] : date('Y-m-d');
-            $coupon_expire = (isset($posted_data['arm_coupon_expire_date']) && !empty($posted_data['arm_coupon_expire_date'])) ? $posted_data['arm_coupon_expire_date'] : date('Y-m-d');          
+            $coupon_start = (isset($posted_data['arm_coupon_start_date']) && !empty($posted_data['arm_coupon_start_date'])) ? $posted_data['arm_coupon_start_date'] : date('Y-m-d'); //phpcs:ignore
+            $coupon_expire = (isset($posted_data['arm_coupon_expire_date']) && !empty($posted_data['arm_coupon_expire_date'])) ? $posted_data['arm_coupon_expire_date'] : date('Y-m-d'); //phpcs:ignore
             $coupon_status = (isset($posted_data['arm_coupon_status']) && !empty($posted_data['arm_coupon_status'])) ? $posted_data['arm_coupon_status'] : 0;
             $coupon_allow_trial = (isset($posted_data['arm_coupon_allow_trial']) && !empty($posted_data['arm_coupon_allow_trial'])) ? $posted_data['arm_coupon_allow_trial'] : 0;
             $coupon_subscription = (isset($posted_data['arm_subscription_coupons']) && !empty($posted_data['arm_subscription_coupons'])) ? $posted_data['arm_subscription_coupons'] : '';
             $coupon_subscription = (!empty($coupon_subscription)) ? @implode(',', $coupon_subscription) : '';
             $coupon_allowed_uses = (!empty($posted_data['arm_allowed_uses']) && is_numeric($posted_data['arm_allowed_uses'])) ? $posted_data['arm_allowed_uses'] : 0;
             $coupon_apply_to = (isset($posted_data['arm_coupon_apply_to']) && !empty($posted_data['arm_coupon_apply_to'])) ? $posted_data['arm_coupon_apply_to'] : '';
-            $coupon_start_date = date('Y-m-d H:i:s', strtotime($coupon_start));
-            $coupon_expire_date = date('Y-m-d 23:59:59', strtotime($coupon_expire));
+            $coupon_start_date = date('Y-m-d H:i:s', strtotime($coupon_start)); //phpcs:ignore
+            $coupon_expire_date = date('Y-m-d 23:59:59', strtotime($coupon_expire)); //phpcs:ignore
             if ($coupon_period_type == 'unlimited') {
-                $coupon_start_date = date('Y-m-d H:i:s');
-                $coupon_expire_date = date('Y-m-d 23:59:59');
+                $coupon_start_date = current_time('mysql'); //phpcs:ignore
+                $coupon_expire_date = date('Y-m-d 23:59:59', current_time('timestamp')); //phpcs:ignore
             }
             
             $c_where = '';
-            if ($op_type == 'edit' && !empty($_REQUEST['arm_edit_coupon_id']) && $_REQUEST['arm_edit_coupon_id'] != 0) {
-                $c_where = " AND `arm_coupon_id` != '" . intval($_REQUEST['arm_edit_coupon_id']) . "'";
+            if ($op_type == 'edit' && !empty($_REQUEST['arm_edit_coupon_id']) && $_REQUEST['arm_edit_coupon_id'] != 0) { //phpcs:ignore
+                $c_where = " AND `arm_coupon_id` != '" . intval($_REQUEST['arm_edit_coupon_id']) . "'"; //phpcs:ignore
             }
             $old_coupon =  $this->arm_get_coupon($coupon_code, $c_where);
             $check_status = 0;
@@ -810,20 +944,20 @@ if (!class_exists('ARM_manage_coupons'))
                 'arm_coupon_allow_trial' => $coupon_allow_trial,
                 'arm_coupon_allowed_uses' => $coupon_allowed_uses,
                 'arm_coupon_status' => $coupon_status,
-                'arm_coupon_added_date' => date('Y-m-d H:i:s')
+                'arm_coupon_added_date' => current_time('mysql') //phpcs:ignore
             );
             
             if ($op_type == 'add')
             {
                 if ($check_status != 1) {
-                    $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values);
+                    $ins = $wpdb->insert($ARMember->tbl_arm_coupons, $coupons_values); //phpcs:ignore
                     if ($ins) {
                         $message = esc_html__('Coupon Added Successfully.', 'ARMember');
                         $status = 'success';
                         $coupon_id = $wpdb->insert_id;
                         $edit_coupon_link = admin_url('admin.php?page=' . $arm_slugs->coupon_management . '&action=edit_coupon&coupon_eid=' . $coupon_id);                                       
                     } else {
-                        $message = esc_html__('Error Adding Coupons, Please Again Try Again.', 'ARMember');
+                        $message = esc_html__('Error Adding Coupons. Please Try Again.', 'ARMember');
                         $status = 'failed';
                         $edit_coupon_link = '';
                     }               
@@ -833,10 +967,10 @@ if (!class_exists('ARM_manage_coupons'))
                     $edit_coupon_link = '';
                 }
             } else {
-                $c_id = !empty($_REQUEST['arm_edit_coupon_id']) ? intval($_REQUEST['arm_edit_coupon_id']) : 0;
+                $c_id = !empty($_REQUEST['arm_edit_coupon_id']) ? intval($_REQUEST['arm_edit_coupon_id']) : 0; //phpcs:ignore
                 if ($check_status != 1) {                   
                     $where = array('arm_coupon_id' => $c_id);
-                    $up = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, $where);
+                    $up = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, $where); //phpcs:ignore
                     if ($up) {
                         $message = esc_html__('Coupon Updated Successfully.', 'ARMember');
                         $status = 'success';
@@ -868,10 +1002,10 @@ if (!class_exists('ARM_manage_coupons'))
                 $coupons_values = array(
                     'arm_coupon_status' => $arm_coupon_status,
                 );
-                $update_temp = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, array('arm_coupon_id' => $coupon_id));
+                $update_temp = $wpdb->update($ARMember->tbl_arm_coupons, $coupons_values, array('arm_coupon_id' => $coupon_id)); //phpcs:ignore
                 $response = array('type'=>'success', 'msg'=>esc_html__('Coupon Updated Successfully.', 'ARMember'));
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die();
         }
         function arm_get_coupon($coupon_code = '', $where_condition='')
@@ -1007,15 +1141,16 @@ if (!class_exists('ARM_manage_coupons'))
                     if (!current_user_can('arm_manage_coupons')) {
                         $errors[] = esc_html__('Sorry, You do not have permission to perform this action.', 'ARMember');
                     } else {
-                        $res_var = $wpdb->delete($ARMember->tbl_arm_coupons, array('arm_coupon_id' => $id));
+                        $res_var = $wpdb->delete($ARMember->tbl_arm_coupons, array('arm_coupon_id' => $id)); //phpcs:ignore
                         if ($res_var) {
+                            do_action('arm_after_coupon_delete_external',$id);
                             $message = esc_html__('Coupon has been deleted successfully.', 'ARMember');
                         }
                     }
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
         function arm_delete_bulk_coupons()
@@ -1043,7 +1178,8 @@ if (!class_exists('ARM_manage_coupons'))
                     if (is_array($ids)) {
                         if ($bulkaction == 'delete_coupon') {
                             foreach ($ids as $coupon_id) {
-                                $res_var = $wpdb->delete($ARMember->tbl_arm_coupons, array('arm_coupon_id' => $coupon_id));
+                                $res_var = $wpdb->delete($ARMember->tbl_arm_coupons, array('arm_coupon_id' => $coupon_id)); //phpcs:ignore
+                                do_action('arm_after_coupon_delete_external',$coupon_id);
                             }
                             if ($res_var) {
                                 $message = esc_html__('Coupon(s) has been deleted successfully.', 'ARMember');
@@ -1055,7 +1191,7 @@ if (!class_exists('ARM_manage_coupons'))
                 }
             }
             $return_array = $arm_global_settings->handle_return_messages(@$errors, @$message);
-            echo arm_pattern_json_encode($return_array);
+            echo arm_pattern_json_encode($return_array); //phpcs:ignore
             exit;
         }
 
@@ -1082,15 +1218,16 @@ if (!class_exists('ARM_manage_coupons'))
                     }
                     $arm_subscription_plan_type = isset($arm_current_plan_detail['arm_subscription_plan_type']) ? $arm_current_plan_detail['arm_subscription_plan_type'] : '';
                     $arm_subscription_plan_id = isset($arm_current_plan_detail['arm_subscription_plan_id']) ? $arm_current_plan_detail['arm_subscription_plan_id'] : '';
-                    $arm_subscription_plan_options = isset($arm_current_plan_detail['arm_subscription_plan_options']) ? maybe_unserialize($arm_current_plan_detail['arm_subscription_plan_options']) : '';
+                    $arm_subscription_plan_options = isset($arm_current_plan_detail['arm_subscription_plan_options']) ? arm_maybe_unserialize($arm_current_plan_detail['arm_subscription_plan_options']) : '';
                     if($arm_subscription_plan_type=='recurring')
                     {
                         if(MEMBERSHIP_DEBUG_LOG == true) {
                             $ARMember->arm_write_response("ARMember COUPON LOG 2 : arm_coupon_apply_to_subscription inside recurring plan");
                         }
-                        $user_subscription_payment_cycle = get_user_meta($user_ID, 'payment_cycle_'.$arm_subscription_plan_id, true);
+                        $user_subscription_payment_cycle = arm_get_user_meta($user_ID, 'payment_cycle_'.$arm_subscription_plan_id, true);
                         $user_subscription_payment_cycle = isset($arm_current_plan_detail['arm_user_selected_payment_cycle']) ? $arm_current_plan_detail['arm_user_selected_payment_cycle'] : $user_subscription_payment_cycle;
-                        $userPlanData = get_user_meta($user_ID, 'arm_user_plan_'.$arm_subscription_plan_id, true);
+                        $userPlanData = arm_get_user_meta($user_ID, 'arm_user_plan_'.$arm_subscription_plan_id, true);
+                        $userPlanData = (!empty($userPlanData) && is_array($userPlanData)) ? $userPlanData : array();
                         
                         if($user_subscription_payment_cycle=='') {
                             $user_subscription_payment_cycle = 0;
@@ -1164,7 +1301,7 @@ if (!class_exists('ARM_manage_coupons'))
 
                                                     if(!empty($user_activity)) {
 
-                                                    $user_activity_content = maybe_unserialize( $user_activity['arm_content'] );
+                                                    $user_activity_content = arm_maybe_unserialize( $user_activity['arm_content'] );
 
                                                     if(isset($user_activity['arm_activity_plan_amount'])) {
                                                         $user_activity['arm_activity_plan_amount'] = $arm_subscription_plan_amount_couponed;
@@ -1176,7 +1313,7 @@ if (!class_exists('ARM_manage_coupons'))
 
                                                     if (isset($user_activity_content['plan_detail']['arm_subscription_plan_options'])) {
 
-                                                        $arm_subscription_plan_options = maybe_unserialize($user_activity_content['plan_detail']['arm_subscription_plan_options']);
+                                                        $arm_subscription_plan_options = arm_maybe_unserialize($user_activity_content['plan_detail']['arm_subscription_plan_options']);
 
                                                         if(isset($arm_subscription_plan_options['payment_cycles'][0]['cycle_amount'])) {
 
@@ -1208,7 +1345,7 @@ if (!class_exists('ARM_manage_coupons'))
                                                     $user_activity_id = $user_activity['arm_activity_id'];
 
                                                     if(!empty($user_activity_id)) {
-                                                        $user_activity_update = $wpdb->update($ARMember->tbl_arm_activity, array('arm_content' => $user_activity_content,'arm_activity_plan_amount'=>$arm_subscription_plan_amount_couponed), array('arm_activity_id' => $user_activity_id));
+                                                        $user_activity_update = $wpdb->update($ARMember->tbl_arm_activity, array('arm_content' => $user_activity_content,'arm_activity_plan_amount'=>$arm_subscription_plan_amount_couponed), array('arm_activity_id' => $user_activity_id)); //phpcs:ignore
                                                     }
                                                 }
                                                 }
@@ -1220,6 +1357,8 @@ if (!class_exists('ARM_manage_coupons'))
                                                 $arm_subscription_plan_options['payment_cycles'][$arm_user_payment_cycle_key]['cycle_amount_original'] =$arm_subscription_plan_options['payment_cycles'][$arm_user_payment_cycle_key]['cycle_amount'];
                                             }
                                             $arm_subscription_plan_options['payment_cycles'][$arm_user_payment_cycle_key]['cycle_amount'] = $arm_subscription_plan_amount_couponed;
+                                            //Apply the same coupon to the currency amounts of this cycle
+                                            $arm_subscription_plan_options['payment_cycles'][$arm_user_payment_cycle_key] = apply_filters('arm_coupon_apply_secondary_cycle_amount_outside', $arm_subscription_plan_options['payment_cycles'][$arm_user_payment_cycle_key], $arm_couponApply_plan);
                                         }
 
                                         $userPlanData['arm_current_plan_detail']['arm_subscription_plan_options'] = maybe_serialize($arm_subscription_plan_options);
@@ -1228,7 +1367,7 @@ if (!class_exists('ARM_manage_coupons'))
                                             $ARMember->arm_write_response("ARMember COUPON LOG 6 : arm_coupon_apply_to_subscription userPlanData".maybe_serialize($userPlanData));
                                         }
 
-                                        update_user_meta($user_ID, 'arm_user_plan_'.$arm_subscription_plan_id, $userPlanData);
+                                        arm_update_user_meta($user_ID, 'arm_user_plan_'.$arm_subscription_plan_id, $userPlanData);
                                     }
                                 }
                             }
@@ -1243,7 +1382,7 @@ if (!class_exists('ARM_manage_coupons'))
 			$planList = '';
 
 			$planList     .= '                        
-					<input type="hidden" id="arm_coupon_modules_plans_selection" name="arm_subscription_coupons[]" class="arm_setup_modules_plans_selection_inp" value="'.implode(',',$selectedPlans).'" required data-msg-required="' . esc_html__( 'Please select atleast one plan.', 'ARMember' ) . '">
+					<input type="hidden" id="arm_coupon_modules_plans_selection" name="arm_subscription_coupons[]" class="arm_setup_modules_plans_selection_inp" value="'.implode(',',$selectedPlans).'" required data-msg-required="' . esc_html__( 'Please select at least one plan.', 'ARMember' ) . '">
 					<dl class="arm_multiple_selectbox arm_width_32_pct">
 						<dt><span style=""></span><input type="text" style="display: none;" value="" class="arm_autocomplete"><i class="armfa armfa-caret-down armfa-lg"></i></dt>
 						<dd>
@@ -1309,8 +1448,8 @@ if (!class_exists('ARM_manage_coupons'))
                                                     <dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>
                                                     <dd>
                                                         <ul data-id="arm_discount_type">
-                                                            <li data-label="'.esc_attr__('Fixed', 'ARMember').' ('.$global_currency.')" data-value="fixed">'.esc_html__('Fixed', 'ARMember').' ('.$global_currency.')</li>
                                                             <li data-label="'.esc_attr__('Percentage', 'ARMember').' (%)" data-value="percentage">'.esc_html__('Percentage', 'ARMember').' (%)</li>
+                                                            <li data-label="'.esc_attr__('Fixed', 'ARMember').' ('.$global_currency.')" data-value="fixed">'.esc_html__('Fixed', 'ARMember').' ('.$global_currency.')</li>
                                                         </ul>
                                                     </dd>
                                                 </dl>
@@ -1466,11 +1605,11 @@ if (!class_exists('ARM_manage_coupons'))
                 <div class="arm_width_100_pct">';
             $arm_coupon_form_html .='<div class="arm_display_grid arm_grid_col_3">';
 
-                $arm_coupon_form_html .='<div class="arm_form_field_block coupon_period_options'.$period_type_section.' arm_margin_top_32">
+                $arm_coupon_form_html .='<div class="arm_form_field_block coupon_period_options '.$period_type_section.' arm_margin_top_32">
                                         <label class="arm_font_size_16 arm_padding_bottom_12">'.esc_html__('Start Date', 'ARMember').'</label>
                                         <div class="arm_position_relative">
                                             <div class="arm_setup_forms_container">
-                                                <input type="text" id="'.$arm_coupon_start_date.'" '.esc_attr($sdate_status).' value="'.(!empty($c_sdate) ? esc_attr(date($arm_common_date_format, strtotime($c_sdate))) : '').'" name="arm_coupon_start_date" data-date_format="'.esc_attr($arm_common_date_format).'" class="arm_coupon_input_fields '.(!empty($sdate_status) ? '' : 'arm_datepicker_coupon' ).'" data-msg-required="'.esc_attr__('Please select start date.', 'ARMember').'" required />';
+                                                <input type="text" id="'.$arm_coupon_start_date.'" '.esc_attr($sdate_status).' value="'.(!empty($c_sdate) ? esc_attr(date($arm_common_date_format, strtotime($c_sdate))) : '').'" name="arm_coupon_start_date" data-date_format="'.esc_attr($arm_common_date_format).'" class="arm_coupon_input_fields '.(!empty($sdate_status) ? '' : 'arm_datepicker_coupon' ).'" data-msg-required="'.esc_attr__('Please select start date.', 'ARMember').'" required />'; //phpcs:ignore
                                                 if ($edit_mode == TRUE && $sdate_status != '') {
                                                     $arm_coupon_form_html .='<i class="arm_helptip_icon armfa armfa-question-circle" title="'.esc_attr__("Date Can't Be Changed, Because coupon usage has been started.", 'ARMember').'"></i>';
                                                 }
@@ -1479,12 +1618,12 @@ if (!class_exists('ARM_manage_coupons'))
                                     </div>';
 
             $edit_mode=($edit_mode) ? '1' : '0';
-            $arm_coupon_form_html .='<div class="arm_form_field_block coupon_period_options'.esc_attr($period_type_section).' arm_margin_top_32">
+            $arm_coupon_form_html .='<div class="arm_form_field_block coupon_period_options '.esc_attr($period_type_section).' arm_margin_top_32">
                                         <label class="arm_font_size_16 arm_padding_bottom_12">'.esc_html__('Expire Date', 'ARMember').'</label>
                                         <div class="arm_position_relative">
-                                            <div class="arm_setup_forms_container">
-                                                <input type="text" id="'.$arm_coupon_expire_date.'" value="'.(!empty($c_edate) ? date($arm_common_date_format, strtotime($c_edate)) : '').'" name="'.$arm_coupon_expire_date.'" data-date_format="'.esc_attr($arm_common_date_format).'" class="arm_coupon_input_fields arm_datepicker_coupon" data-editmode="'.esc_attr($edit_mode).'" data-msg-required="'.esc_attr__('Please select expire date.', 'ARMember').'" data-armgreaterthan-msg="'.esc_attr__('Expire date can not be earlier than start date', 'ARMember').'" required />
-                                            </div>
+                                            <div class="arm_setup_forms_container">';
+                                                $arm_coupon_form_html .='<input type="text" id="'.$arm_coupon_expire_date.'" value="'.(!empty($c_edate) ? date($arm_common_date_format, strtotime($c_edate)) : '').'" name="'.$arm_coupon_expire_date.'" data-date_format="'.esc_attr($arm_common_date_format).'" class="arm_coupon_input_fields arm_datepicker_coupon" data-editmode="'.esc_attr($edit_mode).'" data-msg-required="'.esc_attr__('Please select expire date.', 'ARMember').'" data-armgreaterthan-msg="'.esc_attr__('Expire date cannot be earlier than start date', 'ARMember').'" required />'; //phpcs:ignore
+                                            $arm_coupon_form_html .='</div>
                                         </div>
                                     </div>';
             $arm_coupon_form_html .='</div></div></div></div>';
@@ -1543,7 +1682,7 @@ if (!class_exists('ARM_manage_coupons'))
             $temp_array = array();
             foreach ($coupon_char as $char_set) {
                 for ($i = 0; $i < $char_set['count']; $i++) {
-                    $temp_array[] = $char_set['char'][rand(0, strlen($char_set['char']) - 1)];
+                    $temp_array[] = $char_set['char'][wp_rand(0, strlen($char_set['char']) - 1)];
                 }
             }
             shuffle($temp_array);
@@ -1554,7 +1693,7 @@ if (!class_exists('ARM_manage_coupons'))
     
        function arm_save_coupon_in_usermeta($user_id=0, $coupon='', $plan_id=0) {
             if( 0 != $user_id && '' != $coupon ) {
-                update_user_meta($user_id, 'arm_used_invite_coupon_'.$plan_id , $coupon);
+                arm_update_user_meta($user_id, 'arm_used_invite_coupon_'.$plan_id , $coupon);
             }
         }
 
@@ -1646,7 +1785,7 @@ if (!class_exists('ARM_manage_coupons'))
         function arm_get_coupon_members_data_func() {
             global $ARMember, $arm_capabilities_global;
             $ARMember->arm_check_user_cap($arm_capabilities_global['arm_manage_coupons'], '1',1); //phpcs:ignore --Reason:Verifying nonce
-            $couponID = isset($_REQUEST['coupon_id']) ? intval($_REQUEST['coupon_id']) : 0;
+            $couponID = isset($_REQUEST['coupon_id']) ? intval($_REQUEST['coupon_id']) : 0;  //phpcs:ignore
             $response = array('status' => 'error', 'data' => array());
             if(0 != $couponID) {
                 $membersDatasDefault = array();
@@ -1679,7 +1818,7 @@ if (!class_exists('ARM_manage_coupons'))
 
 
             }
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die;
         }
         function arm_get_paid_post_item_coupon_options() {
@@ -1710,7 +1849,7 @@ if (!class_exists('ARM_manage_coupons'))
             }
 
             $response = array('status' => 'success', 'data' => $ppData);
-            echo arm_pattern_json_encode($response);
+            echo arm_pattern_json_encode($response); //phpcs:ignore
             die;
 
         }

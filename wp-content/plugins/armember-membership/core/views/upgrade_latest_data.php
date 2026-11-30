@@ -1,4 +1,7 @@
-<?php
+<?php 
+
+if(! defined('ABSPATH')) exit;
+
 global $wpdb, $arm_lite_newdbversion;
 
 if ( version_compare( $arm_lite_newdbversion, '1.5', '<' ) ) {
@@ -21,7 +24,7 @@ if ( version_compare( $arm_lite_newdbversion, '1.8', '<' ) ) {
 	 update_option( 'arm_global_settings', $new_global_settings_result );
 
 	$old_preset_fields     = get_option( 'arm_preset_form_fields' );
-	$old_preset_fields     = maybe_unserialize( maybe_unserialize( $old_preset_fields ) );
+	$old_preset_fields     = arm_maybe_unserialize( arm_maybe_unserialize( $old_preset_fields ) );
 	$default_preset_fields = $arm_member_forms->arm_default_preset_user_fields();
 	if ( isset( $default_preset_fields['country']['options'] ) && ! empty( $default_preset_fields['country']['options'] ) && isset( $old_preset_fields['default']['country'] ) ) {
 		$old_preset_fields['default']['country']['options'] = $default_preset_fields['country']['options'];
@@ -80,8 +83,8 @@ if ( version_compare( $arm_lite_newdbversion, '2.1', '<' ) ) {
 		$bt_payment_log = $wpdb->get_results( $wpdb->prepare('SELECT * FROM `' . $bt_log_table . '`'), ARRAY_A ); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $bt_log_table is a table name
 		if ( count( $bt_payment_log ) > 0 ) {
 			foreach ( $bt_payment_log as $bt_payment_log_data ) {
-				$arm_first_name   = get_user_meta( $bt_payment_log_data['arm_user_id'], 'first_name', true );
-				$arm_last_name    = get_user_meta( $bt_payment_log_data['arm_user_id'], 'last_name', true );
+				$arm_first_name   = arm_get_user_meta( $bt_payment_log_data['arm_user_id'], 'first_name', true );
+				$arm_last_name    = arm_get_user_meta( $bt_payment_log_data['arm_user_id'], 'last_name', true );
 				$arm_payment_mode = ( ! empty( $bt_payment_log_data['arm_payment_mode'] ) ) ? $bt_payment_log_data['arm_payment_mode'] : 'one_time';
 				$arm_payment_type = ( ! empty( $bt_payment_log_data['arm_payment_mode'] ) && $bt_payment_log_data['arm_payment_mode'] == 'manual_subscription' ) ? 'subscription' : 'one_time';
 				$bt_insert_result = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -219,7 +222,7 @@ if ( version_compare( $arm_lite_newdbversion, '3.4.2', '<' ) ) {
 
 				$arm_check_form_user_login_arr = $wpdb->get_row( $wpdb->prepare('SELECT `arm_form_field_option` FROM `' . $ARMemberLite->tbl_arm_form_field . "` WHERE `arm_form_field_form_id`=%d AND `arm_form_field_slug`=%s ",$arm_form_field_form_id,$arm_form_field_slug), ARRAY_A ); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $ARMemberLite->tbl_arm_form_field is a table name
 
-				$arm_form_field_option = maybe_unserialize( $arm_check_form_user_login_arr['arm_form_field_option'] );
+				$arm_form_field_option = arm_maybe_unserialize( $arm_check_form_user_login_arr['arm_form_field_option'] );
 				if ( ! empty( $arm_form_field_option ) && is_array( $arm_form_field_option ) ) {
 					if ( empty( $arm_form_field_option['label'] ) ) {
 						$arm_form_field_option['label'] = $form_field_label;
@@ -308,7 +311,7 @@ if ( version_compare( $arm_lite_newdbversion, '3.4.4', '<' ) ) {
 			'selected_price_font_color'      => '#FFFFFF',
 		);
 		foreach ( $setup_data as $setup_data_key => $setup_data_value ) {
-			$arm_setup_module = maybe_unserialize( $setup_data_value['arm_setup_modules'] );
+			$arm_setup_module = arm_maybe_unserialize( $setup_data_value['arm_setup_modules'] );
 			if ( is_array( $arm_setup_module ) && ! empty( $arm_setup_module ) ) {
 				$arm_setup_module['style'] = $default_setup_style;
 				$arm_setup_id              = $setup_data_value['arm_setup_id'];
@@ -453,7 +456,7 @@ if(version_compare($arm_lite_newdbversion,'4.0.26','<'))
         'options' => array('strength_meter' => 0, 'strong_password' => 0, 'minlength' => 0, 'maxlength' => '', 'special' => 0, 'numeric' => 0, 'uppercase' => 0, 'lowercase' => 0),
         'meta_key' => 'current_user_pass', //phpcs:ignore
         'required' => 1,
-        'blank_message' => esc_html__('Current password can not be left blank.', 'armember-membership'),
+        'blank_message' => esc_html__('Current password cannot be left blank.', 'armember-membership'),
         'invalid_message' => esc_html__('Please enter valid current password.', 'armember-membership'),
         'default_field' => 1,
         'ref_field_id' => 0,
@@ -649,7 +652,7 @@ if(version_compare($arm_lite_newdbversion,'4.0.36','<'))
     /* Update Reset password Common Message Settings (If Reset password Common Message not updated) */
     $common_message_settings = $arm_global_settings->common_message;
     if ( !empty( $common_message_settings['arm_password_reset'] ) && 'Your Password has been reset. [LOGINLINK]Log in [/LOGINLINK]' == $common_message_settings['arm_password_reset'] ) {
-        $common_message_settings['arm_password_reset'] = esc_html__('Password Reset Successfully!', 'armember-membership') . ' [SUBTITLE]' . esc_html__('Your Password has been reset, Login now and get started.', 'armember-membership') . ' [/SUBTITLE]';
+        $common_message_settings['arm_password_reset'] = esc_html__('Password Reset Successfully!', 'armember-membership') . ' [SUBTITLE]' . esc_html__('Your password has been reset. Log in now and get started.', 'armember-membership') . ' [/SUBTITLE]';
         update_option('arm_common_message_settings', $common_message_settings);
     }
 }
@@ -677,8 +680,8 @@ if(version_compare($arm_lite_newdbversion,'5.2','<'))
 	$admin_user_ids = get_users($args);
 	foreach($admin_user_ids as $admin_user_id){
 	
-		$arm_member_hide_show_data = get_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',true );
-	
+		$arm_member_hide_show_data = arm_get_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',true );
+
 		$grid_columns = array(
 			'avatar'             => esc_html__( 'Avatar', 'armember-membership' ),
 			'ID'                 => esc_html__( 'User ID', 'armember-membership' ),
@@ -694,43 +697,330 @@ if(version_compare($arm_lite_newdbversion,'5.2','<'))
 			'user_registered'    => esc_html__( 'Joined Date', 'armember-membership' ),
 		);
 		$user_meta_keys  = $arm_member_forms->arm_get_db_form_fields( true );
-		if ( ! empty( $user_meta_keys ) ) {
-			$exclude_keys = array( 'user_pass', 'repeat_pass', 'rememberme', 'remember_me', 'section', 'html','arm_captcha');
-			foreach ( $user_meta_keys as $umkey => $val ) {
-				if ( ! in_array( $umkey, $exclude_keys ) ) {
-					if(!empty($val['label'])){
-					$grid_columns[ $umkey ] = stripslashes_deep($val['label']);
-					}else if(empty($grid_columns[$umkey])){
-						$grid_columns[$umkey] = stripslashes_deep($val['label']);
+			if ( ! empty( $user_meta_keys ) ) {
+				$exclude_keys = array( 'user_pass', 'repeat_pass', 'rememberme', 'remember_me', 'section', 'html','arm_captcha');
+				$exclude_keys = array_merge( $exclude_keys, array_keys( $grid_columns ) );
+				foreach ( $user_meta_keys as $umkey => $val ) {
+					if ( !in_array( $umkey, $exclude_keys ) ) {
+						$grid_columns[ $umkey ] = $val['label'];
 					}
 				}
 			}
-		}
-		$grid_columns['paid_with'] = esc_html__( 'Paid With', 'armember-membership' );
+			$grid_columns['paid_with'] = esc_html__( 'Paid With', 'armember-membership' );
 		$arm_updated_hide_show_cols = array();
-		$arm_array_show_fields = array('avatar','ID','user_login','user_email','arm_member_type','arm_user_plan','arm_primary_status','roles');
-		if ( !empty( $arm_member_hide_show_data ) ) {
-			$i = 0;
-			foreach ( $grid_columns as $column_key => $column_label ) {
-				$is_shown = (in_array($column_key,$arm_array_show_fields) ) ? "1" : "0";
-				$arm_updated_hide_show_cols[$column_key] = $is_shown;
+		if(!empty($arm_member_hide_show_data)){
+			$arm_member_hide_show_data = arm_maybe_unserialize( $arm_member_hide_show_data );
+			if(is_serialized( $arm_member_hide_show_data )){
+				$arm_member_hide_show_data = arm_maybe_unserialize( $arm_member_hide_show_data );
 			}
-			update_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',  $arm_updated_hide_show_cols);
-			update_user_meta($admin_user_id, 'arm_members_column_order_0', array_keys($grid_columns) );
+			
+			if ( !empty( $arm_member_hide_show_data )) {
+				$i = 0;
+				$selected_rows = 0;
+				foreach ( $grid_columns as $column_key => $column_label ) {
+					if($selected_rows == 8){
+						break;
+					}
+					$is_shown = (!empty($arm_member_hide_show_data[$i]) && $arm_member_hide_show_data[$i] == "1" ) ? "1" : "0";
+					if($is_shown == "1")
+                    {
+                        $selected_rows++;
+                    }
+					$arm_updated_hide_show_cols[$column_key] = $is_shown;
+					$i++;
+				}
+				arm_update_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',  $arm_updated_hide_show_cols);
+				arm_update_user_meta($admin_user_id, 'arm_members_column_order_0', array_keys($grid_columns) );
+			}
+			else{
+				$arm_array_show_fields = array('avatar','ID','user_login','user_email','arm_member_type','arm_user_plan','arm_primary_status','roles');
+
+				foreach ( $grid_columns as $column_key => $column_label ) {
+					$is_shown = (in_array($column_key,$arm_array_show_fields)) ? "1" : "0";
+					$arm_updated_hide_show_cols[$column_key] = $is_shown;
+				}
+				arm_update_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',  $arm_updated_hide_show_cols);
+				arm_update_user_meta($admin_user_id, 'arm_members_column_order_0',array_keys($grid_columns) );
+			}
 		}
 		else{
+			$arm_array_show_fields = array('avatar','ID','user_login','user_email','arm_member_type','arm_user_plan','arm_primary_status','roles');
+            $i= 0;
 			foreach ( $grid_columns as $column_key => $column_label ) {
-				$is_shown = (in_array($column_key,$arm_array_show_fields)) ? "1" : "0";
+				$is_shown = "0";
+				if(in_array($column_key,$arm_array_show_fields) && $i < 8){
+					$is_shown = "1";
+				}
 				$arm_updated_hide_show_cols[$column_key] = $is_shown;
+				$i++;
 			}
-			update_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',  $arm_updated_hide_show_cols);
-			update_user_meta($admin_user_id, 'arm_members_column_order_0',array_keys($grid_columns) );
+			arm_update_user_meta( $admin_user_id, 'arm_members_hide_show_columns_0',  $arm_updated_hide_show_cols);
+			arm_update_user_meta($admin_user_id, 'arm_members_column_order_0', array_keys($grid_columns) );
 		}
-		
 	}
 }
 
-$arm_lite_newdbversion = '5.2';
+if(version_compare($arm_lite_newdbversion,'5.3', '<'))
+{
+	global $arm_global_settings,$wp,$wpdb,$ARMemberLite, $arm_member_forms;
+	
+	$ARMemberLite->add_default_member_panel_tab();
+
+	$arm_form_tbl = $ARMemberLite->tbl_arm_forms;
+	$tbl_arm_form_field = $ARMemberLite->tbl_arm_form_field;
+
+	$arm_form_data = $wpdb->get_row("SELECT * FROM $arm_form_tbl WHERE arm_form_id = 105"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+	if(empty($arm_form_data))
+	{
+		$default_member_forms_data = $arm_member_forms->arm_default_member_profile_forms_data();
+		$insertedFields            = array();
+		foreach ( $default_member_forms_data as $key => $val ) {
+			$arm_set_id   = 0;
+			$arm_set_name = '';
+			if ( in_array( $key, array( 'login', 'forgot_password', 'change_password' ) ) ) {
+				$arm_set_name = esc_html__( 'Default Set', 'armember-membership' );
+				$arm_set_id   = 1;
+			}
+			$form_data = array(
+				'arm_form_label'        => $val['name'],
+				'arm_form_title'        => $val['name'],
+				'arm_form_type'         => $key,
+				'arm_form_slug'         => $val['form_slug'],
+				'arm_is_default'        => '1',
+				'arm_set_name'          => $arm_set_name,
+				'arm_set_id'            => $arm_set_id,
+				'arm_ref_template'      => '1',
+				'arm_form_updated_date' => current_time( 'mysql' ),
+				'arm_form_created_date' => current_time( 'mysql' ),
+				'arm_form_settings'     => maybe_serialize( $val['settings'] ),
+			);
+			/* Insert Form Data */
+			$wpdb->insert( $arm_form_tbl, $form_data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$form_id = $wpdb->insert_id;
+			if ( ! empty( $val['fields'] ) ) {
+				$i = 1;
+				foreach ( $val['fields'] as $field ) {
+					$fid = isset( $field['id'] ) ? $field['id'] : $field['meta_key'];
+					if ( $fid == 'repeat_pass' ) {
+						$field['ref_field_id'] = $insertedFields[ $key ]['user_pass'];
+					}
+					$form_field_data = array(
+						'arm_form_field_form_id'      => $form_id,
+						'arm_form_field_order'        => $i,
+						'arm_form_field_slug'         => isset( $field['meta_key'] ) ? $field['meta_key'] : '',
+						'arm_form_field_created_date' => current_time( 'mysql' ),
+						'arm_form_field_option'       => maybe_serialize( $field ),
+					);
+					/* Insert Form Fields. */
+					$wpdb->insert( $tbl_arm_form_field, $form_field_data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$insert_field_id                = $wpdb->insert_id;
+					$insertedFields[ $key ][ $fid ] = $insert_field_id;
+					$i++;
+				}
+			}
+		}
+	}
+}
+if(version_compare($arm_lite_newdbversion,'5.5','<'))
+{
+	//spring sale update
+	update_option('arm_lite_display_bf_offers', 1);
+}
+
+if(version_compare($arm_lite_newdbversion,'5.9', '<'))
+{
+    global $ARMemberLite;
+
+    $temps = $wpdb->get_results( $wpdb->prepare( "SELECT arm_id, arm_options FROM {$ARMemberLite->tbl_arm_member_templates} WHERE arm_type = %s", 'directory' ),ARRAY_A ); //phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    
+    if ( ! empty( $temps ) ) {
+        foreach ( $temps as $temp ) {
+            $options = maybe_unserialize( $temp['arm_options'] );
+    
+            if ( ! is_array( $options ) ) {
+                continue;
+            }
+    
+            $old_title_font = ! empty( $options['title_font'] ) ? $options['title_font'] : array(
+                'font_family'     => 'Poppins',
+                'font_size'       => '14',
+                'font_bold'       => '',
+                'font_italic'     => '',
+                'font_decoration' => '',
+            );
+            
+            $old_subtitle_font = ! empty( $options['subtitle_font'] ) ? $options['subtitle_font'] : array(
+                'font_family'     => 'Poppins',
+                'font_size'       => '14',
+                'font_bold'       => '',
+                'font_italic'     => '',
+                'font_decoration' => '',
+            );
+    
+            $options['title_font'] = $old_title_font;
+    
+            if ( ! empty( $old_title_font ) ) {
+                $options['subtitle_font'] = $old_title_font;
+            }
+    
+            if ( ! empty( $old_subtitle_font ) ) {
+                $options['content_font'] = $old_subtitle_font;
+            }
+    
+            $wpdb->update( $ARMemberLite->tbl_arm_member_templates,
+                array(
+                    'arm_options' => maybe_serialize( $options ),
+                ),
+                array(
+                    'arm_id' => absint( $temp['arm_id'] ),
+                ),
+                array( '%s' ),
+                array( '%d' )
+            );  //phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        }
+    }
+}
+
+if(version_compare($arm_lite_newdbversion,'6.0','<')){
+	global $wpdb, $wp, $ARMemberLite;
+	
+	$armember_check_db_permission = $ARMemberLite->armember_check_db_permission();
+	if($armember_check_db_permission)
+	{
+		$tbl_arm_login_history = $ARMemberLite->tbl_arm_login_history;
+		$tbl_arm_members_activity = $ARMemberLite->tbl_arm_activity;
+		$tbl_arm_entries = $ARMemberLite->tbl_arm_entries;
+		$tbl_arm_fail_attempts = $ARMemberLite->tbl_arm_fail_attempts;
+		$tbl_arm_lockdown = $ARMemberLite->tbl_arm_lockdown;
+		$tbl_arm_members = $ARMemberLite->tbl_arm_members;
+		$tbl_arm_payment_log = $ARMemberLite->tbl_arm_payment_log;
+
+		$arm_login_history_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_login_history." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_login_history is a table name
+		if(empty($arm_login_history_add_index_arm_user_id))
+		{
+			$wpdb->query("ALTER TABLE `{$tbl_arm_login_history}` ADD INDEX `arm-user-id` (`arm_user_id`)"); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $arm_members_table is a table name
+		}
+		$arm_activity_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members_activity." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members_activity is a table name
+		if(empty($arm_activity_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_members_activity."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_activity_add_index_arm_item_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members_activity." where Key_name=%s", 'arm-item-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members_activity is a table name
+
+		if(empty($arm_activity_add_index_arm_item_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_members_activity."` ADD KEY `arm-item-id` (`arm_item_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_entries_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_entries." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_entries is a table name
+		if(empty($arm_entries_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_entries."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_entries_add_index_arm_created_date = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_entries." where Key_name=%s", 'arm-created-date')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_entries is a table name
+
+		if(empty($arm_entries_add_index_arm_created_date))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_entries."` ADD KEY `arm-created-date` (`arm_created_date`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_failed_attemp_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_fail_attempts." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_fail_attempts is a table name
+
+		if(empty($arm_failed_attemp_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_fail_attempts."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_lockdown_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_lockdown." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_lockdown is a table name
+		if(empty($arm_lockdown_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_lockdown."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		$arm_members_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_members." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_members is a table name
+		if(empty($arm_members_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_members."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}	
+
+		$arm_payment_log_add_index_arm_user_id = $wpdb->get_results($wpdb->prepare("SHOW INDEX FROM ".$tbl_arm_payment_log." where Key_name=%s", 'arm-user-id')); // phpcs:ignore --Reason WordPress.DB.DirectDatabaseQuery AND $tbl_arm_payment_log is a table name
+		if(empty($arm_payment_log_add_index_arm_user_id))
+		{
+			$wpdb->query( "ALTER TABLE `".$tbl_arm_payment_log."` ADD KEY `arm-user-id` (`arm_user_id`)" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+	}
+}
+
+if(version_compare($arm_lite_newdbversion,'6.1','<')){
+	global $arm_global_settings;
+
+	$arm_check_styling_setting_updated = get_option('arm_wp_login_styling_setting_updated');
+    if(empty($arm_check_styling_setting_updated)) {
+		$all_global_settings = $arm_global_settings->arm_get_all_global_settings();
+		if(!empty($all_global_settings['general_settings']['disable_wp_login_style'])) {
+			$all_global_settings['general_settings']['disable_wp_login_style'] = 0;
+		}
+		else {
+			$all_global_settings['general_settings']['disable_wp_login_style'] = 1;
+		}
+		$new_global_settings_result  = $all_global_settings;
+		update_option( 'arm_global_settings', $new_global_settings_result );
+		update_option('arm_wp_login_styling_setting_updated', 1);
+	}
+
+}
+
+if ( version_compare( $arm_lite_newdbversion, '6.2', '<' ) ) {
+	global $wpdb, $ARMemberLite, $arm_member_subscriptions;
+	if ( is_object( $arm_member_subscriptions ) && $arm_member_subscriptions->arm_create_subscription_tables() ) {
+		$arm_member_subscriptions->arm_init_subscription_migration();
+
+		$armember_check_db_permission = $ARMemberLite->armember_check_db_permission();
+		if(!empty($armember_check_db_permission))
+		{
+			$arm_member_subscriptions->arm_add_subscription_tables_index();
+		}
+	}
+}
+
+if ( version_compare( $arm_lite_newdbversion, '6.4', '<' ) ) {
+	global $wpdb, $ARMemberLite;
+
+	$directory_templates = $wpdb->get_results( $wpdb->prepare( "SELECT arm_id, arm_options FROM {$ARMemberLite->tbl_arm_member_templates} WHERE arm_type = %s", 'directory' ),ARRAY_A ); //phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    
+    if ( ! empty( $directory_templates ) ) {
+        foreach ( $directory_templates as $directory_template ) {
+			$options = maybe_unserialize( $directory_template['arm_options'] );
+    
+            if ( ! is_array( $options ) ) {
+                continue;
+            }
+
+			$options['sorting_fields'] = array(
+				'login'           => 'login',
+				'display_name'    => 'display_name',
+				'user_registered' => 'user_registered',
+			);
+
+			$wpdb->update( $ARMemberLite->tbl_arm_member_templates,
+                array(
+                    'arm_options' => maybe_serialize( $options ),
+                ),
+                array(
+                    'arm_id' => absint( $directory_template['arm_id'] ),
+                ),
+                array( '%s' ),
+                array( '%d' )
+            );  //phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+	}
+}
+
+$arm_lite_newdbversion = '6.4';
 update_option( 'arm_lite_new_version_installed', 1 );
 update_option( 'armlite_version', $arm_lite_newdbversion );
 

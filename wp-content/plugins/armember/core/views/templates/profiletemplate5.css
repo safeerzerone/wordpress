@@ -74,10 +74,11 @@
     display: flex;
     width: calc(100% - 65px);
     margin: auto;
+    margin-top: 10px;
 }
 .arm_template_wrapper_profiletemplate5 .arm_profile_picture_block_inner .arm_profile_header_info .arm_profile_header_info_left{
     flex: 2;
-    margin-top: 10px;
+    margin-bottom: 20px;
     padding-left: 200px;
 }
 .arm_template_wrapper_profiletemplate5 .arm_profile_picture_block_inner .arm_profile_header_info .arm_profile_header_info_left .arm_user_badges_detail {

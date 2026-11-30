@@ -1,4 +1,5 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 if (!class_exists('ARM_Paypal')) {
 
@@ -163,7 +164,7 @@ if (!class_exists('ARM_Paypal')) {
                 do_action('arm_payment_log_entry', 'paypal', 'immediate cancel subscription response', 'armember', $PayPalResult, $arm_debug_payment_log_id);
                 if (!is_wp_error($PayPalResult) && isset($PayPalResult['ACK']) && strtolower($PayPalResult['ACK']) == 'success') {
                     $planData['arm_paypal']['arm_subscr_id'] = '';
-                    update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
+                    arm_update_user_meta($user_id, 'arm_user_plan_' . $plan_id, $planData);
                 }
             }
             catch(Exception $e)
@@ -230,7 +231,7 @@ if (!class_exists('ARM_Paypal')) {
                 do_action('arm_payment_log_entry', $payment_gateway, 'payment form submit', 'armember', $arm_return_data, $arm_debug_payment_log_id);
 
                 $plan_id = !empty($arm_return_data['arm_plan_id']) ? $arm_return_data['arm_plan_id'] : 0;
-                $plan = new ARM_Plan($plan_id);
+                $plan = !empty($arm_return_data['arm_plan_obj']) ? $arm_return_data['arm_plan_obj'] : new ARM_Plan($plan_id);
                 $plan_payment_type = $plan->payment_type;
 
                 $plan_action = !empty($arm_return_data['arm_plan_action']) ? $arm_return_data['arm_plan_action'] : 'new_subscription';
@@ -411,7 +412,7 @@ if (!class_exists('ARM_Paypal')) {
                             //Set recurring payments to stop after X billing cycles
                             $plan_form_data .= '<input type="hidden" name="srt" value="' . esc_attr($recur_cycles) . '" />';
                         }
-                        if(($arm_is_trial && ($plan_action == 'new_subscription') || ($plan_action == 'change_subscription' && !empty($arm_return_data['arm_coupon_data']) && $arm_coupon_discount> 0) ) || $remained_days > 0) {
+                        if(($arm_is_trial && ($plan_action == 'new_subscription') || ($plan_action == 'change_subscription' && !empty($arm_return_data['arm_coupon_data']) && $arm_coupon_discount > 0) ) || $remained_days > 0) {
                             $plan_form_data .= '<input type="hidden" name="a1" value="' . esc_attr($arm_final_trial_amount) . '" />';
                             $plan_form_data .= '<input type="hidden" name="p1" value="' . esc_attr($trial_interval) . '" />';
                             $plan_form_data .= '<input type="hidden" name="t1" value="' . esc_attr($trial_period) . '" />';
@@ -577,12 +578,13 @@ if (!class_exists('ARM_Paypal')) {
                     $paypal_form .= '<input type="hidden" name="page_style" value="primary" />';
                     $paypal_form .= '<input type="hidden" name="charset" value="UTF-8" />';
                     $paypal_form .= '<input type="hidden" name="item_name" value="' . esc_attr($plan->name) . '" />';
-                    $paypal_form .= '<input type="hidden" name="item_number" value="1" />';
+		    $arm_paypal_item_number = 1;
+                    $arm_paypal_item_number = apply_filters('arm_paypal_item_number', $arm_paypal_item_number, $plan, $entry_id);
+                    $paypal_form .= '<input type="hidden" name="item_number" value="' . esc_attr($arm_paypal_item_number) . '" />';
                     $paypal_form .= $plan_form_data;
                     $paypal_form .= '<input type="submit" style="display:none;" name="cbt" value="' . esc_attr__("Click here to continue", 'ARMember') . '" />';
                     $paypal_form .= '<input type="submit" value="Pay with PayPal!" style="display:none;" />';
                     $paypal_form .= '</form>';
-
 
                     do_action('arm_payment_log_entry', $payment_gateway, 'payment form redirected data', 'armember', $paypal_form, $arm_debug_payment_log_id);
 
@@ -599,15 +601,15 @@ if (!class_exists('ARM_Paypal')) {
         function arm_paypal_api_handle_response() {
             global $wpdb, $ARMember, $arm_global_settings, $arm_members_class, $arm_subscription_plans, $arm_member_forms, $arm_payment_gateways, $arm_manage_communication, $arm_manage_coupons, $payment_done, $is_multiple_membership_feature, $arm_debug_payment_log_id;
 
-            if (isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_paypal_api', 'arm_paypal_notify'))) {
+            if (isset($_REQUEST['arm-listener']) && in_array($_REQUEST['arm-listener'], array('arm_paypal_api', 'arm_paypal_notify'))) { //phpcs:ignore
 
                 $payment_gateway = 'paypal';
-                do_action('arm_payment_log_entry', $payment_gateway, 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id);
+                do_action('arm_payment_log_entry', $payment_gateway, 'webhook data', 'payment_gateway', $_REQUEST, $arm_debug_payment_log_id); //phpcs:ignore
 
                 if (!empty($_POST['txn_id']) || !empty($_POST['subscr_id'])) {//phpcs:ignore
                     $req = 'cmd=_notify-validate';
                     foreach ($_POST as $key => $value) {//phpcs:ignore
-                        $value = urlencode(stripslashes($value));
+                        $value = urlencode(wp_unslash($value));
                         $req .= "&$key=$value";
                     }
                     $all_payment_gateways = $arm_payment_gateways->arm_get_active_payment_gateways();
@@ -674,7 +676,6 @@ if (!class_exists('ARM_Paypal')) {
 
                             $user_id = 0;
 
-
                             $arm_paypal_log_data = array(
                                 'txn_type' => $txn_type,
                                 'token' => $arm_token,
@@ -727,7 +728,7 @@ if (!class_exists('ARM_Paypal')) {
                                         if(!empty($arm_find_user_subs_id->user_id))
                                         {
                                             $user_id = $arm_find_user_subs_id->user_id;
-                                            $userPlanDatameta = maybe_unserialize($arm_find_user_subs_id->meta_value);
+                                            $userPlanDatameta = arm_maybe_unserialize($arm_find_user_subs_id->meta_value);
                                             $planData = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                             $planDetail = $planData['arm_current_plan_detail'];
                                             $entry_plan = $planDetail['arm_subscription_plan_id'];
@@ -743,7 +744,7 @@ if (!class_exists('ARM_Paypal')) {
                                             $arm_transaction_id = $arm_transaction_id_arr['arm_transaction_id'];
     										$entry_plan = $arm_transaction_id_arr['arm_plan_id'];
 
-                                            $userPlanDatameta = get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
+                                            $userPlanDatameta = arm_get_user_meta($user_id, 'arm_user_plan_' . $entry_plan, true);
                                             $planData = !empty($userPlanDatameta) ? $userPlanDatameta : array();
                                             $planDetail = $planData['arm_current_plan_detail'];
                                         }
@@ -797,7 +798,7 @@ if (!class_exists('ARM_Paypal')) {
                                         {
                                                 //Update plan canceled in usermeta
                                                 $planData['arm_cencelled_plan'] = 'yes';
-                                                update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $planData);
+                                                arm_update_user_meta($user_id, 'arm_user_plan_' . $entry_plan, $planData);
                                         }
                                         break;
                                     //case 'subscr_eot':
@@ -819,11 +820,11 @@ if (!class_exists('ARM_Paypal')) {
                                         }
                                         
                                         
-                                        $plan_ids = get_user_meta($user_id, 'arm_user_plan_ids', true);
+                                        $plan_ids = arm_get_user_meta($user_id, 'arm_user_plan_ids', true);
 
                                         if (!empty($plan_ids) && is_array($plan_ids)) {
                                             foreach ($plan_ids as $plan_id) {
-                                                $planData = get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
+                                                $planData = arm_get_user_meta($user_id, 'arm_user_plan_' . $plan_id, true);
                                                 if (!empty($planData)) {
                                                     $subscr_id = !empty($planData['arm_paypal']['arm_subscr_id']) ? $planData['arm_paypal']['arm_subscr_id'] : '';
                                                     if ($plan_id == $entry_plan && $subscr_id == $arm_token) {

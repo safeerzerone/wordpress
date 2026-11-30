@@ -2,7 +2,7 @@
 /*
   Plugin Name: ARMember - Complete Membership Plugin
   Description: The most powerful membership plugin to handle any complex membership wordpress sites with super ease.
-  Version: 7.1
+  Version: 8.2
   Requires at least: 5.0
   Requires PHP: 5.6
   Plugin URI: https://www.armemberplugin.com
@@ -10,7 +10,6 @@
   Text Domain: ARMember
   Domain Path: /languages
   Author URI: https://www.armemberplugin.com
-
  */
 
 define('MEMBERSHIP_DIR_NAME', 'armember');

@@ -1,4 +1,6 @@
 <?php 
+if ( ! defined( 'ABSPATH' ) ) exit;
+
 global $wpdb, $ARMember, $arm_slugs, $arm_shortcodes, $arm_global_settings, $arm_member_forms, $arm_subscription_plans, $arm_membership_setup, $arm_social_feature, $arm_drip_rules, $arm_members_directory,$arm_pay_per_post_feature;
 $arm_forms = $arm_member_forms->arm_get_all_member_forms('arm_form_id, arm_form_label, arm_form_type');
 $all_plans = $arm_subscription_plans->arm_get_all_subscription_plans('arm_subscription_plan_id, arm_subscription_plan_name');
@@ -12,7 +14,7 @@ if (is_rtl()) {
 ?>
 <!--********************/. Form Shortcodes ./********************-->
 <div id="arm_form_shortcode_options_popup_wrapper" class="<?php echo esc_attr($wrapperClass);?>" style="width:960px;">
-	<input type="hidden" id="arm_ajaxurl" value="<?php echo admin_url('admin-ajax.php'); //phpcs:ignore?>" />
+	<input type="hidden" id="arm_ajaxurl" value="<?php echo admin_url('admin-ajax.php'); //phpcs:ignore ?>" />
 	<div class="popup_wrapper_inner">
 		<div class="popup_header">
 			<span class="popup_close_btn arm_popup_close_btn"></span>
@@ -89,7 +91,7 @@ if (is_rtl()) {
 														<?php if(!empty($arm_forms)): ?>
 															<?php foreach($arm_forms as $_form): ?>
                                                                 <?php 
-                                                                $formTitle = strip_tags(stripslashes($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')';
+                                                                $formTitle = strip_tags(wp_unslash($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')'; //phpcs:ignore
                                                                 ?>
 																<li class="arm_shortcode_form_id_li <?php echo esc_attr($_form['arm_form_type']);?>" data-label="<?php echo esc_attr($formTitle);?>" data-value="<?php echo esc_attr($_form['arm_form_id']);?>"><?php echo esc_html($formTitle);?></li>
 															<?php endforeach;?>
@@ -211,7 +213,7 @@ if (is_rtl()) {
 														<li data-label="<?php esc_html_e('Select Plan','ARMember');?>" data-value="0"><?php esc_html_e('Select Plan', 'ARMember');?></li>
 														<?php if(!empty($arm_all_free_plans)): ?>
 															<?php foreach($arm_all_free_plans as $plan): ?>
-																<li class="arm_assign_default_plan_li <?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore?>" data-label="<?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name']));//phpcs:ignore?></li>
+																<li class="arm_assign_default_plan_li <?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name'])); //phpcs:ignore ?>" data-label="<?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?>" data-value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name']));//phpcs:ignore ?></li>
 															<?php endforeach;?>
 														<?php endif;?>
 													</ul>
@@ -251,7 +253,7 @@ if (is_rtl()) {
 														<?php if(!empty($arm_forms)):
 															foreach($arm_forms as $_form):
 																if($_form['arm_form_type'] == 'edit_profile'){
-															 		$formTitle = strip_tags(stripslashes($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')';
+															 		$formTitle = strip_tags(wp_unslash($_form['arm_form_label'])) . ' &nbsp;(ID: ' . $_form['arm_form_id'] . ')'; //phpcs:ignore
 															 		?>
 															    	<li class="arm_shortcode_form_id_li_edit_profile <?php echo esc_attr($_form['arm_form_type']);?>" data-label="<?php echo esc_attr($formTitle);?>" data-value="<?php echo esc_attr($_form['arm_form_id']);?>"><?php echo esc_html($formTitle);?></li>
 															     	<?php 
@@ -305,7 +307,7 @@ if (is_rtl()) {
 													<?php if(!empty($setups)):?>
                                                                                                            
 														<?php foreach($setups as $ms):?>
-														<li data-label="<?php echo stripslashes( esc_attr($ms->arm_setup_name) ); //phpcs:ignore?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo stripslashes( esc_html($ms->arm_setup_name) ); //phpcs:ignore?></li>
+														<li data-label="<?php echo wp_unslash( esc_attr($ms->arm_setup_name) ); //phpcs:ignore ?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo wp_unslash( esc_html($ms->arm_setup_name) ); //phpcs:ignore ?></li>
 														<?php endforeach;?>
 													<?php endif;?>
 													</ul>
@@ -809,7 +811,7 @@ if (is_rtl()) {
 									<tr>
 										<th><?php esc_html_e('Redirect After Logout', 'ARMember');?></th>
 										<td>
-											<input type="text" name="redirect_to" value="<?php echo ARM_HOME_URL; //phpcs:ignore?>">
+											<input type="text" name="redirect_to" value="<?php echo ARM_HOME_URL; //phpcs:ignore ?>">
 										</td>
 									</tr>
 									<tr>
@@ -967,6 +969,7 @@ if (is_rtl()) {
 											<dd>
 												<ul data-id="arm_shortcode_other_type">
 													<li data-label="<?php esc_html_e('Select Option','ARMember');?>" data-value=""><?php esc_html_e('Select Option', 'ARMember');?></li>
+													<li data-label="<?php esc_html_e('Member Panel','ARMember');?>" data-value="arm_member_panel"><?php esc_html_e('Member Panel', 'ARMember');?></li>
 													<li data-label="<?php esc_html_e('My Profile','ARMember');?>" data-value="arm_account_detail"><?php esc_html_e('My Profile', 'ARMember');?></li>
 													
 													<li data-label="<?php esc_html_e('Current Membership','ARMember'); ?>" data-value="arm_current_membership"><?php esc_html_e('Current Membership','ARMember' ); ?></li>
@@ -1135,7 +1138,7 @@ if (is_rtl()) {
 									<tr>
 										<th><?php esc_html_e('No Records Message', 'ARMember');?></th>
 										<td>
-											<input type="text" class="arm_member_transaction_opts" name="message_no_record" value="<?php esc_html_e('There is no any Transactions found', 'ARMember');?>">
+											<input type="text" class="arm_member_transaction_opts" name="message_no_record" value="<?php esc_html_e('No transactions found.', 'ARMember');?>">
 										</td>
 									</tr>
 								</table>
@@ -1174,9 +1177,9 @@ if (is_rtl()) {
                                                 
 												<li class="arm_member_transaction_field_list">
 													<label class="arm_member_transaction_field_item">
-														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="<?php echo esc_attr($fieldMetaKey);?>" <?php echo $fchecked; //phpcs:ignore?> />
+														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="<?php echo esc_attr($fieldMetaKey);?>" <?php echo $fchecked; //phpcs:ignore ?> />
 													</label>
-													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_<?php echo esc_attr($fieldMetaKey);?>" value="<?php echo stripslashes_deep( esc_attr($fieldOpt['label']) ); //phpcs:ignore?>" />
+													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_<?php echo esc_attr($fieldMetaKey);?>" value="<?php echo stripslashes_deep( esc_attr($fieldOpt['label']) ); //phpcs:ignore ?>" />
 												</li>
                                                  
                                                 
@@ -1198,23 +1201,23 @@ if (is_rtl()) {
                                                 
 												<li class="arm_member_membership_field_list">
 													<label class="arm_member_membership_field_item">
-														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan" <?php echo $fchecked; //phpcs:ignore?> />
+														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan" <?php echo $fchecked; //phpcs:ignore ?> />
 													</label>
-													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan" value="<?php echo esc_attr__('Membership Plan','ARMember'); //phpcs:ignore?>" />
+													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan" value="<?php echo esc_attr__('Membership Plan','ARMember'); //phpcs:ignore ?>" />
 												</li>
 
 												<li class="arm_member_membership_field_list">
 													<label class="arm_member_membership_field_item">
-														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan_expiry_date" <?php echo $fchecked; //phpcs:ignore?> />
+														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan_expiry_date" <?php echo $fchecked; //phpcs:ignore ?> />
 													</label>
-													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan_expiry_date" value="<?php echo esc_attr__('Membership Plan Expiry Date','ARMember'); //phpcs:ignore?>" />
+													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan_expiry_date" value="<?php echo esc_attr__('Membership Plan Expiry Date','ARMember'); //phpcs:ignore ?>" />
 												</li>
 
 												<li class="arm_member_membership_field_list">
 													<label class="arm_member_membership_field_item">
-														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan_renew_date" <?php echo $fchecked; //phpcs:ignore?> />
+														<input type="checkbox" class="arm_icheckbox arm_member_account_detail_fields" name="arm_account_detail_fields[]" value="arm_membership_plan_renew_date" <?php echo $fchecked; //phpcs:ignore ?> />
 													</label>
-													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan_renew_date" value="<?php echo esc_attr__('Membership Plan Renewal Date','ARMember'); //phpcs:ignore?>" />
+													<input type="text" class="arm_member_transaction_fields" name="arm_account_detail_field_label_arm_membership_plan_renew_date" value="<?php echo esc_attr__('Membership Plan Renewal Date','ARMember'); //phpcs:ignore ?>" />
 												</li>
                                                  												
                                             </ul>
@@ -1271,7 +1274,7 @@ if (is_rtl()) {
                                                                                                             <li data-label="<?php esc_html_e('Select Setup', 'ARMember');?>" data-value=""><?php esc_html_e('Select Setup', 'ARMember');?></li>
 													<?php if(!empty($setups)):?>
 														<?php foreach($setups as $ms):?>
-														<li data-label="<?php echo stripslashes( esc_attr($ms->arm_setup_name) );//phpcs:ignore?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo stripslashes( esc_html($ms->arm_setup_name));?></li>
+														<li data-label="<?php echo wp_unslash( esc_attr($ms->arm_setup_name) );//phpcs:ignore ?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo wp_unslash( esc_html($ms->arm_setup_name));?></li>
 														<?php endforeach;?>
 													<?php endif;?>
 													</ul>
@@ -1465,7 +1468,7 @@ if (is_rtl()) {
 									<tr>
 										<th><?php esc_html_e('No Records Message', 'ARMember');?></th>
 										<td>
-											<input type="text" class="arm_member_current_membership_opts" name="message_no_record" value="<?php esc_html_e('There is no membership found.', 'ARMember');?>">
+											<input type="text" class="arm_member_current_membership_opts" name="message_no_record" value="<?php esc_html_e('No memberships found.', 'ARMember');?>">
 										</td>
 									</tr>
 								</table>
@@ -1493,7 +1496,7 @@ if (is_rtl()) {
 														<li data-label="<?php esc_html_e('Select Set','ARMember');?>" data-value=""><?php esc_html_e('Select Set', 'ARMember'); ?></li>
 														<?php if(!empty($setnames)):?>
 															<?php foreach($setnames as $sn): ?>
-																<li data-label="<?php echo stripslashes(esc_attr($sn->arm_set_name)); //phpcs:ignore?>" data-value="<?php echo esc_attr($sn->arm_form_id);?>"><?php echo stripslashes( esc_attr($sn->arm_set_name)); //phpcs:ignore?></li>
+																<li data-label="<?php echo wp_unslash(esc_attr($sn->arm_set_name)); //phpcs:ignore ?>" data-value="<?php echo esc_attr($sn->arm_form_id);?>"><?php echo wp_unslash( esc_attr($sn->arm_set_name)); //phpcs:ignore ?></li>
 															<?php endforeach;?>
 														<?php endif;?>
 													</ul>
@@ -1502,7 +1505,7 @@ if (is_rtl()) {
 										</td>
 									</tr>
                                                                         <tr class="arm_close_account_custom_css_textarea arm_hidden">
-                                                                            <th><?php esc_html_e('Custom Css', 'ARMember'); ?></th>
+                                                                            <th><?php esc_html_e('Custom CSS', 'ARMember'); ?></th>
                                                                             <td>
                                                                                 <textarea class="arm_popup_textarea" name="css" rows="4"></textarea><br/>
                                                                                 <em>e.g. .classname { color: #ffffff;}</em>
@@ -1558,8 +1561,8 @@ if (is_rtl()) {
 											<dd>
 												<ul data-id="arm_shortcode_if_user_in_trial_or_not">
 													<li data-label="<?php esc_html_e('Select Type','ARMember');?>" data-value=""><?php esc_html_e('Select Type', 'ARMember');?></li>
-													<li data-label="<?php esc_html_e('If User In Trial','ARMember');?>" data-value="arm_if_user_in_trial"><?php echo sprintf(esc_html__('If User %sIn%s Trial Period', 'ARMember'),'<b>','</b>'); //phpcs:ignore?></li>
-                                                                                                        <li data-label="<?php esc_html_e('If User Not In Trial','ARMember');?>" data-value="arm_not_if_user_in_trial"><?php echo sprintf(esc_html__('If User %sNot In%s Trial Period', 'ARMember'),'<b>','</b>'); //phpcs:ignore?></li>
+													<li data-label="<?php esc_html_e('If User In Trial','ARMember');?>" data-value="arm_if_user_in_trial"><?php echo sprintf(esc_html__('If User %sIn%s Trial Period', 'ARMember'),'<b>','</b>'); //phpcs:ignore ?></li>
+                                                                                                        <li data-label="<?php esc_html_e('If User Not In Trial','ARMember');?>" data-value="arm_not_if_user_in_trial"><?php echo sprintf(esc_html__('If User %sNot In%s Trial Period', 'ARMember'),'<b>','</b>'); //phpcs:ignore ?></li>
 													
 												</ul>
 											</dd>
@@ -1600,7 +1603,7 @@ if (is_rtl()) {
 														<?php if(!empty($all_plans)){ 
 															   foreach ($all_plans as $p) {
 
-														echo '<li data-label="' . stripslashes(esc_attr($p['arm_subscription_plan_name'])) . '" data-value="' . esc_attr($p['arm_subscription_plan_id']). '">' . stripslashes(esc_attr($p['arm_subscription_plan_name'])) . '</li>'; //phpcs:ignore
+														echo '<li data-label="' . wp_unslash(esc_attr($p['arm_subscription_plan_name'])) . '" data-value="' . esc_attr($p['arm_subscription_plan_id']). '">' . wp_unslash(esc_attr($p['arm_subscription_plan_name'])) . '</li>'; //phpcs:ignore
                                                                                         }
 																					}
                                                                                         ?>
@@ -1662,7 +1665,7 @@ if (is_rtl()) {
                                                                                             if(!empty($all_plans))
                                                                                             {
                                                                                                     foreach($all_plans as $plan) {
-															?><option value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore?></option><?php
+															?><option value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_attr($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?></option><?php
                                                                                                     }
                                                                                             }
                                                                                             ?>
@@ -1709,7 +1712,7 @@ if (is_rtl()) {
                                                                                             <?php 
 						if (!empty($all_roles)) {
                                                                                                     foreach($all_roles as $role_key => $role_name) {
-															?><option value="<?php echo esc_attr($role_key);?>"><?php echo stripslashes( esc_attr($role_name)); //phpcs:ignore?></option><?php
+															?><option value="<?php echo esc_attr($role_key);?>"><?php echo wp_unslash( esc_attr($role_name)); //phpcs:ignore ?></option><?php
                                                                                                     }
                                                                                             }
                                                                                             ?>
@@ -1810,7 +1813,7 @@ if (is_rtl()) {
 														<li data-label="<?php esc_html_e('Select Paid Post Setup', 'ARMember');?>" data-value=""><?php esc_html_e('Select Paid Post Setup', 'ARMember');?></li>
 													<?php if(!empty($setups)):?>
 														<?php foreach($setups as $ms):?>
-														<li data-label="<?php echo stripslashes( esc_attr($ms->arm_setup_name)); //phpcs:ignore?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo stripslashes( esc_html($ms->arm_setup_name)); //phpcs:ignore?></li>
+														<li data-label="<?php echo wp_unslash( esc_attr($ms->arm_setup_name)); //phpcs:ignore ?>" data-value="<?php echo esc_attr($ms->arm_setup_id);?>"><?php echo wp_unslash( esc_html($ms->arm_setup_name)); //phpcs:ignore ?></li>
 														<?php endforeach;?>
 													<?php endif;?>
 													</ul>
@@ -1997,7 +2000,7 @@ if (is_rtl()) {
 									<tr>
 										<th><?php esc_html_e('No Records Message', 'ARMember');?></th>
 										<td>
-											<input type="text" class="arm_member_current_membership_opts" name="message_no_record" value="<?php esc_html_e('There is no paid post found.', 'ARMember');?>">
+											<input type="text" class="arm_member_current_membership_opts" name="message_no_record" value="<?php esc_html_e('No paid posts found.', 'ARMember');?>">
 										</td>
 									</tr>
 								</table>
@@ -2144,7 +2147,7 @@ if (is_rtl()) {
 									<tr>
 										<th><?php esc_html_e('No Records Message', 'ARMember');?></th>
 										<td>
-											<input type="text" class="arm_member_transaction_opts" name="message_no_record" value="<?php esc_html_e('There is no any Transactions found', 'ARMember');?>">
+											<input type="text" class="arm_member_transaction_opts" name="message_no_record" value="<?php esc_html_e('No transactions found.', 'ARMember');?>">
 										</td>
 									</tr>
 								</table>
@@ -2227,7 +2230,7 @@ if (is_rtl()) {
 												?>
 												<?php $i++;endforeach;?>
 											</ul>
-											<div class="armif_tags_desc_container"><?php echo $armif_tags_desc; //phpcs:ignore?></div>
+											<div class="armif_tags_desc_container"><?php echo $armif_tags_desc; //phpcs:ignore ?></div>
 										</td>
 									</tr>
 								</table>
@@ -2325,7 +2328,7 @@ if (is_rtl()) {
 								</div>
 								<?php else:?>
 								<div class="arm_custom_drip_rule_field">
-									<label><?php esc_html_e('There is no any custom content drip rule found.', 'ARMember');?></label>
+									<label><?php esc_html_e('No custom content drip rules found.', 'ARMember');?></label>
 								</div>
 								<?php endif;?>
 							</div>
@@ -2514,7 +2517,14 @@ if (is_rtl()) {
 												<a class="arm_cancel_btn popup_close_btn arm_margin_right_12" href="javascript:void(0)"><?php esc_html_e('Cancel', 'ARMember') ?></a>
 												<button type="button" class="arm_shortcode_insert_btn arm_insrt_btn arm_margin_right_0" id="arm_shortcode_other_opts_arm_paid_post_member_transaction" data-code="arm_paid_post_member_transaction"><?php esc_html_e('Add Shortcode', 'ARMember');?></button>
                                             </div>
-                                    </div>      
+                                    </div>
+
+									<div class="arm_group_footer arm_shortcode_other_opts arm_shortcode_other_opts_arm_member_panel arm_hidden">
+											<div class="popup_content_btn_wrapper">
+												<a class="arm_cancel_btn popup_close_btn arm_margin_right_12" href="javascript:void(0)"><?php echo esc_html__('Cancel', 'ARMember'); ?></a>
+												<button type="button" class="arm_shortcode_insert_btn arm_insrt_btn arm_margin_right_0" id="arm_shortcode_other_opts_arm_member_panel" data-code="arm_member_panel"><?php echo esc_html__('Add Shortcode', 'ARMember'); ?></button>
+											</div>
+									</div>
                                     <?php do_action('arm_shortcode_add_other_tab_buttons'); ?>                            
                             </div>
                             <!-- add conditional shortcode buttons -->
@@ -2556,7 +2566,7 @@ if (is_rtl()) {
 							<th><?php esc_html_e('Restriction Type', 'ARMember'); ?></th>
 							<td>
 								<input type="hidden" id="arm_restriction_type" name="type" value="hide" />
-								<dl class="arm_selectbox column_level_dd arm_width_330">
+								<dl class="arm_selectbox column_level_dd arm_width_100_pct">
 									<dt><span></span><input type="text" style="display:none;" value="" class="arm_autocomplete"/><i class="armfa armfa-caret-down armfa-lg"></i></dt>
 									<dd>
 										<ul data-id="arm_restriction_type">
@@ -2571,13 +2581,13 @@ if (is_rtl()) {
 							<th><?php esc_html_e('Target Users', 'ARMember'); ?></th>
 							<td>
 								<select name="plan" class="arm_chosen_selectbox arm_width_350" multiple data-placeholder="<?php esc_html_e('Everyone', 'ARMember');?>" tabindex="-1" >
-									<option value="registered"><?php esc_html_e('Loggedin Users', 'ARMember');?></option>
-									<option value="unregistered"><?php esc_html_e('Non Loggedin Users', 'ARMember');?></option>
+									<option value="registered"><?php esc_html_e('Logged-In Users', 'ARMember');?></option>
+									<option value="unregistered"><?php esc_html_e('Non Logged-In Users', 'ARMember');?></option>
 									<?php 
 									if(!empty($all_plans))
 									{
 										foreach($all_plans as $plan) {
-											?><option value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo stripslashes( esc_html($plan['arm_subscription_plan_name']) ); //phpcs:ignore?></option><?php
+											?><option value="<?php echo esc_attr($plan['arm_subscription_plan_id']);?>"><?php echo wp_unslash( esc_html($plan['arm_subscription_plan_name']) ); //phpcs:ignore ?></option><?php
 										}
 									}
 									?>
@@ -2585,38 +2595,11 @@ if (is_rtl()) {
 								</select>
 							</td>
 						</tr>
-<!--						<tr>
-							<th><?php esc_html_e('Enter content here which will be restricted', 'ARMember'); ?></th>
-							<td>
-								<?php 
-								$armshortcodecontent_editor = array(
-									'textarea_name' => 'armshortcodecontent',
-									'media_buttons' => false,
-									'textarea_rows' => 5,
-									'default_editor' => 'html',
-									'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
-									'tinymce' => true,
-								);
-								wp_editor('', 'armshortcodecontent', $armshortcodecontent_editor);
-								?>
-							</td>
-						</tr>
-						<tr>
-							<th><?php esc_html_e('What to display when content is restricted', 'ARMember'); ?></th>
-							<td>
-								<?php 
-								$armelse_message_editor = array(
-									'textarea_name' => 'armelse_message',
-									'media_buttons' => false,
-									'textarea_rows' => 5,
-									'default_editor' => 'html',
-									'editor_css' => '<style type="text/css"> body#tinymce{margin:0px !important;} </style>',
-									'tinymce' => true,
-								);
-								wp_editor('', 'armelse_message', $armelse_message_editor);
-								?>
-							</td>
-						</tr>-->
+						<?php
+						$arm_shortcodes_additional_options = '';
+						$arm_shortcodes_additional_options = apply_filters('arm_restrict_content_additional_options', $arm_shortcodes_additional_options);
+						echo $arm_shortcodes_additional_options; //phpcs:ignore
+						?>
 					</table>
 				</div>
 				<div class="arm_group_footer">
@@ -2640,6 +2623,9 @@ jQuery(function($){
 			no_results_text: "<?php esc_html_e('Oops, nothing found', 'ARMember');?>"
 		});
     }
+	jQuery(document).on('blur', '.chosen-container-multi .chosen-search-input', function () {
+		jQuery(this).closest('.chosen-container').removeClass('chosen-container-active');
+	});
 	if (jQuery.isFunction(jQuery().colpick))
     {
 		jQuery('.arm_colorpicker').each(function (e) {
