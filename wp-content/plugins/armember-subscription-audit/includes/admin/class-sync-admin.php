@@ -51,8 +51,55 @@ final class Sync_Admin {
 		return array( isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0, isset( $_POST['plan_id'] ) ? absint( $_POST['plan_id'] ) : 0 );
 	}
 
+	/** @var array|null Last notice raised during an AJAX request. */
+	private $ajax_notice = null;
+
+	private function is_ajax() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in guard().
+		return ! empty( $_POST['armsa_ajax'] );
+	}
+
 	private function notice( $type, $msg ) {
+		if ( $this->is_ajax() ) {
+			$this->ajax_notice = array( $type, $msg );
+			return;
+		}
 		set_transient( 'armsa_notice_' . get_current_user_id(), array( $type, $msg ), 120 );
+	}
+
+	/** Re-renders the Sync and Timeline panes so the page can be updated without a reload. */
+	private function panes_html( $user_id ) {
+		$rows = $this->repo->rows_for_user( $user_id );
+		if ( ! $rows ) {
+			return array( 'sync' => '', 'timeline' => '' );
+		}
+		$user    = $rows[0]['user'];
+		$service = $this->service();
+		$p2      = array();
+		foreach ( $rows as $r ) {
+			$stored              = Sync_Service::stored( $user_id, $r['plan_id'] );
+			$a                   = Sync_Service::decode( $stored );
+			$p2[ $r['plan_id'] ] = array(
+				'stored'    => $stored,
+				'a'         => $a ? $a : $service->preview( $user_id, $r['plan_id'] ),
+				'is_stored' => (bool) $a,
+				'jobs'      => Queue::jobs_for( $user_id, $r['plan_id'] ),
+			);
+		}
+		$timeline = Logger::timeline( $user_id, 0, 300 );
+
+		ob_start();
+		foreach ( $rows as $row ) {
+			echo '<h2 class="armsa-pane-title">' . esc_html( $row['plan_name'] ) . '</h2>';
+			include ARMSA_DIR . 'admin/views/sync-panel.php';
+		}
+		$sync = ob_get_clean();
+
+		ob_start();
+		include ARMSA_DIR . 'admin/views/sync-timeline.php';
+		$tl = ob_get_clean();
+
+		return array( 'sync' => $sync, 'timeline' => $tl );
 	}
 
 	public static function render_notice() {
@@ -65,6 +112,19 @@ final class Sync_Admin {
 	}
 
 	private function back_to_member( $user_id ) {
+		if ( $this->is_ajax() ) {
+			$n     = $this->ajax_notice ? $this->ajax_notice : array( 'success', __( 'Done.', 'armember-subscription-audit' ) );
+			$panes = $this->panes_html( (int) $user_id );
+			wp_send_json(
+				array(
+					'success'  => 'error' !== $n[0],
+					'type'     => $n[0],
+					'message'  => $n[1],
+					'sync'     => $panes['sync'],
+					'timeline' => $panes['timeline'],
+				)
+			);
+		}
 		wp_safe_redirect( Admin_Menu::details_url( $user_id ) );
 		exit;
 	}

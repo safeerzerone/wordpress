@@ -242,5 +242,67 @@ foreach ( $history as $h ) {
 		var a = e.target.closest('a[href^="#armsa-enter-"]');
 		if (a) { show('sync'); }
 	});
+
+	// ---- AJAX submission for the Gateway Sync tab (no page reload, toast + loader) ----
+	var toasts = document.createElement('div');
+	toasts.className = 'armsa-toasts';
+	document.body.appendChild(toasts);
+	function toast(msg, type) {
+		var t = document.createElement('div');
+		t.className = 'armsa-toast armsa-toast-' + (type || 'success');
+		t.setAttribute('role', 'status');
+		t.textContent = msg;
+		var x = document.createElement('button');
+		x.type = 'button'; x.className = 'armsa-toast-x'; x.setAttribute('aria-label', 'Dismiss'); x.textContent = '×';
+		x.addEventListener('click', function () { t.remove(); });
+		t.appendChild(x);
+		toasts.appendChild(t);
+		setTimeout(function () { if (t.parentNode) { t.remove(); } }, type === 'error' ? 9000 : 6000);
+	}
+	var busy = false;
+	root.addEventListener('submit', function (e) {
+		var form = e.target;
+		var pane = form.closest('.armsa-pane[data-pane="sync"]');
+		if (!pane || !form.querySelector('input[name="action"][value^="armsa_"]')) { return; }
+		e.preventDefault();
+		if (busy) { return; }
+		busy = true;
+		var fd = new FormData(form);
+		fd.append('armsa_ajax', '1');
+		var btn = form.querySelector('button[type="submit"]');
+		if (btn) { btn.classList.add('is-loading'); btn.disabled = true; }
+		pane.classList.add('armsa-loading');
+		pane.setAttribute('aria-busy', 'true');
+		fetch(form.getAttribute('action'), { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.text().then(function (txt) { try { return JSON.parse(txt); } catch (err) { throw new Error('Unexpected response (HTTP ' + r.status + ').'); } }); })
+			.then(function (d) {
+				if (typeof d.sync === 'string' && d.sync !== '') { pane.innerHTML = d.sync; }
+				var tl = root.querySelector('.armsa-pane[data-pane="timeline"]');
+				if (tl && typeof d.timeline === 'string' && d.timeline !== '') { tl.innerHTML = d.timeline; }
+				toast(d.message || 'Done.', d.type || (d.success ? 'success' : 'error'));
+			})
+			.catch(function (err) {
+				if (btn) { btn.classList.remove('is-loading'); btn.disabled = false; }
+				toast(err.message || 'Request failed. Please try again.', 'error');
+			})
+			.then(function () {
+				busy = false;
+				pane.classList.remove('armsa-loading');
+				pane.removeAttribute('aria-busy');
+			});
+	});
 })();
 </script>
+<style>
+.armsa-pane[data-pane="sync"] { position: relative; }
+.armsa-pane.armsa-loading::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.6); z-index: 5; cursor: progress; }
+.armsa-pane.armsa-loading::before { content: ""; position: absolute; top: 80px; left: 50%; width: 34px; height: 34px; margin-left: -17px; border: 3px solid #c3c4c7; border-top-color: #2271b1; border-radius: 50%; animation: armsa-spin .7s linear infinite; z-index: 6; }
+.armsa-pane .button.is-loading { position: relative; color: transparent !important; pointer-events: none; }
+.armsa-pane .button.is-loading::after { content: ""; position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; margin: -8px 0 0 -8px; border: 2px solid #8c8f94; border-top-color: #2271b1; border-radius: 50%; animation: armsa-spin .7s linear infinite; }
+@keyframes armsa-spin { to { transform: rotate(360deg); } }
+.armsa-toasts { position: fixed; top: 44px; right: 20px; z-index: 100000; display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.armsa-toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: #fff; border-left: 4px solid #00a32a; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; }
+.armsa-toast-warning { border-left-color: #dba617; }
+.armsa-toast-error { border-left-color: #d63638; }
+.armsa-toast-x { margin-left: auto; background: none; border: 0; font-size: 18px; line-height: 1; cursor: pointer; color: #787c82; }
+</style>
