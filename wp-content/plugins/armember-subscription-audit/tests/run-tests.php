@@ -250,6 +250,21 @@ $r = $split( false, 'm@example.test' );
 t( 'subscription on another customer with the member e-mail (unconfirmed): accepted via e-mail match', ! empty( $r['proposals'] ) || Status::OV_READY === $r['overall']['status'] || Status::GW_OWNERSHIP === $r['gateway']['status'], $r['gateway']['status'] );
 $r = $split( false, 'stranger@example.test' );
 t( 'subscription on an unrelated unconfirmed customer: blocked, nothing proposed', ! $r['proposals'] && Status::OV_READY !== $r['overall']['status'], $r['gateway']['status'] );
+// Stripe already collected money that ARMember has not recorded -> the status must say so.
+$h = $whttp();
+$h->route( '/v1/invoices', array( 'ok' => true, 'body' => array( 'data' => array(
+	array( 'id' => 'in_1', 'status' => 'paid', 'amount_paid' => 2000, 'amount_due' => 2000, 'currency' => 'gbp', 'created' => 1800000000, 'payment_intent' => 'pi_1' ),
+	array( 'id' => 'in_0', 'status' => 'paid', 'amount_paid' => 0, 'amount_due' => 0, 'currency' => 'gbp', 'created' => 1700000000 ),
+) ) ) );
+$done0 = $done;
+$done0['pay']['count'] = 0;
+$r = run_assess( $done0, $h );
+$fail = array_filter( $r['arm']['checks'], function ( $c ) { return 'fail' === $c['status'] && false !== strpos( $c['label'], 'Paid Stripe invoices' ); } );
+t( 'paid Stripe invoice (>0) but 0 ARMember payment rows: explicit failed check + explanation (the £0 trial invoice is ignored)', 1 === count( $fail ) && false !== strpos( $r['arm']['explain'], 'NOT recorded' ), $r['arm']['explain'] );
+$done_paid = $done;
+$done_paid['pay']['count'] = 1;
+$r = run_assess( $done_paid, $h );
+t( 'same invoice recorded in ARMember: the check passes', ! array_filter( $r['arm']['checks'], function ( $c ) { return 'fail' === $c['status'] && false !== strpos( $c['label'], 'Paid Stripe invoices' ); } ) );
 section( 'Recovery by e-mail: PayPal and card use their own gateway adapters' );
 $ppi = $pp( array( 'meta' => array( 'subscr_id' => '', 'raw' => array( 'arm_subscr_id' => '', 'arm_paypal' => array( 'arm_subscr_id' => '' ) ) ) ) );
 $h   = new Fake_Http();

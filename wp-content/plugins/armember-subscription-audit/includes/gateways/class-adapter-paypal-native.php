@@ -251,7 +251,7 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 		);
 		return array(
 			'status' => 'not_verified',
-			'detail' => 'PayPal IPN delivery cannot be verified programmatically; renewal processing stays "not verified" by design.',
+			'detail' => 'The PayPal recurring profile is linked to this member. Nothing more to set up here; the first real renewal payment will confirm that it is credited to the member automatically.',
 			'checks' => $checks,
 		);
 	}

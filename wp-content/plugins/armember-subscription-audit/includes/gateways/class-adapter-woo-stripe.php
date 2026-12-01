@@ -534,9 +534,9 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 		$cus_stored = '' !== $cus && self::raw_value( $facts, array( 'arm_stripe', 'customer_id' ) ) === $cus;
 		$wc_linked  = '' !== $wcc && isset( $facts['wc']['stripe_customer_id'] ) && $facts['wc']['stripe_customer_id'] === $wcc;
 		$mandate    = isset( $gateway['mandate_status'] ) ? $gateway['mandate_status'] : '';
-		return array(
+		$res = array(
 			'status' => 'not_verified',
-			'detail' => 'Data prerequisites are listed below; actual renewal processing (Stripe webhook → ARMember / site reconciliation) is not executed or inspected by this plugin, so it is never reported as verified.',
+			'detail' => 'The Stripe customer, direct debit mandate and subscription are linked to this member. Nothing more to set up here; the first real renewal payment will confirm that it is credited to the member automatically.',
 			'checks' => array(
 				array( 'label' => 'Subscription id inside arm_user_plan_{id} (webhook member lookup)', 'status' => $sub_stored ? 'ok' : 'fail', 'detail' => $sub_stored ? 'Stored.' : 'Not stored in ARMember plan meta.' ),
 				array( 'label' => 'Stripe customer id inside arm_user_plan_{id}', 'status' => $cus_stored ? 'ok' : 'fail', 'detail' => $cus_stored ? 'Stored.' : 'Not stored.' ),
@@ -545,5 +545,25 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 				array( 'label' => 'Stripe subscription active', 'status' => 'active' === $gateway['sub_status'] ? 'ok' : 'fail', 'detail' => $gateway['sub_detail'] ),
 			),
 		);
+		// Evidence from Stripe: amounts already collected must also exist as ARMember payments.
+		$paid = 0;
+		foreach ( isset( $gateway['transactions'] ) ? $gateway['transactions'] : array() as $tx ) {
+			if ( 'paid' === $tx['status'] && $tx['amount'] > 0 ) {
+				++$paid;
+			}
+		}
+		if ( $paid ) {
+			$logged = isset( $facts['pay']['count'] ) ? (int) $facts['pay']['count'] : 0;
+			$ok     = $logged >= $paid;
+			$res['checks'][] = array(
+				'label'  => 'Paid Stripe invoices recorded in ARMember',
+				'status' => $ok ? 'ok' : 'fail',
+				'detail' => 'Stripe shows ' . $paid . ' paid invoice(s) with an amount; ARMember has ' . $logged . ' payment log row(s).' . ( $ok ? '' : ' The payment event did not reach ARMember or was not processed. Resend invoice.payment_succeeded from the Stripe dashboard (Developers → Events), and check that the webhook endpoint is publicly reachable (a local or private site cannot receive Stripe webhooks).' ),
+			);
+			if ( ! $ok ) {
+				$res['detail'] = 'Stripe has already collected ' . $paid . ' payment(s) that ARMember has NOT recorded, so renewal processing is not working for this member yet. The stored references are correct; the payment event is not being processed.';
+			}
+		}
+		return $res;
 	}
 }

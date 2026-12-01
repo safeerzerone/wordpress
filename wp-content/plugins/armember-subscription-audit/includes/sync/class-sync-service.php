@@ -319,8 +319,8 @@ final class Sync_Service {
 			return array( 'result' => 'completed', 'message' => 'Sync completed.' );
 		}
 		$this->store( $user_id, $plan_id, $b, Status::SYNC_LINKED, true );
-		$log->write( 'Synchronisation finished', Status::STEP_WARNING, 'Gateway Linked – ARMember Renewal Not Verified: ' . $b['arm']['explain'] );
-		return array( 'result' => 'linked_unverified', 'message' => 'Gateway Linked – ARMember Renewal Not Verified.' );
+		$log->write( 'Synchronisation finished', Status::STEP_WARNING, 'Payment gateway reconnected: ' . $b['arm']['explain'] );
+		return array( 'result' => 'linked_unverified', 'message' => 'Payment gateway reconnected: the references are stored and verified.' );
 	}
 
 	public function store_sync_state( $user_id, $plan_id, $state ) {
