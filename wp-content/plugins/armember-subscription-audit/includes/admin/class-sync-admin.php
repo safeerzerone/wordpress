@@ -71,7 +71,7 @@ final class Sync_Admin {
 	private function panes_html( $user_id ) {
 		$rows = $this->repo->rows_for_user( $user_id );
 		if ( ! $rows ) {
-			return array( 'sync' => '', 'timeline' => '' );
+			return array( 'sync' => '', 'timeline' => '', 'actions' => '' );
 		}
 		$user    = $rows[0]['user'];
 		$service = $this->service();
@@ -96,10 +96,19 @@ final class Sync_Admin {
 		$sync = ob_get_clean();
 
 		ob_start();
+		foreach ( $rows as $row ) {
+			if ( count( $rows ) > 1 ) {
+				echo '<h2 class="armsa-pane-title">' . esc_html( $row['plan_name'] ) . '</h2>';
+			}
+			include ARMSA_DIR . 'admin/views/sync-actions.php';
+		}
+		$actions = ob_get_clean();
+
+		ob_start();
 		include ARMSA_DIR . 'admin/views/sync-timeline.php';
 		$tl = ob_get_clean();
 
-		return array( 'sync' => $sync, 'timeline' => $tl );
+		return array( 'sync' => $sync, 'timeline' => $tl, 'actions' => $actions );
 	}
 
 	public static function render_notice() {
@@ -122,6 +131,7 @@ final class Sync_Admin {
 					'message'  => $n[1],
 					'sync'     => $panes['sync'],
 					'timeline' => $panes['timeline'],
+					'actions'  => $panes['actions'],
 				)
 			);
 		}
