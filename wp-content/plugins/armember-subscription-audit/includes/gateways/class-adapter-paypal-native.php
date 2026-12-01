@@ -132,7 +132,26 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 			$msg  = isset( $body['L_LONGMESSAGE0'] ) ? (string) $body['L_LONGMESSAGE0'] : 'PayPal returned a failure.';
 			// 11592 = invalid profile id (documented NVP error); anything else is treated as an API error, not as proof.
 			if ( '11592' === $code ) {
-				$b['invalid']['paypal_profile_id'] = 'PayPal does not recognise this profile id.';
+				// ARMember itself recorded this id from a real PayPal IPN payment of THIS member: PayPal's own server
+				// proved it. The NVP API not listing it points to credentials / sandbox-vs-live of the API account.
+				$from_log = false;
+				foreach ( isset( $found['paypal_profile_id'] ) ? $found['paypal_profile_id'] : array() as $e ) {
+					if ( 0 === strpos( $e['source'], 'Payment log' ) ) {
+						$from_log = true;
+					}
+				}
+				if ( $from_log && ! empty( $facts['pay']['count'] ) ) {
+					$env = ! empty( $nvp['sandbox'] ) ? 'sandbox' : 'live';
+					$b['objects']['paypal_profile_id'] = $id;
+					$b['sub_status']                   = 'unknown';
+					$b['sub_detail']                   = 'The PayPal ' . $env . ' API does not list this profile, but ARMember recorded it from a PayPal IPN payment of this member. Check that ARMember\'s PayPal API credentials and mode (sandbox/live) belong to the account that took the payment.';
+					$b['ownership']                    = 'verified';
+					$b['ownership_note']               = 'Confirmed by ARMember\'s own PayPal IPN payment history for this member (not by the PayPal API).';
+					$b['webhook']                      = array( 'checked' => false, 'ok' => false, 'detail' => 'The IPN URL of an existing profile cannot be read via the API; ARMember already received IPN for it.' );
+					self::step( $b, 'PayPal profile lookup', Status::STEP_WARNING, 'PayPal ' . $env . ' API does not list the profile (' . $msg . '); accepted from ARMember\'s IPN payment history.', $id );
+					return $b;
+				}
+				$b['invalid']['paypal_profile_id'] = 'PayPal does not recognise this profile id' . ( ! empty( $nvp['sandbox'] ) ? ' in the SANDBOX API' : ' in the LIVE API' ) . ' (check that ARMember\'s PayPal API credentials and mode match the account that created it).';
 				self::step( $b, 'PayPal profile lookup', Status::STEP_FAILED, 'Profile not found in PayPal.', $id, $msg );
 			} else {
 				$b['error'] = 'PayPal error ' . $code . ': ' . $msg;
