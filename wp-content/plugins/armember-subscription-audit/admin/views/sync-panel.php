@@ -163,7 +163,18 @@ $overall_k  = $a ? Status::effective_overall( $a['overall']['status'], $sync_sta
 				<p class="description"><?php esc_html_e( 'Candidates found at the gateway (matched by e-mail or stored locally). Ownership is NOT proven by e-mail — confirm only after checking the record yourself:', 'armember-subscription-audit' ); ?></p>
 				<ul class="armsa-list">
 				<?php foreach ( $fd['cands'] as $c ) : ?>
-					<li><code><?php echo esc_html( $c['value'] ); ?></code> — <?php echo esc_html( $c['note'] ); ?></li>
+					<li><code><?php echo esc_html( $c['value'] ); ?></code> — <?php echo esc_html( $c['note'] ); ?>
+							<?php if ( ! empty( $fd['editable'] ) ) : ?>
+								<?php Sync_Admin::form_open( 'stage', $uid, $pid ); ?>
+									<input type="hidden" name="field_key" value="<?php echo esc_attr( $fk ); ?>">
+									<input type="hidden" name="field_value" value="<?php echo esc_attr( $c['value'] ); ?>">
+									<input type="hidden" name="confirm_ownership" value="1">
+									<input type="hidden" name="confirm_replace" value="1">
+									<input type="hidden" name="confirm_stage" value="1">
+									<button type="submit" class="button button-small"><?php esc_html_e( 'Use this one (I verified it belongs to this member)', 'armember-subscription-audit' ); ?></button>
+								</form>
+							<?php endif; ?>
+						</li>
 				<?php endforeach; ?>
 				</ul>
 			<?php endif; ?>
@@ -226,6 +237,38 @@ $overall_k  = $a ? Status::effective_overall( $a['overall']['status'], $sync_sta
 		</ul>
 	<?php endif; ?>
 
+	<?php /* ---------------- E. Payment history of the former record ---------------- */ ?>
+	<?php
+	if ( 'recurring' === ( isset( $a['payment_type']['type'] ) ? $a['payment_type']['type'] : '' ) ) :
+		$orph = ( new \ARMSA\Payment_Relinker( new \ARMSA\Payment_History() ) )->candidates( $uid, $pid, \ARMSA\Payment_Relinker::refs_from_assessment( $a ), isset( $user['email'] ) ? $user['email'] : '' );
+		?>
+		<h4><?php esc_html_e( 'E. Payment History of a Former Record', 'armember-subscription-audit' ); ?></h4>
+		<?php if ( ! $orph ) : ?>
+			<p class="description"><?php esc_html_e( 'No orphaned ARMember payment rows (belonging to a deleted user) match this member by payer e-mail or by the recovered gateway references, so there is no history to reconnect. Payment history is never invented.', 'armember-subscription-audit' ); ?></p>
+		<?php else : ?>
+			<p class="description"><?php esc_html_e( 'These payment-log rows belong to a user that no longer exists and match this member. Re-attaching changes only their user id; amounts, dates and tokens are untouched.', 'armember-subscription-audit' ); ?></p>
+			<?php Sync_Admin::form_open( 'relink_payments', $uid, $pid ); ?>
+			<table class="widefat striped"><thead><tr><th></th><th>#</th><th><?php esc_html_e( 'Former user', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Gateway', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Amount', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Date', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Status', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Matched by', 'armember-subscription-audit' ); ?></th></tr></thead><tbody>
+			<?php foreach ( $orph as $o ) : ?>
+				<tr><td><input type="checkbox" name="log_ids[]" value="<?php echo esc_attr( $o['log_id'] ); ?>" checked></td><td><?php echo esc_html( $o['log_id'] ); ?></td><td>#<?php echo esc_html( $o['old_user_id'] ); ?></td><td><?php echo esc_html( $o['gateway'] ); ?></td><td><?php echo esc_html( $o['amount'] ); ?></td><td><?php echo esc_html( $o['date'] ); ?></td><td><?php echo esc_html( $o['status'] ); ?></td><td class="armsa-break"><?php echo esc_html( $o['reason'] ); ?></td></tr>
+			<?php endforeach; ?>
+			</tbody></table>
+			<p><label><input type="checkbox" name="confirm_relink" value="1" required> <?php esc_html_e( 'I verified these payments belong to this member', 'armember-subscription-audit' ); ?></label></p>
+			<?php Sync_Admin::button( __( 'Re-attach selected payments', 'armember-subscription-audit' ), true ); ?>
+			</form>
+		<?php endif; ?>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $a['lookup']['transactions'] ) ) : ?>
+		<h4><?php esc_html_e( 'F. Stripe Transactions for this Subscription (read-only)', 'armember-subscription-audit' ); ?></h4>
+		<p class="description"><?php esc_html_e( 'What Stripe has already billed. These are NOT copied into ARMember by this plugin: ARMember records a payment when Stripe\'s event for it reaches the site. If an invoice below is paid but ARMember shows no payment, resend that event from the Stripe dashboard (Developers → Events → invoice.payment_succeeded → Resend) now that the subscription id is stored.', 'armember-subscription-audit' ); ?></p>
+		<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Invoice', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Status', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Paid', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Due', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Date (UTC)', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'PaymentIntent', 'armember-subscription-audit' ); ?></th></tr></thead><tbody>
+		<?php foreach ( $a['lookup']['transactions'] as $tx ) : ?>
+			<tr><td><code><?php echo esc_html( $tx['id'] ); ?></code></td><td><?php echo esc_html( $tx['status'] ); ?></td><td><?php echo esc_html( $tx['amount'] . ' ' . $tx['currency'] ); ?></td><td><?php echo esc_html( $tx['due'] . ' ' . $tx['currency'] ); ?></td><td><?php echo esc_html( $tx['date'] ); ?></td><td><code><?php echo esc_html( $tx['intent'] ); ?></code></td></tr>
+		<?php endforeach; ?>
+		</tbody></table>
+	<?php endif; ?>
+
 	<?php /* ---------------- Sync actions ---------------- */ ?>
 	<h4><?php esc_html_e( 'Synchronisation Actions', 'armember-subscription-audit' ); ?></h4>
 	<?php
@@ -251,7 +294,7 @@ $overall_k  = $a ? Status::effective_overall( $a['overall']['status'], $sync_sta
 	$can_lookup  = ! $unsupported && ! $active( 'assess' );
 	$why_lookup  = ! $is_rec ? __( 'Only recurring plans are synchronised with a payment gateway.', 'armember-subscription-audit' ) : ( $unsupported ? __( 'No supported gateway integration for this payment model.', 'armember-subscription-audit' ) : __( 'A gateway lookup is already queued or running.', 'armember-subscription-audit' ) );
 	$can_sync    = $pd['is_stored'] && Status::OV_READY === $a['overall']['status'] && ! $active( 'sync' ) && Status::SYNC_QUEUED !== $sync_state && Status::SYNC_RUNNING !== $sync_state;
-	$why_sync    = ! $pd['is_stored'] ? __( 'Not assessed with the gateway yet — run "Retrieve Gateway Information" first.', 'armember-subscription-audit' ) : ( Status::OV_READY !== $a['overall']['status'] ? $a['overall']['action'] : __( 'A synchronisation is already queued or running.', 'armember-subscription-audit' ) );
+	$why_sync    = ! $pd['is_stored'] ? __( 'Not assessed with the gateway yet — run "Retrieve Gateway Information" first.', 'armember-subscription-audit' ) : ( in_array( $a['overall']['status'], array( Status::OV_LINKED_UNVER, Status::OV_RENEWAL_OK ), true ) ? __( 'Already synchronised: the gateway references are stored in ARMember, nothing is left to write.', 'armember-subscription-audit' ) : ( Status::OV_READY !== $a['overall']['status'] ? $a['overall']['action'] : __( 'A synchronisation is already queued or running.', 'armember-subscription-audit' ) ) );
 	$can_retry   = $last_sync && 'failed' === $last_sync['status'];
 	?>
 	<?php
@@ -275,7 +318,7 @@ $overall_k  = $a ? Status::effective_overall( $a['overall']['status'], $sync_sta
 		$card( '1', __( 'Assess Member', 'armember-subscription-audit' ), __( 'Checks WordPress, ARMember and WooCommerce data instantly. No gateway is contacted.', 'armember-subscription-audit' ), 'assess_local', __( 'Assess Member', 'armember-subscription-audit' ), $is_rec, __( 'Only recurring (Subscription / Recurring Payment) plans are assessed.', 'armember-subscription-audit' ) );
 		$card( '2', __( 'Retrieve Gateway Information', 'armember-subscription-audit' ), __( 'Queued background lookup that retrieves and verifies the gateway records (read-only).', 'armember-subscription-audit' ), 'queue_assess', __( 'Retrieve / Verify', 'armember-subscription-audit' ), $can_lookup, $why_lookup );
 		$card( '3', __( 'Queue Synchronisation', 'armember-subscription-audit' ), __( 'Stores the verified references in ARMember. Re-checked live before anything is written.', 'armember-subscription-audit' ), 'queue_sync', __( 'Queue Synchronisation', 'armember-subscription-audit' ), $can_sync, $why_sync, true );
-		$card( '4', __( 'Retry Synchronisation', 'armember-subscription-audit' ), __( 'Re-queues the latest sync job if it failed.', 'armember-subscription-audit' ), 'retry_jobs', __( 'Retry Synchronisation', 'armember-subscription-audit' ), (bool) $can_retry, __( 'The latest sync job has not failed.', 'armember-subscription-audit' ), false, '<input type="hidden" name="job_ids[]" value="' . esc_attr( $last_sync ? $last_sync['id'] : 0 ) . '">' );
+		$card( '4', __( 'Retry Synchronisation', 'armember-subscription-audit' ), __( 'Re-queues the latest sync job if it failed.', 'armember-subscription-audit' ), 'retry_jobs', __( 'Retry Synchronisation', 'armember-subscription-audit' ), (bool) $can_retry, __( 'Nothing to retry: the latest sync job did not fail.', 'armember-subscription-audit' ), false, '<input type="hidden" name="job_ids[]" value="' . esc_attr( $last_sync ? $last_sync['id'] : 0 ) . '">' );
 		?>
 	</div>
 	<?php if ( $jobs ) : ?>

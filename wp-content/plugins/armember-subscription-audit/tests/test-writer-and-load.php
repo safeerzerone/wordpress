@@ -38,6 +38,18 @@ class Stub_Wpdb {
 $GLOBALS['wpdb'] = new Stub_Wpdb();
 require_once dirname( __DIR__ ) . '/includes/sync/class-installer.php';
 require_once dirname( __DIR__ ) . '/includes/sync/class-arm-writer.php';
+require_once dirname( __DIR__ ) . '/includes/sync/class-wc-writer.php';
+if ( ! function_exists( 'get_user_option' ) ) {
+	function get_user_option( $opt, $uid ) {
+		return isset( $GLOBALS['stub_opt'][ $uid ][ $opt ] ) ? $GLOBALS['stub_opt'][ $uid ][ $opt ] : false;
+	}
+	function update_user_option( $uid, $opt, $val ) {
+		++$GLOBALS['stub_calls']['update_user_option'];
+		$GLOBALS['stub_opt'][ $uid ][ $opt ] = $val;
+		return true;
+	}
+}
+$GLOBALS['stub_calls']['update_user_option'] = 0;
 
 section( 'Arm_Writer (stubbed WordPress meta)' );
 $base_meta = array(
@@ -76,6 +88,17 @@ t( 'rejects malformed identifier values', ! $res6['applied'] );
 $res7 = $w->apply( 11, 5, $props, $log );
 t( 'missing plan meta: nothing written, reported', $res7['error'] && ! $res7['applied'] );
 
+section( 'Wc_Writer (WooCommerce customer link)' );
+$wl = new \ARMSA\Wc_Writer();
+$o1 = $wl->link_customer( 10, 'cus_W1', $log );
+t( 'links the existing Stripe customer to the WP user and verifies it', $o1['applied'] && $o1['verified'] && 'cus_W1' === $GLOBALS['stub_opt'][10]['_stripe_customer_id'] );
+$o2 = $wl->link_customer( 10, 'cus_W1', $log );
+t( 'idempotent: second run writes nothing', $o2['verified'] && ! $o2['applied'] && 1 === $GLOBALS['stub_calls']['update_user_option'] );
+$o3 = $wl->link_customer( 10, 'cus_OTHER', $log );
+t( 'never overwrites a different existing customer', ! $o3['applied'] && 'cus_W1' === $GLOBALS['stub_opt'][10]['_stripe_customer_id'] && 1 === $GLOBALS['stub_calls']['update_user_option'] );
+$o4 = $wl->link_customer( 11, "cus_x'; DROP", $log );
+t( 'rejects malformed customer ids', ! $o4['applied'] && 1 === $GLOBALS['stub_calls']['update_user_option'] );
+
 // ---- Source-level safety assertions ---------------------------------------------------------
 section( 'Static safety checks' );
 $root = dirname( __DIR__ );
@@ -90,5 +113,8 @@ $views = file_get_contents( $root . '/admin/views/sync-panel.php' ) . file_get_c
 t( 'all POST handlers verify capability + nonce (guard())', substr_count( $all, '$this->guard();' ) >= 8 );
 t( 'writes to ARMember data happen only in Arm_Writer', 1 === preg_match_all( '/update_user_meta\((?!\s*get_current_user_id\(\), self::COLUMNS_META)/', $all ) && false !== strpos( file_get_contents( $root . '/includes/sync/class-arm-writer.php' ), 'update_user_meta(' ) );
 t( 'no raw SQL against ARMember tables for writes (no UPDATE/DELETE/INSERT on arm_ tables)', ! preg_match( '/(UPDATE|DELETE\s+FROM|INSERT\s+INTO)\s+`?\{?\$?[a-z_>\-]*arm_(?!ARMSA)(?!sa)/i', preg_replace( '/armsa_/', '', $all ) ) );
+$rl = file_get_contents( $root . '/includes/sync/class-payment-relinker.php' );
+t( 'payment relinker writes exactly one column (arm_user_id) and only through $wpdb->update, never DELETE/INSERT', 1 === substr_count( $rl, '$wpdb->update(' ) && false !== strpos( $rl, "array( 'arm_user_id' => (int) \$user_id )" ) && ! preg_match( '/DELETE\s+FROM|INSERT\s+INTO|->delete\(|->insert\(/i', $rl ) );
+t( 'payment relinker only touches rows whose user no longer exists (LEFT JOIN users … IS NULL) and requires admin confirmation in the handler', false !== strpos( $rl, 'u.`ID` IS NULL' ) && false !== strpos( file_get_contents( $root . '/includes/admin/class-sync-admin.php' ), 'confirm_relink' ) );
 t( 'credentials are never rendered in views', false === stripos( $views, 'secret' ) && false === stripos( $views, 'signature' ) );
 t( 'logs/changes tables have no update or delete code', ! preg_match( '/(UPDATE|DELETE FROM)\s+`?\{\$(logs|chg)\}/i', $all ) && ! preg_match( '/->(update|delete)\(\s*Installer::table\(\s*\'(logs|changes)\'/', $all ) );

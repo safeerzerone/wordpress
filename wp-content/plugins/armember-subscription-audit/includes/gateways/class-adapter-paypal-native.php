@@ -4,8 +4,7 @@
  * driven by IPN (?arm-listener=arm_paypal_notify). The installed ARMember has no PayPal REST client.
  *
  * Supported read-only lookup: NVP GetRecurringPaymentsProfileDetails for a KNOWN profile id, using the
- * credentials ARMember already stores. There is NO supported API to search profiles by e-mail, so e-mail
- * discovery is reported as unsupported. The IPN URL of an existing profile cannot be read through the API,
+ * credentials ARMember already stores. PayPal has NO call to search profiles by e-mail; discovery is best effort (TransactionSearch + GetTransactionDetails by e-mail, candidates only). The IPN URL of an existing profile cannot be read through the API,
  * therefore renewal processing can never be reported as verified here.
  *
  * Not supported (documented): PayPal Subscriptions API, vault tokens/billing agreements, and the
@@ -49,7 +48,7 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 				'key' => 'paypal_profile_id', 'label' => 'PayPal recurring profile / subscription ID', 'required' => true, 'format' => self::RE_PROFILE, 'format_hint' => 'I-XXXXXXXXXXXX',
 				'store' => 'armember', 'source' => 'arm_user_plan_{id}.arm_subscr_id, arm_paypal.arm_subscr_id, payment log token', 'retrievable' => false, 'editable' => true, 'verify' => true,
 				'arm_paths' => array( array( 'arm_subscr_id' ), array( 'arm_paypal', 'arm_subscr_id' ) ),
-				'validation' => 'Verified via PayPal NVP GetRecurringPaymentsProfileDetails. Cannot be searched by e-mail (no supported API).',
+				'validation' => 'Verified via PayPal NVP GetRecurringPaymentsProfileDetails. Found best-effort via NVP TransactionSearch by e-mail (candidate only; an administrator confirms ownership).',
 			) ),
 			self::field( array(
 				'key' => 'paypal_payer_email', 'label' => 'PayPal payer e-mail (informational)', 'required' => false, 'type' => 'email', 'format' => '/^[^@\s]+@[^@\s]+$/', 'format_hint' => 'e-mail',
@@ -87,8 +86,7 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 		}
 		$ids = array_keys( $ids );
 		if ( ! $ids ) {
-			self::step( $b, 'PayPal lookup', Status::STEP_SKIPPED, 'No profile id known. PayPal offers no supported API to search recurring profiles by e-mail; administrator input is required.' );
-			return $b;
+			return $this->discover_by_email( $b, $facts, $found, $http, $secrets );
 		}
 		if ( count( $ids ) > 1 ) {
 			foreach ( $ids as $i ) {
@@ -163,6 +161,74 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 			$b['ownership_note'] = 'Profile id was only supplied by an administrator and is not linked to this member by any ARMember record.';
 		}
 		$b['webhook'] = array( 'checked' => false, 'ok' => false, 'detail' => 'The IPN URL of an existing PayPal profile cannot be read via the API; verify IPN history in PayPal.' );
+		return $b;
+	}
+
+	/**
+	 * No profile id stored: read-only NVP TransactionSearch by payer e-mail (member e-mail + e-mails seen in the payment log),
+	 * then GetTransactionDetails on the hits to extract recurring profile ids (I-…). PayPal has no "search profiles by
+	 * e-mail" call, so this is best effort; every hit is only a CANDIDATE (ownership is never inferred from e-mail).
+	 */
+	private function discover_by_email( array $b, array $facts, array $found, Http $http, Secrets $secrets ) {
+		$emails = array();
+		if ( ! empty( $facts['user']['email'] ) ) {
+			$emails[ strtolower( $facts['user']['email'] ) ] = true;
+		}
+		foreach ( isset( $found['paypal_payer_email'] ) ? $found['paypal_payer_email'] : array() as $e ) {
+			$emails[ strtolower( $e['value'] ) ] = true;
+		}
+		$nvp = $secrets->paypal_nvp();
+		if ( ! $emails ) {
+			self::step( $b, 'PayPal e-mail discovery', Status::STEP_SKIPPED, 'No e-mail address to search PayPal with.' );
+			return $b;
+		}
+		$b['attempted'] = true;
+		if ( ! $nvp || empty( $nvp['user'] ) || empty( $nvp['pwd'] ) || empty( $nvp['signature'] ) ) {
+			$b['error'] = 'ARMember PayPal API credentials (username/password/signature) are not configured.';
+			self::step( $b, 'PayPal credentials', Status::STEP_FAILED, $b['error'], '', $b['error'] );
+			return $b;
+		}
+		$url  = ! empty( $nvp['sandbox'] ) ? 'https://api-3t.sandbox.paypal.com/nvp' : 'https://api-3t.paypal.com/nvp';
+		$auth = array( 'USER' => $nvp['user'], 'PWD' => $nvp['pwd'], 'SIGNATURE' => $nvp['signature'], 'VERSION' => '124' );
+		$txns = array();
+		foreach ( array_keys( $emails ) as $email ) {
+			$r = $http->post_form( $url, $auth + array( 'METHOD' => 'TransactionSearch', 'STARTDATE' => gmdate( 'Y-m-d\TH:i:s\Z', strtotime( '-3 years' ) ), 'EMAIL' => $email ) );
+			if ( ! $r['ok'] ) {
+				$b['error'] = $r['error'];
+				self::step( $b, 'PayPal e-mail discovery', Status::STEP_FAILED, 'PayPal request failed.', '', $r['error'] );
+				return $b;
+			}
+			$ack = isset( $r['body']['ACK'] ) ? strtolower( (string) $r['body']['ACK'] ) : '';
+			if ( 'success' !== $ack && 'successwithwarning' !== $ack ) {
+				$b['error'] = 'PayPal error ' . ( isset( $r['body']['L_ERRORCODE0'] ) ? $r['body']['L_ERRORCODE0'] : '' ) . ': ' . ( isset( $r['body']['L_LONGMESSAGE0'] ) ? $r['body']['L_LONGMESSAGE0'] : 'TransactionSearch failed' );
+				self::step( $b, 'PayPal e-mail discovery', Status::STEP_FAILED, 'PayPal returned an error.', '', $b['error'] );
+				return $b;
+			}
+			for ( $i = 0; $i < 10; $i++ ) {
+				if ( ! empty( $r['body'][ 'L_TRANSACTIONID' . $i ] ) ) {
+					$txns[ (string) $r['body'][ 'L_TRANSACTIONID' . $i ] ] = $email;
+				}
+			}
+		}
+		$profiles = array();
+		foreach ( array_slice( array_keys( $txns ), 0, 10 ) as $tid ) {
+			$d = $http->post_form( $url, $auth + array( 'METHOD' => 'GetTransactionDetails', 'TRANSACTIONID' => $tid ) );
+			if ( ! $d['ok'] || empty( $d['body'] ) ) {
+				continue;
+			}
+			foreach ( $d['body'] as $v ) {
+				if ( is_string( $v ) && preg_match_all( '/\bI-[A-Z0-9]{8,}\b/', $v, $m ) ) {
+					foreach ( $m[0] as $pid ) {
+						$profiles[ $pid ] = $txns[ $tid ];
+					}
+				}
+			}
+		}
+		foreach ( $profiles as $pid => $email ) {
+			$b['candidates'][] = array( 'key' => 'paypal_profile_id', 'value' => $pid, 'note' => 'Found in PayPal transactions for ' . $email . ' – ownership NOT proven.' );
+		}
+		$b['ownership'] = 'unverified';
+		self::step( $b, 'PayPal e-mail discovery', $profiles ? Status::STEP_COMPLETED : Status::STEP_WARNING, count( $txns ) . ' transaction(s) for the member e-mail; ' . count( $profiles ) . ' recurring profile id(s) found in them. ' . ( $profiles ? 'Confirm the correct one.' : 'No profile id could be extracted: enter it manually if known.' ) );
 		return $b;
 	}
 

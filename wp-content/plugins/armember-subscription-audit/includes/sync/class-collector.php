@@ -152,7 +152,7 @@ final class Collector {
 	}
 
 	private function woocommerce( $user_id ) {
-		$wc = array( 'available' => class_exists( 'WooCommerce' ), 'stripe_customer_id' => '', 'tokens' => array(), 'orders' => 0, 'order_refs' => array( 'customers' => array(), 'sources' => array(), 'mandates' => array() ), 'subscriptions_ext' => class_exists( 'WC_Subscriptions' ) );
+		$wc = array( 'available' => class_exists( 'WooCommerce' ), 'stripe_customer_id' => '', 'tokens' => array(), 'orders' => 0, 'order_refs' => array( 'customers' => array(), 'sources' => array(), 'mandates' => array(), 'subscriptions' => array() ), 'subscriptions_ext' => class_exists( 'WC_Subscriptions' ) );
 		if ( ! $wc['available'] ) {
 			return $wc;
 		}
@@ -165,13 +165,21 @@ final class Collector {
 		}
 		if ( function_exists( 'wc_get_orders' ) ) {
 			$ids = wc_get_orders( array( 'customer_id' => $user_id, 'limit' => 20, 'return' => 'ids', 'orderby' => 'date', 'order' => 'DESC' ) );
-			$wc['orders'] = is_array( $ids ) ? count( $ids ) : 0;
+			// Member re-created (e.g. GHL import): old orders carry the old user id / guest. Fall back to billing e-mail.
+				if ( empty( $ids ) ) {
+					$u = get_userdata( $user_id );
+					if ( $u && '' !== (string) $u->user_email ) {
+						$ids = wc_get_orders( array( 'billing_email' => $u->user_email, 'limit' => 20, 'return' => 'ids', 'orderby' => 'date', 'order' => 'DESC' ) );
+						$wc['orders_by_email'] = ! empty( $ids );
+					}
+				}
+				$wc['orders'] = is_array( $ids ) ? count( $ids ) : 0;
 			foreach ( (array) $ids as $oid ) {
 				$o = wc_get_order( $oid );
 				if ( ! $o ) {
 					continue;
 				}
-				foreach ( array( '_stripe_customer_id' => 'customers', '_stripe_source_id' => 'sources', '_stripe_mandate_id' => 'mandates' ) as $mk => $bucket ) {
+				foreach ( array( '_stripe_customer_id' => 'customers', '_stripe_source_id' => 'sources', '_stripe_mandate_id' => 'mandates', '_stripe_subscription_id' => 'subscriptions' ) as $mk => $bucket ) {
 					$v = $o->get_meta( $mk );
 					if ( is_string( $v ) && '' !== trim( $v ) ) {
 						$wc['order_refs'][ $bucket ][ trim( $v ) ] = trim( $v );
@@ -202,8 +210,32 @@ final class Collector {
 				$out[ $id ][] = (int) $u;
 			}
 		}
-		return array_map( function ( $v ) {
+		$out = array_map( function ( $v ) {
 			return array_values( array_unique( $v ) );
 		}, array_filter( $out ) );
+		// Orphans (rows of a user that no longer exists, e.g. member deleted and re-imported) are not "another member".
+		$all = array();
+		foreach ( $out as $users ) {
+			$all = array_merge( $all, $users );
+		}
+		$all = array_values( array_unique( array_map( 'intval', $all ) ) );
+		if ( $all ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$existing = array_map( 'intval', (array) $wpdb->get_col( "SELECT ID FROM {$wpdb->users} WHERE ID IN (" . implode( ',', $all ) . ')' ) );
+			foreach ( $out as $id => $users ) {
+				$users = array_values( array_intersect( array_map( 'intval', $users ), $existing ) );
+				if ( $users ) {
+					$out[ $id ] = $users;
+				} else {
+					unset( $out[ $id ] );
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** Public wrapper for the assessor's duplicate guard (ids returned by a gateway lookup). */
+	public function shared_refs_for( array $ids, $user_id ) {
+		return $this->shared_refs( array_unique( $ids ), absint( $user_id ) );
 	}
 }

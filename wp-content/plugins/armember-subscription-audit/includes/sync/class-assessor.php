@@ -60,6 +60,21 @@ final class Assessor {
 			$log( 'Gateway lookup', Status::STEP_SKIPPED, 'Not requested for this assessment (local data only).' );
 		}
 
+		// ---- Duplicate guard: ids the GATEWAY returned must not already belong to another existing member -----
+		if ( ! empty( $opts['shared_lookup'] ) && is_callable( $opts['shared_lookup'] ) && ! empty( $gateway['objects'] ) ) {
+			$ids = array();
+			foreach ( array( 'wc_stripe_customer_id', 'stripe_customer_id', 'stripe_subscription_id', 'paypal_profile_id' ) as $k ) {
+				if ( ! empty( $gateway['objects'][ $k ] ) ) {
+					$ids[] = (string) $gateway['objects'][ $k ];
+				}
+			}
+			$extra = $ids ? call_user_func( $opts['shared_lookup'], $ids ) : array();
+			foreach ( (array) $extra as $val => $users ) {
+				$cur                          = isset( $facts['shared_refs'][ $val ] ) ? $facts['shared_refs'][ $val ] : array();
+				$facts['shared_refs'][ $val ] = array_values( array_unique( array_merge( $cur, (array) $users ) ) );
+			}
+		}
+
 		// ---- Field evaluation ------------------------------------------------------------------
 		$fields = array();
 		foreach ( $registry as $f ) {
@@ -110,7 +125,7 @@ final class Assessor {
 			'proposals'  => $props,
 			'missing'    => 'recurring' === $ptype['type'] ? $missing : array(),
 			'candidates' => $gateway['candidates'],
-			'lookup'     => array( 'attempted' => $gateway['attempted'], 'error' => $gateway['error'], 'sub_status' => $gateway['sub_status'], 'sub_detail' => $gateway['sub_detail'], 'ownership' => $gateway['ownership'], 'ownership_note' => $gateway['ownership_note'] ),
+			'lookup'     => array( 'attempted' => $gateway['attempted'], 'error' => $gateway['error'], 'sub_status' => $gateway['sub_status'], 'sub_detail' => $gateway['sub_detail'], 'ownership' => $gateway['ownership'], 'ownership_note' => $gateway['ownership_note'], 'transactions' => isset( $gateway['transactions'] ) ? $gateway['transactions'] : array() ),
 			'assessed_at' => time(),
 		);
 	}
@@ -195,6 +210,16 @@ final class Assessor {
 		if ( ! $values && '' !== $gwv ) {
 			$proposed = $gwv;
 			$note     = 'Retrieved from the gateway; not stored yet.';
+			if ( isset( $facts['shared_refs'][ $gwv ] ) ) {
+				$proposed = '';
+				$status   = Status::F_CONFLICT;
+				$note     = 'Already referenced by existing member(s) #' . implode( ', #', array_map( 'intval', $facts['shared_refs'][ $gwv ] ) ) . '; not linked again (no duplicates).';
+			} elseif ( 'gateway' === $f['store'] && 'verified' === $gateway['ownership'] ) {
+				// Held only by the gateway (ARMember never stores it): found in the gateway = satisfied, not "missing".
+				$proposed = '';
+				$status   = Status::F_VERIFIED;
+				$note     = 'Confirmed in the gateway (ARMember does not store this value).';
+			}
 		}
 		$cands = array();
 		foreach ( $gateway['candidates'] as $c ) {

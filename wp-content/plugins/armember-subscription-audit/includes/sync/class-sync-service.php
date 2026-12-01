@@ -53,10 +53,37 @@ final class Sync_Service {
 		}
 		$adapter = Gateway_Factory::for_facts( $facts );
 		$log->set_gateway( $adapter->id() );
-		$result = $this->assessor->assess( $facts, $adapter, array( 'lookup' => $lookup, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback() ) );
+		$result = $this->assessor->assess( $facts, $adapter, array( 'lookup' => $lookup, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback(), 'shared_lookup' => $this->shared_lookup( $user_id ) ) );
 		$result['_facts_gateway'] = $facts['audit']['gateway'];
 		$this->store( $user_id, $plan_id, $result );
 		return $result;
+	}
+
+	/**
+	 * Operation 4 (admin-confirmed): re-attach the former member's orphaned payment-log rows to this member.
+	 *
+	 * @param int[] $log_ids Rows ticked by the administrator.
+	 * @return array { moved, skipped, error }|null Null when the member/plan does not exist.
+	 */
+	public function relink_payments( $user_id, $plan_id, array $log_ids, $admin_id ) {
+		$facts = $this->collector->collect( $user_id, $plan_id );
+		if ( ! $facts ) {
+			return null;
+		}
+		$log = new Logger( 'relink_payments', $user_id, $plan_id, '', $admin_id );
+		$log->write( 'Payment history re-link started', Status::STEP_PROCESSING, 'Administrator confirmed; only orphaned rows matching this member are moved (arm_user_id only).' );
+		$refs = Payment_Relinker::refs_from_assessment( $this->preview( $user_id, $plan_id ) );
+		$res  = ( new Payment_Relinker( new Payment_History() ) )->relink( $user_id, $plan_id, $refs, $facts['user']['email'], $log_ids, $log );
+		$log->write( 'Payment history re-link finished', $res['error'] ? Status::STEP_WARNING : Status::STEP_COMPLETED, $res['moved'] . ' row(s) re-attached, ' . $res['skipped'] . ' skipped.' );
+		return $res;
+	}
+
+	/** Duplicate guard for ids a gateway lookup returned (see Assessor). */
+	private function shared_lookup( $user_id ) {
+		$collector = $this->collector;
+		return function ( array $ids ) use ( $collector, $user_id ) {
+			return $collector->shared_refs_for( $ids, $user_id );
+		};
 	}
 
 	/** Persist the latest assessment (own table only). Sync state is preserved unless told otherwise. */
@@ -242,7 +269,7 @@ final class Sync_Service {
 		}
 		$adapter = Gateway_Factory::for_facts( $facts );
 		$log->set_gateway( $adapter->id() );
-		$a = $this->assessor->assess( $facts, $adapter, array( 'lookup' => true, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback() ) );
+		$a = $this->assessor->assess( $facts, $adapter, array( 'lookup' => true, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback(), 'shared_lookup' => $this->shared_lookup( $user_id ) ) );
 		$this->store( $user_id, $plan_id, $a );
 
 		if ( Status::GW_API_ERROR === $a['gateway']['status'] ) {
@@ -263,12 +290,24 @@ final class Sync_Service {
 			$this->store_sync_state( $user_id, $plan_id, $w['applied'] ? Status::SYNC_PARTIAL : Status::SYNC_FAILED );
 			return array( 'result' => 'failed', 'message' => $w['error'] ? $w['error'] : 'Saved mapping could not be verified.' );
 		}
+		// BACS (WooCommerce Stripe): also link the EXISTING Stripe customer to the WP user (no duplicate customer at next checkout).
+		if ( 'woo_stripe' === $adapter->id() && isset( $a['fields']['wc_stripe_customer_id'] ) ) {
+			$cf  = $a['fields']['wc_stripe_customer_id'];
+			$cid = '' !== $cf['current'] ? $cf['current'] : $cf['proposed'];
+			if ( '' !== (string) $cid ) {
+				$wc = ( new Wc_Writer() )->link_customer( $user_id, $cid, $log );
+				if ( $wc['error'] ) {
+					$this->store_sync_state( $user_id, $plan_id, Status::SYNC_PARTIAL );
+					return array( 'result' => 'failed', 'message' => $wc['error'] );
+				}
+			}
+		}
 		$this->mark_staged_applied( $user_id, $plan_id );
 
 		// Post-sync: re-assess against the saved data, including renewal compatibility.
 		$log->write( 'Renewal processing compatibility check', Status::STEP_PROCESSING, 'Re-assessing saved data.' );
 		$facts2 = $this->collector->collect( $user_id, $plan_id );
-		$b      = $this->assessor->assess( $facts2, Gateway_Factory::for_facts( $facts2 ), array( 'lookup' => true, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback() ) );
+		$b      = $this->assessor->assess( $facts2, Gateway_Factory::for_facts( $facts2 ), array( 'lookup' => true, 'http' => $this->http, 'secrets' => $this->secrets, 'log' => $log->callback(), 'shared_lookup' => $this->shared_lookup( $user_id ) ) );
 		if ( $b['proposals'] ) {
 			$this->store( $user_id, $plan_id, $b, Status::SYNC_PARTIAL, true );
 			$log->write( 'Synchronisation finished', Status::STEP_WARNING, 'Some references are still missing after saving.' );

@@ -93,7 +93,7 @@ function run_assess( array $facts, $http = null, $lookup = true, $secrets = null
 	$adapter = \ARMSA\Gateway_Factory::for_facts( $facts );
 	$a       = new \ARMSA\Assessor();
 	$log     = array();
-	$res     = $a->assess( $facts, $adapter, array( 'lookup' => $lookup, 'http' => $http ? $http : new Fake_Http(), 'secrets' => $secrets ? $secrets : new Fake_Secrets(), 'log' => function ( $s, $st, $d ) use ( &$log ) { $log[] = array( $s, $st, $d ); } ) );
+	$res     = $a->assess( $facts, $adapter, array( 'lookup' => $lookup, 'http' => $http ? $http : new Fake_Http(), 'secrets' => $secrets ? $secrets : new Fake_Secrets(), 'shared_lookup' => isset( $GLOBALS['t_shared'] ) ? $GLOBALS['t_shared'] : null, 'log' => function ( $s, $st, $d ) use ( &$log ) { $log[] = array( $s, $st, $d ); } ) );
 	$res['_log'] = $log;
 	return $res;
 }

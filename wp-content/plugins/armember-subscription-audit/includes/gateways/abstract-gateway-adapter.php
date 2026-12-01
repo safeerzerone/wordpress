@@ -88,6 +88,7 @@ abstract class Gateway_Adapter {
 			'sub_detail'  => '',
 			'webhook'     => array( 'checked' => false, 'ok' => false, 'detail' => '' ),
 			'steps'       => array(),   // list of { step, status, desc, ref, error }.
+			'transactions' => array(),  // read-only Stripe invoices/charges seen for the subscription (display only).
 		);
 	}
 

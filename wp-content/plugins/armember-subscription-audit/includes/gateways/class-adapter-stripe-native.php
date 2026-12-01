@@ -185,7 +185,7 @@ final class Adapter_Stripe_Native extends Gateway_Adapter {
 	}
 
 	/** No (single, valid) subscription id: use customer-based discovery. */
-	private function finish_cus( array $b, Stripe_Client $api, array $facts, array $cus, array $local ) {
+	private function finish_cus( array $b, Stripe_Client $api, array $facts, array $cus, array $local, $by_email = false ) {
 		if ( ! empty( $b['invalid'] ) || ! empty( $b['candidates'] ) ) {
 			$this->webhook_check( $b, $api );
 			return $b;
@@ -210,7 +210,7 @@ final class Adapter_Stripe_Native extends Gateway_Adapter {
 			}
 			self::step( $b, 'Customer subscriptions lookup', Status::STEP_COMPLETED, count( $live ) . ' live subscription(s) on the customer.', $cus[0] );
 			$b['ownership']      = $local && in_array( $cus[0], $local, true ) ? 'verified' : 'unverified';
-			$b['ownership_note'] = 'verified' === $b['ownership'] ? 'Customer id is stored for this member.' : 'Customer id not linked to this member by a local record.';
+			$b['ownership_note'] = 'verified' === $b['ownership'] ? ( $by_email ? 'Exactly one Stripe customer has the member e-mail (e-mail based recovery). Queuing the synchronisation is the administrator confirmation.' : 'Customer id is stored for this member.' ) : 'Customer id not linked to this member by a local record.';
 			foreach ( $live as $s ) {
 				$b['candidates'][] = array( 'key' => 'stripe_subscription_id', 'value' => (string) $s['id'], 'note' => 'status ' . $s['status'] );
 			}
@@ -233,13 +233,36 @@ final class Adapter_Stripe_Native extends Gateway_Adapter {
 			$this->webhook_check( $b, $api );
 			return $b;
 		}
-		// Nothing stored: e-mail discovery, ownership can never be inferred from it.
+		// Nothing stored: e-mail discovery. One exact e-mail match is used; several are left to the administrator.
 		$email = isset( $facts['user']['email'] ) ? $facts['user']['email'] : '';
 		if ( '' !== $email ) {
 			$r = $api->get( 'customers', array( 'email' => $email, 'limit' => 10 ) );
 			if ( $r['ok'] ) {
+				$exact = array();
 				foreach ( isset( $r['body']['data'] ) ? $r['body']['data'] : array() as $c ) {
-					$b['candidates'][] = array( 'key' => 'stripe_customer_id', 'value' => (string) $c['id'], 'note' => 'Matched by e-mail only – ownership NOT proven.' );
+					if ( empty( $c['deleted'] ) && strtolower( trim( (string) ( isset( $c['email'] ) ? $c['email'] : $email ) ) ) === strtolower( $email ) ) {
+						$exact[] = (string) $c['id'];
+					}
+				}
+				if ( 1 === count( $exact ) ) {
+					self::step( $b, 'Customer e-mail discovery', Status::STEP_COMPLETED, 'Exactly one Stripe customer has the member e-mail; using it.', $exact[0] );
+					return $this->finish_cus( $b, $api, $facts, $exact, $exact, true );
+				}
+				foreach ( isset( $r['body']['data'] ) ? $r['body']['data'] : array() as $c ) {
+					$note = 'Matched by e-mail only – ownership NOT proven.';
+					$pms  = $api->get( 'customers/' . $c['id'] . '/payment_methods', array( 'type' => 'card', 'limit' => 5 ) );
+					if ( $pms['ok'] ) {
+						$note .= ' ' . count( isset( $pms['body']['data'] ) ? $pms['body']['data'] : array() ) . ' saved card(s).';
+					}
+					$subs = $api->get( 'subscriptions', array( 'customer' => $c['id'], 'status' => 'all', 'limit' => 10 ) );
+					if ( $subs['ok'] ) {
+						$st = array();
+						foreach ( isset( $subs['body']['data'] ) ? $subs['body']['data'] : array() as $s ) {
+							$st[] = $s['id'] . ' (' . ( isset( $s['status'] ) ? $s['status'] : '?' ) . ')';
+						}
+						$note .= $st ? ' Subscriptions: ' . implode( ', ', $st ) . '.' : ' No subscriptions.';
+					}
+					$b['candidates'][] = array( 'key' => 'stripe_customer_id', 'value' => (string) $c['id'], 'note' => $note );
 				}
 				self::step( $b, 'Customer e-mail discovery', Status::STEP_COMPLETED, count( $b['candidates'] ) . ' Stripe customer(s) share the member e-mail.' );
 				$b['ownership'] = 'unverified';

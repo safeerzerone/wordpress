@@ -26,7 +26,7 @@ final class Sync_Admin {
 	}
 
 	public function register() {
-		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'retry_jobs', 'bulk', 'export', 'columns' ) as $a ) {
+		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'relink_payments', 'retry_jobs', 'bulk', 'export', 'columns' ) as $a ) {
 			add_action( 'admin_post_armsa_' . $a, array( $this, 'handle_' . $a ) );
 		}
 	}
@@ -203,6 +203,27 @@ final class Sync_Admin {
 		$r = ( new Queue() )->enqueue( Queue::TYPE_SYNC, $uid, $pid, get_current_user_id() );
 		Queue::kick();
 		$this->notice( $r['ok'] ? 'success' : 'warning', $r['ok'] ? 'Synchronisation queued (job #' . $r['job_id'] . ').' : $r['reason'] );
+		$this->back_to_member( $uid );
+	}
+
+	/** Operation 4: re-attach the former member's orphaned payment history (explicit confirmation, audited). */
+	public function handle_relink_payments() {
+		$this->guard();
+		list( $uid, $pid ) = $this->ids();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in guard().
+		$ids     = isset( $_POST['log_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['log_ids'] ) ) : array();
+		$confirm = ! empty( $_POST['confirm_relink'] );
+		// phpcs:enable
+		if ( ! $confirm || ! $ids ) {
+			$this->notice( 'error', 'Tick the payment rows to re-attach and the confirmation box first.' );
+			$this->back_to_member( $uid );
+		}
+		$r = $this->service()->relink_payments( $uid, $pid, $ids, get_current_user_id() );
+		if ( ! $r ) {
+			$this->notice( 'error', 'Member / plan not found.' );
+		} else {
+			$this->notice( $r['moved'] && ! $r['error'] ? 'success' : 'warning', $r['moved'] . ' payment row(s) re-attached to this member' . ( $r['skipped'] ? ', ' . $r['skipped'] . ' skipped' : '' ) . ( $r['error'] ? ' (' . $r['error'] . ')' : '.' ) );
+		}
 		$this->back_to_member( $uid );
 	}
 

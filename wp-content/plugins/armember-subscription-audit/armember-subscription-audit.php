@@ -44,6 +44,8 @@ require_once ARMSA_DIR . 'includes/sync/class-assessor.php';
 require_once ARMSA_DIR . 'includes/sync/class-secrets-provider.php';
 require_once ARMSA_DIR . 'includes/sync/class-collector.php';
 require_once ARMSA_DIR . 'includes/sync/class-arm-writer.php';
+require_once ARMSA_DIR . 'includes/sync/class-wc-writer.php';
+require_once ARMSA_DIR . 'includes/sync/class-payment-relinker.php';
 require_once ARMSA_DIR . 'includes/sync/class-sync-service.php';
 require_once ARMSA_DIR . 'includes/sync/class-queue.php';
 require_once ARMSA_DIR . 'includes/admin/class-sync-admin.php';
