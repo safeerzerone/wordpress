@@ -69,6 +69,81 @@ abstract class Gateway_Adapter {
 	 */
 	abstract public function renewal_check( array $facts, array $gateway, array $fields );
 
+	/**
+	 * Read-only: the payments the gateway itself holds for the verified subscription / profile.
+	 * Display only; nothing is written to ARMember.
+	 *
+	 * @param array $facts   Collector facts.
+	 * @param array $objects Verified gateway objects of the live lookup (Assessor 'objects').
+	 * @return array { ok, error, note, rows: array[{ id, refs[], date, amount, currency, status, kind, description }] }
+	 */
+	public function payment_history( array $facts, array $objects, Http $http, Secrets $secrets ) {
+		return array( 'ok' => false, 'error' => 'Fetching payment history is not supported for this payment model.', 'note' => '', 'rows' => array() );
+	}
+
+	/** Stripe invoices (+ non-invoice charges) of a verified subscription / customer. Shared by both Stripe models. */
+	protected static function stripe_payment_rows( Stripe_Client $api, $sub, $cus ) {
+		$out  = array( 'ok' => true, 'error' => '', 'note' => '', 'rows' => array() );
+		$real = $sub;
+		if ( 0 === strpos( (string) $sub, 'sub_sched_' ) ) {
+			$s = $api->get( 'subscription_schedules/' . $sub );
+			if ( ! $s['ok'] ) {
+				return array( 'ok' => false, 'error' => 'Stripe subscription schedule could not be read: ' . $s['error'], 'note' => '', 'rows' => array() );
+			}
+			$real = Stripe_Client::id_of( isset( $s['body']['subscription'] ) ? $s['body']['subscription'] : '' );
+			if ( '' === $real ) {
+				$out['note'] = 'The Stripe subscription schedule has not started yet, so it has not billed anything. Only non-subscription charges are listed.';
+			}
+		}
+		if ( '' !== $real ) {
+			$r = $api->get( 'invoices', array( 'subscription' => $real, 'limit' => 100 ) );
+		} elseif ( '' !== (string) $cus ) {
+			$r = $api->get( 'invoices', array( 'customer' => $cus, 'limit' => 100 ) );
+		} else {
+			return array( 'ok' => false, 'error' => 'No verified Stripe subscription or customer to read payments for.', 'note' => '', 'rows' => array() );
+		}
+		if ( ! $r['ok'] ) {
+			return array( 'ok' => false, 'error' => 'Stripe invoices could not be listed (a restricted key may lack permission): ' . $r['error'], 'note' => '', 'rows' => array() );
+		}
+		foreach ( isset( $r['body']['data'] ) ? $r['body']['data'] : array() as $i ) {
+			$refs = array_filter( array( (string) ( isset( $i['id'] ) ? $i['id'] : '' ), Stripe_Client::id_of( isset( $i['payment_intent'] ) ? $i['payment_intent'] : '' ), Stripe_Client::id_of( isset( $i['charge'] ) ? $i['charge'] : '' ), (string) ( isset( $i['number'] ) ? $i['number'] : '' ) ) );
+			$out['rows'][] = array(
+				'id'          => (string) ( isset( $i['id'] ) ? $i['id'] : '' ),
+				'refs'        => array_values( $refs ),
+				'date'        => isset( $i['created'] ) ? gmdate( 'Y-m-d H:i:s', (int) $i['created'] ) : '',
+				'amount'      => round( ( (int) ( isset( $i['amount_paid'] ) ? $i['amount_paid'] : 0 ) ) / 100, 2 ),
+				'currency'    => strtoupper( (string) ( isset( $i['currency'] ) ? $i['currency'] : '' ) ),
+				'status'      => (string) ( isset( $i['status'] ) ? $i['status'] : '' ),
+				'kind'        => 'Invoice',
+				'description' => (string) ( isset( $i['number'] ) ? $i['number'] : '' ),
+			);
+		}
+		if ( '' !== (string) $cus ) {
+			$c = $api->get( 'charges', array( 'customer' => $cus, 'limit' => 100 ) );
+			if ( $c['ok'] ) {
+				foreach ( isset( $c['body']['data'] ) ? $c['body']['data'] : array() as $ch ) {
+					if ( ! empty( $ch['invoice'] ) ) {
+						continue; // Already represented by its invoice.
+					}
+					$out['rows'][] = array(
+						'id'          => (string) ( isset( $ch['id'] ) ? $ch['id'] : '' ),
+						'refs'        => array_values( array_filter( array( (string) ( isset( $ch['id'] ) ? $ch['id'] : '' ), Stripe_Client::id_of( isset( $ch['payment_intent'] ) ? $ch['payment_intent'] : '' ), (string) ( isset( $ch['balance_transaction'] ) && is_scalar( $ch['balance_transaction'] ) ? $ch['balance_transaction'] : '' ) ) ) ),
+						'date'        => isset( $ch['created'] ) ? gmdate( 'Y-m-d H:i:s', (int) $ch['created'] ) : '',
+						'amount'      => round( ( (int) ( isset( $ch['amount'] ) ? $ch['amount'] : 0 ) ) / 100, 2 ),
+						'currency'    => strtoupper( (string) ( isset( $ch['currency'] ) ? $ch['currency'] : '' ) ),
+						'status'      => ! empty( $ch['refunded'] ) ? 'refunded' : (string) ( isset( $ch['status'] ) ? $ch['status'] : '' ),
+						'kind'        => 'Charge',
+						'description' => (string) ( isset( $ch['description'] ) ? $ch['description'] : '' ),
+					);
+				}
+			}
+		}
+		usort( $out['rows'], function ( $a, $b ) {
+			return strcmp( $b['date'], $a['date'] );
+		} );
+		return $out;
+	}
+
 	/** Whether this adapter can ever write mapping data (false = report only). */
 	public function supports_sync() {
 		return true;

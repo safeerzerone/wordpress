@@ -196,6 +196,47 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 		return $b;
 	}
 
+	/** Read-only NVP TransactionSearch restricted to the verified recurring profile. */
+	public function payment_history( array $facts, array $objects, Http $http, Secrets $secrets ) {
+		$pid = isset( $objects['paypal_profile_id'] ) ? $objects['paypal_profile_id'] : '';
+		$nvp = $secrets->paypal_nvp();
+		if ( '' === $pid ) {
+			return array( 'ok' => false, 'error' => 'No verified PayPal recurring profile to read payments for.', 'note' => '', 'rows' => array() );
+		}
+		if ( ! $nvp || empty( $nvp['user'] ) || empty( $nvp['pwd'] ) || empty( $nvp['signature'] ) ) {
+			return array( 'ok' => false, 'error' => 'ARMember PayPal API credentials are not configured.', 'note' => '', 'rows' => array() );
+		}
+		$url = ! empty( $nvp['sandbox'] ) ? 'https://api-3t.sandbox.paypal.com/nvp' : 'https://api-3t.paypal.com/nvp';
+		$r   = $http->post_form( $url, array( 'USER' => $nvp['user'], 'PWD' => $nvp['pwd'], 'SIGNATURE' => $nvp['signature'], 'VERSION' => '124', 'METHOD' => 'TransactionSearch', 'STARTDATE' => gmdate( 'Y-m-d\TH:i:s\Z', strtotime( '-3 years' ) ), 'PROFILEID' => $pid ) );
+		if ( ! $r['ok'] ) {
+			return array( 'ok' => false, 'error' => $r['error'], 'note' => '', 'rows' => array() );
+		}
+		$b   = $r['body'];
+		$ack = isset( $b['ACK'] ) ? strtolower( (string) $b['ACK'] ) : '';
+		if ( 'success' !== $ack && 'successwithwarning' !== $ack ) {
+			if ( '10360' === ( isset( $b['L_ERRORCODE0'] ) ? (string) $b['L_ERRORCODE0'] : '' ) ) {
+				return array( 'ok' => true, 'error' => '', 'note' => 'PayPal reports no transactions for this profile.', 'rows' => array() );
+			}
+			return array( 'ok' => false, 'error' => 'PayPal error ' . ( isset( $b['L_ERRORCODE0'] ) ? $b['L_ERRORCODE0'] : '' ) . ': ' . ( isset( $b['L_LONGMESSAGE0'] ) ? $b['L_LONGMESSAGE0'] : 'TransactionSearch failed' ), 'note' => '', 'rows' => array() );
+		}
+		$rows = array();
+		for ( $i = 0; $i < 100 && ! empty( $b[ 'L_TRANSACTIONID' . $i ] ); $i++ ) {
+			$tid  = (string) $b[ 'L_TRANSACTIONID' . $i ];
+			$ts   = isset( $b[ 'L_TIMESTAMP' . $i ] ) ? strtotime( (string) $b[ 'L_TIMESTAMP' . $i ] ) : false;
+			$rows[] = array(
+				'id'          => $tid,
+				'refs'        => array( $tid ),
+				'date'        => $ts ? gmdate( 'Y-m-d H:i:s', $ts ) : '',
+				'amount'      => isset( $b[ 'L_AMT' . $i ] ) ? round( (float) $b[ 'L_AMT' . $i ], 2 ) : 0,
+				'currency'    => isset( $b[ 'L_CURRENCYCODE' . $i ] ) ? strtoupper( (string) $b[ 'L_CURRENCYCODE' . $i ] ) : '',
+				'status'      => isset( $b[ 'L_STATUS' . $i ] ) ? (string) $b[ 'L_STATUS' . $i ] : '',
+				'kind'        => isset( $b[ 'L_TYPE' . $i ] ) ? (string) $b[ 'L_TYPE' . $i ] : 'Payment',
+				'description' => isset( $b[ 'L_NAME' . $i ] ) ? (string) $b[ 'L_NAME' . $i ] : '',
+			);
+		}
+		return array( 'ok' => true, 'error' => '', 'note' => '', 'rows' => $rows );
+	}
+
 	/**
 	 * No profile id stored: read-only NVP TransactionSearch by payer e-mail (member e-mail + e-mails seen in the payment log),
 	 * then GetTransactionDetails on the hits to extract recurring profile ids (I-…). PayPal has no "search profiles by

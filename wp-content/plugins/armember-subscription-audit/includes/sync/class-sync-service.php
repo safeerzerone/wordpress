@@ -59,6 +59,76 @@ final class Sync_Service {
 		return $result;
 	}
 
+	/** Overall states in which the gateway is verified and ARMember is correctly connected (payment history may be read). */
+	public static function history_ready( $a ) {
+		return is_array( $a ) && isset( $a['gateway']['status'], $a['overall']['status'] )
+			&& Status::GW_VERIFIED === $a['gateway']['status']
+			&& in_array( $a['overall']['status'], array( Status::OV_RENEWAL_OK, Status::OV_LINKED_UNVER ), true );
+	}
+
+	/** Last fetched gateway payment history for a member/plan (display cache), or null. */
+	public static function gateway_payments( $user_id, $plan_id ) {
+		$v = get_option( 'armsa_gwpay_' . (int) $user_id . '_' . (int) $plan_id );
+		return is_array( $v ) ? $v : null;
+	}
+
+	/**
+	 * Reads the payments the gateway holds for this member (read-only), after a LIVE re-verification that the
+	 * gateway and ARMember are connected correctly. Nothing is written to ARMember or the gateway.
+	 *
+	 * @return array { ok, message, data|null }
+	 */
+	public function fetch_gateway_payments( $user_id, $plan_id, $admin_id ) {
+		$log = new Logger( 'gateway_payments', $user_id, $plan_id, '', $admin_id );
+		$a   = $this->assess( $user_id, $plan_id, $admin_id, true, 'gateway_payments' );
+		if ( ! $a ) {
+			return array( 'ok' => false, 'message' => 'Member / plan not found.', 'data' => null );
+		}
+		if ( ! self::history_ready( $a ) ) {
+			$msg = 'Not available: the gateway is not verified and connected to ARMember (' . $a['gateway']['label'] . ' / ' . $a['overall']['label'] . ').';
+			$log->write( 'Gateway payment history', Status::STEP_SKIPPED, $msg );
+			return array( 'ok' => false, 'message' => $msg, 'data' => null );
+		}
+		$facts   = $this->collector->collect( $user_id, $plan_id );
+		$adapter = Gateway_Factory::for_facts( $facts );
+		$log->set_gateway( $adapter->id() );
+		$res = $adapter->payment_history( $facts, isset( $a['objects'] ) ? (array) $a['objects'] : array(), $this->http, $this->secrets );
+		if ( ! $res['ok'] ) {
+			$err = Logger::redact( $res['error'] );
+			$log->write( 'Gateway payment history', Status::STEP_FAILED, 'The gateway request failed.', '', $err );
+			return array( 'ok' => false, 'message' => 'Could not read payment history from the gateway: ' . $err, 'data' => null );
+		}
+		// Which gateway payments does ARMember already log (by transaction id / token)?
+		$known = array();
+		foreach ( ( new Payment_History() )->history_for_user( $user_id ) as $h ) {
+			foreach ( array( 'arm_transaction_id', 'arm_token' ) as $f ) {
+				if ( ! empty( $h[ $f ] ) ) {
+					$known[ trim( (string) $h[ $f ] ) ] = true;
+				}
+			}
+		}
+		$matched = 0;
+		foreach ( $res['rows'] as &$row ) {
+			$row['in_armember'] = false;
+			foreach ( $row['refs'] as $ref ) {
+				if ( isset( $known[ $ref ] ) ) {
+					$row['in_armember'] = true;
+				}
+			}
+			$matched += $row['in_armember'] ? 1 : 0;
+		}
+		unset( $row );
+		$data = array(
+			'fetched_at' => time(),
+			'gateway'    => $adapter->label(),
+			'note'       => $res['note'],
+			'rows'       => $res['rows'],
+		);
+		update_option( 'armsa_gwpay_' . (int) $user_id . '_' . (int) $plan_id, $data, false );
+		$log->write( 'Gateway payment history', Status::STEP_COMPLETED, count( $res['rows'] ) . ' payment(s) read from the gateway (read-only); ' . $matched . ' already in the ARMember payment log.' );
+		return array( 'ok' => true, 'message' => count( $res['rows'] ) . ' payment(s) retrieved from the gateway; ' . $matched . ' already in the ARMember log.', 'data' => $data );
+	}
+
 	/**
 	 * Operation 4 (admin-confirmed): re-attach the former member's orphaned payment-log rows to this member.
 	 *

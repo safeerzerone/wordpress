@@ -186,6 +186,9 @@ foreach ( $history as $h ) {
 	</section>
 
 	<section class="armsa-pane" data-pane="history">
+		<div class="armsa-gwpay-wrap">
+			<?php foreach ( $rows as $row ) { include ARMSA_DIR . 'admin/views/gateway-payments.php'; } ?>
+		</div>
 		<div class="armsa-scroll">
 		<table class="wp-list-table widefat striped armsa-table">
 			<thead><tr>
@@ -269,7 +272,7 @@ foreach ( $history as $h ) {
 	var busy = false;
 	root.addEventListener('submit', function (e) {
 		var form = e.target;
-		var pane = form.closest('.armsa-pane[data-pane="sync"], .armsa-actions-top');
+		var pane = form.closest('.armsa-pane[data-pane="sync"], .armsa-actions-top, .armsa-gwpay-wrap');
 		if (!pane || !form.querySelector('input[name="action"][value^="armsa_"]')) { return; }
 		e.preventDefault();
 		if (busy) { return; }
@@ -286,6 +289,8 @@ foreach ( $history as $h ) {
 				var sp = root.querySelector('.armsa-pane[data-pane="sync"]'), ap = root.querySelector('.armsa-actions-top');
 					if (sp && typeof d.sync === 'string' && d.sync !== '') { sp.innerHTML = d.sync; }
 					if (ap && typeof d.actions === 'string' && d.actions !== '') { ap.innerHTML = d.actions; }
+				var gp = root.querySelector('.armsa-gwpay-wrap');
+				if (gp && typeof d.gwpay === 'string' && d.gwpay !== '') { gp.innerHTML = d.gwpay; }
 				var tl = root.querySelector('.armsa-pane[data-pane="timeline"]');
 				if (tl && typeof d.timeline === 'string' && d.timeline !== '') { tl.innerHTML = d.timeline; }
 				toast(d.message || 'Done.', d.type || (d.success ? 'success' : 'error'));
@@ -311,6 +316,12 @@ foreach ( $history as $h ) {
 .armsa-pane.armsa-loading::before { content: ""; position: absolute; top: 80px; left: 50%; width: 34px; height: 34px; margin-left: -17px; border: 3px solid #c3c4c7; border-top-color: #2271b1; border-radius: 50%; animation: armsa-spin .7s linear infinite; z-index: 6; }
 .armsa-pane .button.is-loading, .armsa-actions-top .button.is-loading { position: relative; color: transparent !important; pointer-events: none; }
 .armsa-pane .button.is-loading::after, .armsa-actions-top .button.is-loading::after { content: ""; position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; margin: -8px 0 0 -8px; border: 2px solid #8c8f94; border-top-color: #2271b1; border-radius: 50%; animation: armsa-spin .7s linear infinite; }
+.armsa-gwpay-wrap { position: relative; }
+.armsa-gwpay { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 12px 16px; margin: 0 0 14px; }
+.armsa-gwpay-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.armsa-gwpay-head p { margin: 2px 0 0; }
+.armsa-gwpay-wrap.armsa-loading::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.6); z-index: 5; cursor: progress; }
+.armsa-gwpay .button.is-loading { position: relative; color: transparent !important; pointer-events: none; }
 @keyframes armsa-spin { to { transform: rotate(360deg); } }
 .armsa-toasts { position: fixed; top: 44px; right: 20px; z-index: 100000; display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
 .armsa-toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: #fff; border-left: 4px solid #00a32a; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; }

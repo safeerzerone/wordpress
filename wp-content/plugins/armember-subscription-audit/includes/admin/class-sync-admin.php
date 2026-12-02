@@ -26,7 +26,7 @@ final class Sync_Admin {
 	}
 
 	public function register() {
-		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'relink_payments', 'retry_jobs', 'bulk', 'export', 'columns' ) as $a ) {
+		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'relink_payments', 'fetch_payments', 'retry_jobs', 'bulk', 'export', 'columns' ) as $a ) {
 			add_action( 'admin_post_armsa_' . $a, array( $this, 'handle_' . $a ) );
 		}
 	}
@@ -71,7 +71,7 @@ final class Sync_Admin {
 	private function panes_html( $user_id ) {
 		$rows = $this->repo->rows_for_user( $user_id );
 		if ( ! $rows ) {
-			return array( 'sync' => '', 'timeline' => '', 'actions' => '' );
+			return array( 'sync' => '', 'timeline' => '', 'actions' => '', 'gwpay' => '' );
 		}
 		$user    = $rows[0]['user'];
 		$service = $this->service();
@@ -105,10 +105,16 @@ final class Sync_Admin {
 		$actions = ob_get_clean();
 
 		ob_start();
+		foreach ( $rows as $row ) {
+			include ARMSA_DIR . 'admin/views/gateway-payments.php';
+		}
+		$gwpay = ob_get_clean();
+
+		ob_start();
 		include ARMSA_DIR . 'admin/views/sync-timeline.php';
 		$tl = ob_get_clean();
 
-		return array( 'sync' => $sync, 'timeline' => $tl, 'actions' => $actions );
+		return array( 'sync' => $sync, 'timeline' => $tl, 'actions' => $actions, 'gwpay' => $gwpay );
 	}
 
 	public static function render_notice() {
@@ -132,6 +138,7 @@ final class Sync_Admin {
 					'sync'     => $panes['sync'],
 					'timeline' => $panes['timeline'],
 					'actions'  => $panes['actions'],
+					'gwpay'    => $panes['gwpay'],
 				)
 			);
 		}
@@ -234,6 +241,15 @@ final class Sync_Admin {
 		} else {
 			$this->notice( $r['moved'] && ! $r['error'] ? 'success' : 'warning', $r['moved'] . ' payment row(s) re-attached to this member' . ( $r['skipped'] ? ', ' . $r['skipped'] . ' skipped' : '' ) . ( $r['error'] ? ' (' . $r['error'] . ')' : '.' ) );
 		}
+		$this->back_to_member( $uid );
+	}
+
+	/** Reads the member's payments from the gateway (read-only, live re-verification first). Runs synchronously. */
+	public function handle_fetch_payments() {
+		$this->guard();
+		list( $uid, $pid ) = $this->ids();
+		$r = $this->service()->fetch_gateway_payments( $uid, $pid, get_current_user_id() );
+		$this->notice( $r['ok'] ? 'success' : 'warning', $r['message'] );
 		$this->back_to_member( $uid );
 	}
 

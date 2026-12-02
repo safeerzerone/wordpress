@@ -30,9 +30,12 @@ final class Adapter_Stripe_Native extends Gateway_Adapter {
 		return 'Model A – Native ARMember Stripe subscription';
 	}
 
-	/** Like Bank Direct Debit: references found in Stripe by e-mail are written to ARMember after verification. */
-	public function supports_sync() {
-		return true;
+	public function payment_history( array $facts, array $objects, Http $http, Secrets $secrets ) {
+		$key = $secrets->stripe_key( 'native' );
+		if ( '' === (string) $key ) {
+			return array( 'ok' => false, 'error' => 'ARMember Stripe credentials are not configured.', 'note' => '', 'rows' => array() );
+		}
+		return self::stripe_payment_rows( new Stripe_Client( $http, $key ), isset( $objects['stripe_subscription_id'] ) ? $objects['stripe_subscription_id'] : '', isset( $objects['stripe_customer_id'] ) ? $objects['stripe_customer_id'] : '' );
 	}
 
 	public function matches( array $facts ) {

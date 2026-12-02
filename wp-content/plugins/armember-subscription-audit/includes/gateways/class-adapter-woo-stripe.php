@@ -45,6 +45,14 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 		return 'woocommerce' === ( isset( $facts['audit']['gateway_key'] ) ? $facts['audit']['gateway_key'] : '' );
 	}
 
+	public function payment_history( array $facts, array $objects, Http $http, Secrets $secrets ) {
+		$key = $secrets->stripe_key( 'woo' );
+		if ( '' === (string) $key ) {
+			return array( 'ok' => false, 'error' => 'WooCommerce Stripe credentials are not configured.', 'note' => '', 'rows' => array() );
+		}
+		return self::stripe_payment_rows( new Stripe_Client( $http, $key ), isset( $objects['stripe_subscription_id'] ) ? $objects['stripe_subscription_id'] : '', isset( $objects['stripe_customer_id'] ) ? $objects['stripe_customer_id'] : '' );
+	}
+
 	/** Writes the ARMember references + the WooCommerce customer link (after verification and admin confirmation). */
 	public function supports_sync() {
 		return true;
