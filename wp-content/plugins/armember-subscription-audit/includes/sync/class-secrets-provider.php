@@ -54,6 +54,7 @@ final class Secrets_Provider implements Secrets {
 			'pwd'       => isset( $o[ $p . 'api_password' ] ) ? (string) $o[ $p . 'api_password' ] : '',
 			'signature' => isset( $o[ $p . 'api_signature' ] ) ? (string) $o[ $p . 'api_signature' ] : '',
 			'sandbox'   => $sandbox,
+			'merchant'  => isset( $o['paypal_merchant_email'] ) ? (string) $o['paypal_merchant_email'] : '',
 		);
 	}
 }

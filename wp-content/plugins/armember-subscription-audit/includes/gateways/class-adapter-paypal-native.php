@@ -140,18 +140,31 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 						$from_log = true;
 					}
 				}
-				if ( $from_log && ! empty( $facts['pay']['count'] ) ) {
-					$env = ! empty( $nvp['sandbox'] ) ? 'sandbox' : 'live';
+				$env   = ! empty( $nvp['sandbox'] ) ? 'sandbox' : 'live';
+				$hint  = ' ARMember\'s PayPal ' . $env . ' merchant e-mail is ' . ( ! empty( $nvp['merchant'] ) ? $nvp['merchant'] : '(not set)' ) . '; the profile\'s "Payments to" business account in PayPal must be the SAME account that owns the API username/password/signature saved in ARMember.';
+				$admin = ! empty( $facts['staged']['paypal_profile_id']['confirmed'] ) && isset( $facts['staged']['paypal_profile_id']['value'] ) && $facts['staged']['paypal_profile_id']['value'] === $id;
+				if ( $admin && ! ( $from_log && ! empty( $facts['pay']['count'] ) ) ) {
+					// The administrator looked at the record in PayPal and confirmed it; the API just cannot list it.
 					$b['objects']['paypal_profile_id'] = $id;
 					$b['sub_status']                   = 'unknown';
-					$b['sub_detail']                   = 'The PayPal ' . $env . ' API does not list this profile, but ARMember recorded it from a PayPal IPN payment of this member. Check that ARMember\'s PayPal API credentials and mode (sandbox/live) belong to the account that took the payment.';
+					$b['sub_detail']                   = 'Confirmed by an administrator; the PayPal ' . $env . ' API could not list this profile, so its status was not checked by the API.' . $hint;
+					$b['ownership']                    = 'verified';
+					$b['ownership_note']               = 'Ownership confirmed by an administrator (PayPal API could not confirm).';
+					$b['webhook']                      = array( 'checked' => false, 'ok' => false, 'detail' => 'The IPN URL of an existing profile cannot be read via the API.' );
+					self::step( $b, 'PayPal profile lookup', Status::STEP_WARNING, 'PayPal ' . $env . ' API does not list the profile; accepted because an administrator confirmed it.' . $hint, $id );
+					return $b;
+				}
+				if ( $from_log && ! empty( $facts['pay']['count'] ) ) {
+					$b['objects']['paypal_profile_id'] = $id;
+					$b['sub_status']                   = 'unknown';
+					$b['sub_detail']                   = 'The PayPal ' . $env . ' API does not list this profile, but ARMember recorded it from a PayPal IPN payment of this member. Check that ARMember\'s PayPal API credentials and mode (sandbox/live) belong to the account that took the payment.' . $hint;
 					$b['ownership']                    = 'verified';
 					$b['ownership_note']               = 'Confirmed by ARMember\'s own PayPal IPN payment history for this member (not by the PayPal API).';
 					$b['webhook']                      = array( 'checked' => false, 'ok' => false, 'detail' => 'The IPN URL of an existing profile cannot be read via the API; ARMember already received IPN for it.' );
 					self::step( $b, 'PayPal profile lookup', Status::STEP_WARNING, 'PayPal ' . $env . ' API does not list the profile (' . $msg . '); accepted from ARMember\'s IPN payment history.', $id );
 					return $b;
 				}
-				$b['invalid']['paypal_profile_id'] = 'PayPal does not recognise this profile id' . ( ! empty( $nvp['sandbox'] ) ? ' in the SANDBOX API' : ' in the LIVE API' ) . ' (check that ARMember\'s PayPal API credentials and mode match the account that created it).';
+				$b['invalid']['paypal_profile_id'] = 'PayPal does not recognise this profile id' . ( ! empty( $nvp['sandbox'] ) ? ' in the SANDBOX API' : ' in the LIVE API' ) . ' (check that ARMember\'s PayPal API credentials and mode match the account that created it).' . $hint;
 				self::step( $b, 'PayPal profile lookup', Status::STEP_FAILED, 'Profile not found in PayPal.', $id, $msg );
 			} else {
 				$b['error'] = 'PayPal error ' . $code . ': ' . $msg;
@@ -218,6 +231,9 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 				return $b;
 			}
 			$ack = isset( $r['body']['ACK'] ) ? strtolower( (string) $r['body']['ACK'] ) : '';
+			if ( 'success' !== $ack && 'successwithwarning' !== $ack && '10360' === ( isset( $r['body']['L_ERRORCODE0'] ) ? (string) $r['body']['L_ERRORCODE0'] : '' ) ) {
+				continue; // 10360 = "no transactions for this e-mail": a normal empty result, not an API failure (must not be retried).
+			}
 			if ( 'success' !== $ack && 'successwithwarning' !== $ack ) {
 				$b['error'] = 'PayPal error ' . ( isset( $r['body']['L_ERRORCODE0'] ) ? $r['body']['L_ERRORCODE0'] : '' ) . ': ' . ( isset( $r['body']['L_LONGMESSAGE0'] ) ? $r['body']['L_LONGMESSAGE0'] : 'TransactionSearch failed' );
 				self::step( $b, 'PayPal e-mail discovery', Status::STEP_FAILED, 'PayPal returned an error.', '', $b['error'] );
