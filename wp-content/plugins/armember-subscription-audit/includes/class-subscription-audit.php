@@ -188,9 +188,7 @@ final class Subscription_Audit {
 		} elseif ( ! in_array( $mode, self::RECURRING_MODES, true ) ) {
 			$incons[] = 'Unrecognised payment mode "' . $mode . '".';
 		}
-		if ( 'stripe' === $gateway && 'manual_subscription' === $mode ) {
-			$incons[] = 'Gateway is Stripe but payment mode is manual_subscription.';
-		}
+		// Stripe + manual_subscription (semi-automatic) is a valid native ARMember Stripe configuration (card sign-up via ARMember form).
 		if ( 'woocommerce' === $gateway && 'auto_debit_subscription' === $mode ) {
 			$incons[] = 'Gateway is WooCommerce but payment mode is auto_debit_subscription.';
 		}

@@ -213,7 +213,9 @@ abstract class Gateway_Adapter {
 
 	/** Tokens may contain "cus_x|sub_y" – extract all stripe-looking ids. */
 	public static function stripe_ids_from( $text, $prefix ) {
-		preg_match_all( '/\b' . preg_quote( $prefix, '/' ) . '[A-Za-z0-9]+/', (string) $text, $m );
+		// Stripe subscription schedules look like "sub_sched_XXXX"; without the optional group only "sub_sched" would match.
+		$extra = 'sub_' === $prefix ? '(?:sched_)?' : '';
+		preg_match_all( '/\b' . preg_quote( $prefix, '/' ) . $extra . '[A-Za-z0-9]+/', (string) $text, $m );
 		return array_values( array_unique( $m[0] ) );
 	}
 }

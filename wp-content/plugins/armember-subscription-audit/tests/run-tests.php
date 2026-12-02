@@ -76,7 +76,7 @@ t( 'Stripe 404: Invalid Gateway Information (not API error)', Status::GW_INVALID
 $r = run_assess( facts(), stripe_ok_http( 'active', false ) );
 t( 'webhook endpoint missing: Gateway Linked – ARMember Renewal Not Verified', Status::OV_LINKED_UNVER === $r['overall']['status'] && Status::ARM_NOT_VERIFIED === $r['arm']['status'], $r['overall']['status'] );
 
-$r = run_assess( facts( array( 'meta' => array( 'mode' => 'manual_subscription', 'raw' => array( 'arm_payment_mode' => 'manual_subscription' ) ) ) ), stripe_ok_http() );
+$r = run_assess( facts( array( 'meta' => array( 'mode' => 'bogus_mode', 'raw' => array( 'arm_payment_mode' => 'bogus_mode' ) ) ) ), stripe_ok_http() );
 t( 'incorrect ARMember payment mode: Incorrect Payment Configuration, never auto-fixed', Status::ARM_INCORRECT === $r['arm']['status'] && ! $r['proposals'] && Status::OV_REVIEW === $r['overall']['status'], $r['arm']['status'] );
 
 $r = run_assess( facts( array( 'shared_refs' => array( 'sub_1AAA' => array( 99 ) ) ) ), stripe_ok_http() );
