@@ -32,6 +32,8 @@ if ( ! $a || 'unsupported' === $a['model'] ) {
 	$why = __( 'Only recurring plans are connected to a payment gateway.', 'armember-subscription-audit' );
 } elseif ( ! $pd['is_stored'] ) {
 	$why = __( 'Run "Retrieve / Verify" first: the gateway must be verified and connected to ARMember.', 'armember-subscription-audit' );
+} elseif ( isset( $a['lookup']['sub_status'] ) && 'unknown' === $a['lookup']['sub_status'] ) {
+	$why = __( 'The gateway API could not list this subscription (it was accepted from an administrator confirmation / ARMember records), so its payments cannot be read. Check that the gateway credentials and sandbox/live mode in ARMember belong to the account that owns it.', 'armember-subscription-audit' );
 } else {
 	$why = sprintf(
 		/* translators: 1: gateway readiness, 2: overall status */

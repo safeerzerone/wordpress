@@ -116,6 +116,7 @@ final class Collector {
 			),
 			'wc'            => $this->woocommerce( $user_id ),
 			'staged'        => $staged,
+			'applied'       => $this->applied_confirmed( $user_id, $plan_id ),
 			'shared_refs'   => array(),
 		);
 
@@ -147,6 +148,19 @@ final class Collector {
 		$out  = array();
 		foreach ( (array) $rows as $r ) {
 			$out[ $r['field_key'] ] = array( 'value' => $r['value'], 'confirmed' => (bool) $r['confirmed'], 'status' => $r['status'] );
+		}
+		return $out;
+	}
+
+	/** Administrator-confirmed values that a sync already wrote to ARMember (field_key => value). Their confirmation still stands. */
+	private function applied_confirmed( $user_id, $plan_id ) {
+		global $wpdb;
+		$t = Installer::table( 'mappings' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT field_key, value FROM `{$t}` WHERE user_id = %d AND plan_id = %d AND status = 'applied' AND confirmed = 1", $user_id, $plan_id ), ARRAY_A );
+		$out  = array();
+		foreach ( (array) $rows as $r ) {
+			$out[ $r['field_key'] ] = $r['value'];
 		}
 		return $out;
 	}

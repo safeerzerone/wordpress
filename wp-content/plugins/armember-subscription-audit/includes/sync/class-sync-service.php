@@ -63,6 +63,8 @@ final class Sync_Service {
 	public static function history_ready( $a ) {
 		return is_array( $a ) && isset( $a['gateway']['status'], $a['overall']['status'] )
 			&& Status::GW_VERIFIED === $a['gateway']['status']
+			// The gateway API itself must have confirmed the record (not only an administrator / ARMember's own log).
+			&& isset( $a['lookup']['sub_status'] ) && 'active' === $a['lookup']['sub_status']
 			&& in_array( $a['overall']['status'], array( Status::OV_RENEWAL_OK, Status::OV_LINKED_UNVER ), true );
 	}
 

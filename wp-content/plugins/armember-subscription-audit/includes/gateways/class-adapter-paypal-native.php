@@ -142,7 +142,9 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 				}
 				$env   = ! empty( $nvp['sandbox'] ) ? 'sandbox' : 'live';
 				$hint  = ' ARMember\'s PayPal ' . $env . ' merchant e-mail is ' . ( ! empty( $nvp['merchant'] ) ? $nvp['merchant'] : '(not set)' ) . '; the profile\'s "Payments to" business account in PayPal must be the SAME account that owns the API username/password/signature saved in ARMember.';
-				$admin = ! empty( $facts['staged']['paypal_profile_id']['confirmed'] ) && isset( $facts['staged']['paypal_profile_id']['value'] ) && $facts['staged']['paypal_profile_id']['value'] === $id;
+				$admin = ( ! empty( $facts['staged']['paypal_profile_id']['confirmed'] ) && isset( $facts['staged']['paypal_profile_id']['value'] ) && $facts['staged']['paypal_profile_id']['value'] === $id )
+					// The administrator's confirmation survives the sync that stored the id in ARMember.
+					|| ( isset( $facts['applied']['paypal_profile_id'] ) && $facts['applied']['paypal_profile_id'] === $id );
 				if ( $admin && ! ( $from_log && ! empty( $facts['pay']['count'] ) ) ) {
 					// The administrator looked at the record in PayPal and confirmed it; the API just cannot list it.
 					$b['objects']['paypal_profile_id'] = $id;
