@@ -213,7 +213,15 @@ $h->route( '/v1/customers/cus_W1/payment_methods', array( 'ok' => true, 'body' =
 $nt = $wc();
 $nt['wc']['tokens'] = array();
 $r = run_assess( $nt, $h );
-t( 'customer without a BACS payment method: Missing Gateway Information, not synced', Status::GW_MISSING === $r['gateway']['status'] && ! $r['proposals'], $r['gateway']['status'] );
+t( 'customer without a BACS payment method but with an active subscription: still linkable (PaymentMethod is a non-blocking warning)', Status::GW_VERIFIED === $r['gateway']['status'] && ! empty( $r['proposals'] ) && ! empty( $r['fields']['stripe_payment_method']['note'] ), $r['gateway']['status'] );
+
+// Customer BACS list empty/unreadable, but the verified (trialing) subscription carries its own BACS default PaymentMethod.
+$h = $whttp();
+$h->route( '/v1/customers/cus_W1/payment_methods', array( 'ok' => true, 'body' => array( 'data' => array() ) ) );
+$h->route( '/v1/subscriptions/sub_W1', array( 'ok' => true, 'body' => array( 'id' => 'sub_W1', 'status' => 'trialing', 'customer' => 'cus_W1', 'default_payment_method' => 'pm_W1' ) ) );
+$h->route( '/v1/subscriptions', array( 'ok' => true, 'body' => array( 'data' => array( array( 'id' => 'sub_W1', 'status' => 'trialing', 'customer' => 'cus_W1', 'default_payment_method' => 'pm_W1' ) ) ) ) );
+$r = run_assess( $nt, $h );
+t( 'empty customer BACS list but subscription default PaymentMethod is BACS: PaymentMethod found, not Missing', Status::GW_MISSING !== $r['gateway']['status'], $r['gateway']['status'] . ' ' . $r['gateway']['explain'] );
 
 $r = run_assess( $wc(), $whttp( 'cus_SOMEONE_ELSE' ) );
 t( 'WooCommerce token PaymentMethod attached to another Stripe customer: ownership mismatch → invalid', Status::GW_INVALID === $r['gateway']['status'], $r['gateway']['status'] );

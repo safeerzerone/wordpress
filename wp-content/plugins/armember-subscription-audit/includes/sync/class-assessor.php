@@ -233,6 +233,10 @@ final class Assessor {
 			$note   = count( $cands ) . ' candidate(s); ownership must be confirmed by an administrator.';
 		}
 
+		if ( in_array( $status, array( Status::F_MISSING, Status::F_OPTIONAL ), true ) && '' === $note && ! empty( $gateway['attempted'] ) && ! empty( $gateway['field_notes'][ $key ] ) ) {
+			$note = $gateway['field_notes'][ $key ];
+		}
+
 		// Actions (only what is safe/technically supported).
 		if ( $f['retrievable'] && ( ! $values || Status::F_FOUND === $status ) ) {
 			$actions[] = 'retrieve';

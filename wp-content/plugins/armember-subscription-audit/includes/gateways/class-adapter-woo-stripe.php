@@ -72,7 +72,7 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 				'validation' => 'May differ from the WooCommerce customer: the subscription can sit on another Stripe customer with the same e-mail. Read from the subscription itself.',
 			) ),
 			self::field( array( 'key' => 'wc_payment_token', 'label' => 'WooCommerce payment token (informational)', 'required' => false, 'type' => 'int', 'format' => '/^[1-9][0-9]*$/', 'store' => 'woocommerce', 'source' => 'woocommerce_payment_tokens', 'retrievable' => false, 'editable' => false, 'verify' => false, 'future' => false, 'validation' => 'Created only by WooCommerce checkout / My Account; tokens of a deleted WP user are gone and are not recreated here.' ) ),
-			self::field( array( 'key' => 'stripe_payment_method', 'label' => 'Stripe BACS Direct Debit PaymentMethod', 'required' => true, 'format' => self::RE_PM, 'format_hint' => 'pm_…', 'store' => 'gateway', 'source' => 'Stripe customer payment methods (type bacs_debit) / WC token', 'retrievable' => true, 'editable' => false, 'verify' => true, 'validation' => 'Read from Stripe only.' ) ),
+			self::field( array( 'key' => 'stripe_payment_method', 'label' => 'Stripe BACS Direct Debit PaymentMethod', 'required' => false, 'format' => self::RE_PM, 'format_hint' => 'pm_…', 'store' => 'gateway', 'source' => 'Stripe customer payment methods (type bacs_debit) / WC token', 'retrievable' => true, 'editable' => false, 'verify' => true, 'validation' => 'Read from Stripe only.' ) ),
 			self::field( array( 'key' => 'stripe_mandate', 'label' => 'Stripe BACS mandate (informational)', 'required' => false, 'format' => self::RE_MND, 'format_hint' => 'mandate_…', 'store' => 'gateway', 'source' => 'WC order meta _stripe_mandate_id / Stripe SetupIntent', 'retrievable' => true, 'editable' => false, 'verify' => false, 'future' => true ) ),
 			self::field( array(
 				'key' => 'stripe_subscription_id', 'label' => 'Stripe recurring subscription ID', 'required' => true, 'format' => self::RE_SUB, 'format_hint' => 'sub_…',
@@ -219,9 +219,26 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 		self::step( $b, 'Stripe customer lookup', Status::STEP_COMPLETED, 'Customer exists in Stripe.', $cid );
 		$default_pm = Stripe_Client::id_of( isset( $r['body']['invoice_settings']['default_payment_method'] ) ? $r['body']['invoice_settings']['default_payment_method'] : '' );
 
-		$pm = $this->resolve_payment_method( $b, $api, $found, $cid, $default_pm );
-		$this->check_mandate( $b, $api, $found, $cid, $pm );
+		// Subscription first: its own default PaymentMethod is the authoritative source when the customer's list is empty/unreadable.
 		$this->check_subscriptions( $b, $api, $found, $cid, $facts );
+		$sub_pm = isset( $b['_sub_default_pm'] ) ? (string) $b['_sub_default_pm'] : '';
+		unset( $b['_sub_default_pm'] );
+		$pm = $this->resolve_payment_method( $b, $api, $found, $cid, $default_pm );
+		if ( '' === $pm ) {
+			$pm = $this->payment_method_from_subscription( $b, $api, $sub_pm );
+		}
+		if ( '' === $pm ) {
+			$why = array();
+			foreach ( $b['steps'] as $s ) {
+				if ( in_array( $s['step'], array( 'PaymentMethod lookup', 'BACS payment methods', 'Subscription PaymentMethod' ), true ) ) {
+					$why[] = $s['desc'] . ( '' !== $s['error'] ? ' (' . $s['error'] . ')' : '' );
+				}
+			}
+			if ( $why ) {
+				$b['field_notes']['stripe_payment_method'] = 'Stripe lookup: ' . implode( ' ', $why );
+			}
+		}
+		$this->check_mandate( $b, $api, $found, isset( $b['objects']['stripe_customer_id'] ) ? $b['objects']['stripe_customer_id'] : $cid, $pm );
 		$this->collect_transactions( $b, $api );
 		$b['webhook'] = array( 'checked' => false, 'ok' => false, 'detail' => 'Stripe webhooks identify the member through the subscription id stored in arm_user_plan_{id} / the payment log; Sync stores it. Webhook delivery itself is not inspected.' );
 		return $b;
@@ -279,6 +296,37 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 		$b['ownership'] = 'unverified';
 		self::step( $b, 'Customer e-mail discovery', Status::STEP_COMPLETED, count( $b['candidates'] ) . ' Stripe customer(s) found for the member e-mail. ' . ( $b['candidates'] ? 'Confirm the correct one to continue.' : 'None exist: the original payment record is not in this Stripe account (or was recorded under a different e-mail).' ) );
 		return $b;
+	}
+
+	/**
+	 * Fallback when the customer's BACS list gave nothing: the verified subscription's default PaymentMethod
+	 * Accepted only if Stripe says it is bacs_debit, or if the
+	 * PaymentMethod cannot be read (restricted key) but the id comes from the verified subscription itself.
+	 */
+	private function payment_method_from_subscription( array &$b, Stripe_Client $api, $sub_pm ) {
+		if ( empty( $b['objects']['stripe_subscription_id'] ) ) {
+			return '';
+		}
+		$from = 'subscription default PaymentMethod';
+		$pm   = $sub_pm;
+		if ( ! preg_match( self::RE_PM, (string) $pm ) ) {
+			self::step( $b, 'Subscription PaymentMethod', Status::STEP_WARNING, 'The verified Stripe subscription ' . $b['objects']['stripe_subscription_id'] . ' has no default PaymentMethod, and the customer has no BACS PaymentMethod attached.' );
+			return '';
+		}
+		$p = $api->get( 'payment_methods/' . $pm );
+		if ( $p['ok'] ) {
+			$type = isset( $p['body']['type'] ) ? (string) $p['body']['type'] : '';
+			if ( 'bacs_debit' !== $type ) {
+				self::step( $b, 'Subscription PaymentMethod', Status::STEP_WARNING, 'The ' . $from . ' is of type "' . $type . '", not a BACS Direct Debit.', $pm );
+				return '';
+			}
+			$b['objects']['stripe_payment_method'] = $pm;
+			self::step( $b, 'Subscription PaymentMethod', Status::STEP_COMPLETED, 'BACS Direct Debit PaymentMethod found as the ' . $from . '.', $pm );
+			return $pm;
+		}
+		$b['objects']['stripe_payment_method'] = $pm;
+		self::step( $b, 'Subscription PaymentMethod', Status::STEP_WARNING, 'PaymentMethod taken from the verified Stripe subscription; its type could not be read (a restricted key may lack payment_methods read permission).', $pm, $p['error'] );
+		return $pm;
 	}
 
 	/** Chooses the BACS PaymentMethod: a locally known one attached to the customer, else the default, else the only one. */
@@ -461,6 +509,7 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 			$ok = $same || '' !== $why;
 			self::step( $b, 'Subscription lookup', $ok ? Status::STEP_COMPLETED : Status::STEP_FAILED, 'Subscription status ' . $st . ( $same ? '' : ( $ok ? ' – on Stripe customer ' . $subcus . ' (differs from the WooCommerce customer ' . $cid . '; accepted: ' . $why . ')' : ' – belongs to another customer (' . $subcus . ') that is neither admin-confirmed nor has the member e-mail' ) ), $valid[0] );
 			if ( $ok ) {
+				$b['_sub_default_pm']                   = Stripe_Client::id_of( isset( $r['body']['default_payment_method'] ) ? $r['body']['default_payment_method'] : '' );
 				$b['objects']['stripe_subscription_id'] = $valid[0];
 				$b['objects']['stripe_customer_id']     = $subcus;
 				if ( 'inactive' !== $b['sub_status'] ) {
@@ -511,6 +560,7 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 		}
 		if ( 1 === count( $live ) && 'verified' === $b['ownership'] ) {
 			$b['objects']['stripe_subscription_id'] = (string) $live[0]['id'];
+			$b['_sub_default_pm']                   = Stripe_Client::id_of( isset( $live[0]['default_payment_method'] ) ? $live[0]['default_payment_method'] : '' );
 			$sc = Stripe_Client::id_of( isset( $live[0]['customer'] ) ? $live[0]['customer'] : '' );
 			if ( preg_match( self::RE_CUS, $sc ) ) {
 				$b['objects']['stripe_customer_id'] = $sc;
@@ -551,6 +601,12 @@ final class Adapter_Woo_Stripe extends Gateway_Adapter {
 				array( 'label' => 'WooCommerce user linked to the Stripe customer (no duplicate customer on next checkout)', 'status' => $wc_linked ? 'ok' : 'fail', 'detail' => $wc_linked ? 'user option _stripe_customer_id set.' : 'user option _stripe_customer_id is empty or different.' ),
 				array( 'label' => 'BACS mandate', 'status' => 'active' === $mandate ? 'ok' : ( '' === $mandate ? 'unknown' : 'fail' ), 'detail' => '' === $mandate ? 'Mandate not found/readable.' : 'Stripe mandate status: ' . $mandate ),
 				array( 'label' => 'Stripe subscription active', 'status' => 'active' === $gateway['sub_status'] ? 'ok' : 'fail', 'detail' => $gateway['sub_detail'] ),
+				// Non-blocking: subscriptions created by the deferred API may exist before the member has a BACS PaymentMethod.
+				array(
+					'label'  => 'BACS Direct Debit PaymentMethod attached',
+					'status' => ! empty( $gateway['objects']['stripe_payment_method'] ) ? 'ok' : 'unknown',
+					'detail' => ! empty( $gateway['objects']['stripe_payment_method'] ) ? 'Present.' : 'None found in Stripe yet: the member must complete a Direct Debit setup before the first debit (' . ( isset( $gateway['field_notes']['stripe_payment_method'] ) ? $gateway['field_notes']['stripe_payment_method'] : 'no payment method found' ) . ').',
+				),
 			),
 		);
 		// Evidence from Stripe: amounts already collected must also exist as ARMember payments.
