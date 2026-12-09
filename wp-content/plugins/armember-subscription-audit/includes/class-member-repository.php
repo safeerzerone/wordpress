@@ -22,6 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Member_Repository {
 
+	/** Pseudo sync filter: "Needs Review" + "Not Assessed" (administrator action required). */
+	const SYNC_ACTION_REQUIRED = 'action_required';
+
+	/** Pseudo audit-status filter: every audit status except "Subscription Linked". */
+	const AUDIT_HIDE_LINKED = 'hide_linked';
+
 	const BATCH    = 200;
 	const MAX_SCAN = 5000;
 
@@ -54,8 +60,8 @@ final class Member_Repository {
 		$page     = max( 1, (int) $args['page'] );
 		$offset   = ( $page - 1 ) * $per_page;
 		// Phase 2 filters (optional keys): gw_ready, arm_ready, sync (overall/effective sync status).
-		$args    += array( 'gw_ready' => '', 'arm_ready' => '', 'sync' => '' );
-		$derived  = '' !== $args['gateway'] || '' !== $args['mode'] || '' !== $args['status'] || '' !== $args['gw_ready'] || '' !== $args['arm_ready'] || '' !== $args['sync'];
+		$args    += array( 'gw_ready' => '', 'arm_ready' => '', 'sync' => '', 'ptype' => '' );
+		$derived  = '' !== $args['ptype'] || '' !== $args['gateway'] || '' !== $args['mode'] || '' !== $args['status'] || '' !== $args['gw_ready'] || '' !== $args['arm_ready'] || '' !== $args['sync'];
 
 		$this->truncated = false;
 
@@ -80,22 +86,7 @@ final class Member_Repository {
 			$cursor  += self::BATCH;
 			$scanned += count( $users );
 			foreach ( $this->build_rows( $users ) as $row ) {
-				if ( '' !== $args['gateway'] && $this->gateway_bucket( $row['audit']['gateway'] ) !== $args['gateway'] ) {
-					continue;
-				}
-				if ( '' !== $args['mode'] && $this->mode_bucket( $row['audit']['mode'] ) !== $args['mode'] ) {
-					continue;
-				}
-				if ( '' !== $args['status'] && $row['audit']['status'] !== $args['status'] ) {
-					continue;
-				}
-				if ( '' !== $args['gw_ready'] && $row['p2']['gateway_status'] !== $args['gw_ready'] ) {
-					continue;
-				}
-				if ( '' !== $args['arm_ready'] && $row['p2']['arm_status'] !== $args['arm_ready'] ) {
-					continue;
-				}
-				if ( '' !== $args['sync'] && $row['p2']['effective'] !== $args['sync'] ) {
+				if ( ! $this->row_matches( $row, $args ) ) {
 					continue;
 				}
 				$matches[] = $row;
@@ -117,13 +108,24 @@ final class Member_Repository {
 
 	/** Shared derived-filter test (Phase 1 + Phase 2 filters). */
 	private function row_matches( array $row, array $args ) {
+		$args += array( 'ptype' => '' );
+		if ( '' !== $args['ptype'] ) {
+			$pt = Assessor::payment_type( array( 'plan_kind' => $row['plan_kind'], 'meta' => array( 'mode' => isset( $row['meta']['mode'] ) ? $row['meta']['mode'] : '' ) ) );
+			if ( $pt['type'] !== $args['ptype'] ) {
+				return false;
+			}
+		}
 		if ( '' !== $args['gateway'] && $this->gateway_bucket( $row['audit']['gateway'] ) !== $args['gateway'] ) {
 			return false;
 		}
 		if ( '' !== $args['mode'] && $this->mode_bucket( $row['audit']['mode'] ) !== $args['mode'] ) {
 			return false;
 		}
-		if ( '' !== $args['status'] && $row['audit']['status'] !== $args['status'] ) {
+		if ( self::AUDIT_HIDE_LINKED === $args['status'] ) {
+			if ( Subscription_Audit::LINKED === $row['audit']['status'] ) {
+				return false;
+			}
+		} elseif ( '' !== $args['status'] && $row['audit']['status'] !== $args['status'] ) {
 			return false;
 		}
 		if ( '' !== $args['gw_ready'] && $row['p2']['gateway_status'] !== $args['gw_ready'] ) {
@@ -132,7 +134,12 @@ final class Member_Repository {
 		if ( '' !== $args['arm_ready'] && $row['p2']['arm_status'] !== $args['arm_ready'] ) {
 			return false;
 		}
-		if ( '' !== $args['sync'] && $row['p2']['effective'] !== $args['sync'] ) {
+		if ( self::SYNC_ACTION_REQUIRED === $args['sync'] ) {
+			// Members that need an administrator to act: never assessed, or assessed and flagged for review.
+			if ( ! in_array( $row['p2']['effective'], array( Status::OV_REVIEW, Status::OV_NOT_ASSESSED ), true ) ) {
+				return false;
+			}
+		} elseif ( '' !== $args['sync'] && $row['p2']['effective'] !== $args['sync'] ) {
 			return false;
 		}
 		return true;
@@ -145,7 +152,7 @@ final class Member_Repository {
 	 * @return array[] rows (full audit rows)
 	 */
 	public function matching_rows( array $args, $cap = 2000 ) {
-		$args    += array( 'gw_ready' => '', 'arm_ready' => '', 'sync' => '', 'gateway' => '', 'mode' => '', 'status' => '', 'search' => '', 'orderby' => 'id', 'order' => 'asc' );
+		$args    += array( 'gw_ready' => '', 'arm_ready' => '', 'sync' => '', 'ptype' => '', 'gateway' => '', 'mode' => '', 'status' => '', 'search' => '', 'orderby' => 'id', 'order' => 'asc' );
 		$out     = array();
 		$scanned = 0;
 		$cursor  = 0;

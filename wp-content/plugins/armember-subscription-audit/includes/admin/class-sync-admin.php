@@ -279,10 +279,11 @@ final class Sync_Admin {
 			'search'    => isset( $_POST['s'] ) ? sanitize_text_field( wp_unslash( $_POST['s'] ) ) : '',
 			'gateway'   => isset( Admin_Menu::gateway_options()[ $g( 'gateway' ) ] ) ? $g( 'gateway' ) : '',
 			'mode'      => isset( Admin_Menu::mode_options()[ $g( 'mode' ) ] ) ? $g( 'mode' ) : '',
-			'status'    => isset( Subscription_Audit::status_labels()[ $g( 'audit_status' ) ] ) ? $g( 'audit_status' ) : '',
+			'status'    => ( Member_Repository::AUDIT_HIDE_LINKED === $g( 'audit_status' ) || isset( Subscription_Audit::status_labels()[ $g( 'audit_status' ) ] ) ) ? $g( 'audit_status' ) : '',
 			'gw_ready'  => isset( Status::gateway_labels()[ $g( 'gw_ready' ) ] ) ? $g( 'gw_ready' ) : '',
 			'arm_ready' => isset( Status::arm_labels()[ $g( 'arm_ready' ) ] ) ? $g( 'arm_ready' ) : '',
-			'sync'      => isset( Status::overall_labels()[ $g( 'sync' ) ] ) ? $g( 'sync' ) : '',
+			'sync'      => ( Member_Repository::SYNC_ACTION_REQUIRED === $g( 'sync' ) || isset( Status::overall_labels()[ $g( 'sync' ) ] ) ) ? $g( 'sync' ) : '',
+			'ptype'     => in_array( $g( 'ptype' ), array( 'recurring', 'one_time' ), true ) ? $g( 'ptype' ) : '',
 			'orderby'   => 'id',
 			'order'     => 'asc',
 		);
@@ -299,7 +300,7 @@ final class Sync_Admin {
 		// phpcs:enable
 		$filters = $this->filters_from_post();
 		$back    = array_filter(
-			array( 's' => $filters['search'], 'gateway' => $filters['gateway'], 'mode' => $filters['mode'], 'audit_status' => $filters['status'], 'gw_ready' => $filters['gw_ready'], 'arm_ready' => $filters['arm_ready'], 'sync' => $filters['sync'] ),
+			array( 's' => $filters['search'], 'gateway' => $filters['gateway'], 'mode' => $filters['mode'], 'audit_status' => '' === $filters['status'] ? 'all' : $filters['status'], 'gw_ready' => $filters['gw_ready'], 'arm_ready' => $filters['arm_ready'], 'sync' => '' === $filters['sync'] ? 'all' : $filters['sync'], 'ptype' => '' === $filters['ptype'] ? 'all' : $filters['ptype'] ),
 			'strlen'
 		);
 

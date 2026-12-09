@@ -104,6 +104,39 @@ final class Admin_Menu {
 		$this->render_list();
 	}
 
+	/**
+	 * Sync Status filter. Absent from the URL ⇒ the default "action required" view (Needs Review + Not Assessed).
+	 * "all" ⇒ no filter. Otherwise a single overall status or the action_required pseudo value.
+	 */
+	public static function parse_sync_filter( array $get ) {
+		if ( ! isset( $get['sync'] ) ) {
+			return Member_Repository::SYNC_ACTION_REQUIRED;
+		}
+		$v = sanitize_key( $get['sync'] );
+		if ( Member_Repository::SYNC_ACTION_REQUIRED === $v || isset( Status::overall_labels()[ $v ] ) ) {
+			return $v;
+		}
+		return '';
+	}
+
+	/** Audit Status filter. Absent ⇒ hide "Subscription Linked" (nothing to do for those); "all" ⇒ no filter. */
+	public static function parse_audit_filter( array $get ) {
+		if ( ! isset( $get['audit_status'] ) ) {
+			return Member_Repository::AUDIT_HIDE_LINKED;
+		}
+		$v = sanitize_key( $get['audit_status'] );
+		return ( Member_Repository::AUDIT_HIDE_LINKED === $v || isset( Subscription_Audit::status_labels()[ $v ] ) ) ? $v : '';
+	}
+
+	/** Plan type filter. Absent ⇒ recurring plans only (the only plans that are synchronised); "all" ⇒ no filter. */
+	public static function parse_ptype_filter( array $get ) {
+		if ( ! isset( $get['ptype'] ) ) {
+			return 'recurring';
+		}
+		$v = sanitize_key( $get['ptype'] );
+		return in_array( $v, array( 'recurring', 'one_time' ), true ) ? $v : '';
+	}
+
 	private function render_list() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- GET filters on a read-only, capability-gated list.
 		$get      = wp_unslash( $_GET );
@@ -120,7 +153,7 @@ final class Admin_Menu {
 			'search'   => $search,
 			'gateway'  => isset( self::gateway_options()[ $gateway ] ) ? $gateway : '',
 			'mode'     => isset( self::mode_options()[ $mode ] ) ? $mode : '',
-			'status'   => isset( Subscription_Audit::status_labels()[ $status ] ) ? $status : '',
+			'status'   => self::parse_audit_filter( $get ),
 			'orderby'  => $orderby,
 			'order'    => $order,
 			'page'     => $page_num,
@@ -128,8 +161,9 @@ final class Admin_Menu {
 			// Phase 2 filters (stored assessments only; no gateway calls while listing).
 			'gw_ready'  => isset( $get['gw_ready'] ) && isset( Status::gateway_labels()[ sanitize_key( $get['gw_ready'] ) ] ) ? sanitize_key( $get['gw_ready'] ) : '',
 			'arm_ready' => isset( $get['arm_ready'] ) && isset( Status::arm_labels()[ sanitize_key( $get['arm_ready'] ) ] ) ? sanitize_key( $get['arm_ready'] ) : '',
-			'sync'      => isset( $get['sync'] ) && isset( Status::overall_labels()[ sanitize_key( $get['sync'] ) ] ) ? sanitize_key( $get['sync'] ) : '',
-		);
+			'sync'      => self::parse_sync_filter( $get ),
+			'ptype'     => self::parse_ptype_filter( $get ),
+			);
 
 		$result    = $this->repository->list_rows( $args );
 		$rows      = $result['rows'];

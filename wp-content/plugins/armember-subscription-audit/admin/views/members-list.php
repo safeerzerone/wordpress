@@ -25,10 +25,11 @@ $base_args = array(
 	's'            => $filters['search'],
 	'gateway'      => $filters['gateway'],
 	'mode'         => $filters['mode'],
-	'audit_status' => $filters['status'],
+	'audit_status' => '' === $filters['status'] ? 'all' : $filters['status'],
 	'gw_ready'     => $filters['gw_ready'],
 	'arm_ready'    => $filters['arm_ready'],
-	'sync'         => $filters['sync'],
+	'sync'         => '' === $filters['sync'] ? 'all' : $filters['sync'], // 'all' keeps "no filter" explicit: an absent value means the default view.
+	'ptype'        => '' === $filters['ptype'] ? 'all' : $filters['ptype'],
 );
 $base_args = array_filter( $base_args, 'strlen' );
 
@@ -73,7 +74,8 @@ $pay_labels = array(
 		</select>
 
 		<select name="audit_status">
-			<option value=""><?php esc_html_e( 'All audit statuses', 'armember-subscription-audit' ); ?></option>
+			<option value="all" <?php selected( $filters['status'], '' ); ?>><?php esc_html_e( 'All audit statuses', 'armember-subscription-audit' ); ?></option>
+			<option value="hide_linked" <?php selected( $filters['status'], 'hide_linked' ); ?>><?php esc_html_e( 'Hide Subscription Linked', 'armember-subscription-audit' ); ?></option>
 			<?php foreach ( Subscription_Audit::status_labels() as $k => $l ) : ?>
 				<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $filters['status'], $k ); ?>><?php echo esc_html( $l ); ?></option>
 			<?php endforeach; ?>
@@ -93,8 +95,15 @@ $pay_labels = array(
 			<?php endforeach; ?>
 		</select>
 
+		<select name="ptype">
+			<option value="all" <?php selected( $filters['ptype'], '' ); ?>><?php esc_html_e( 'All plan types', 'armember-subscription-audit' ); ?></option>
+			<option value="recurring" <?php selected( $filters['ptype'], 'recurring' ); ?>><?php esc_html_e( 'Recurring plans', 'armember-subscription-audit' ); ?></option>
+			<option value="one_time" <?php selected( $filters['ptype'], 'one_time' ); ?>><?php esc_html_e( 'One-time plans', 'armember-subscription-audit' ); ?></option>
+		</select>
+
 		<select name="sync">
-			<option value=""><?php esc_html_e( 'All sync statuses', 'armember-subscription-audit' ); ?></option>
+			<option value="all" <?php selected( $filters['sync'], '' ); ?>><?php esc_html_e( 'All sync statuses', 'armember-subscription-audit' ); ?></option>
+			<option value="action_required" <?php selected( $filters['sync'], 'action_required' ); ?>><?php esc_html_e( 'Action required (Needs Review / Not Assessed)', 'armember-subscription-audit' ); ?></option>
 			<?php foreach ( Status::overall_labels() as $k => $l ) : ?>
 				<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $filters['sync'], $k ); ?>><?php echo esc_html( $l ); ?></option>
 			<?php endforeach; ?>
@@ -106,9 +115,8 @@ $pay_labels = array(
 		<?php endif; ?>
 
 		<button type="submit" class="button"><?php esc_html_e( 'Filter', 'armember-subscription-audit' ); ?></button>
-		<?php if ( count( $base_args ) > 1 ) : ?>
-			<a class="button-link" href="<?php echo esc_url( add_query_arg( array( 'page' => Admin_Menu::SLUG ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Reset', 'armember-subscription-audit' ); ?></a>
-		<?php endif; ?>
+		<a class="button-link" href="<?php echo esc_url( add_query_arg( array( 'page' => Admin_Menu::SLUG ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Reset (action required only)', 'armember-subscription-audit' ); ?></a>
+		<a class="button-link" href="<?php echo esc_url( add_query_arg( array( 'page' => Admin_Menu::SLUG, 'ptype' => 'all', 'sync' => 'all', 'audit_status' => 'all' ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Show all members', 'armember-subscription-audit' ); ?></a>
 	</form>
 
 	<?php if ( $truncated ) : ?>
@@ -177,6 +185,7 @@ $pay_labels = array(
 		<input type="hidden" name="gw_ready" value="<?php echo esc_attr( $filters['gw_ready'] ); ?>">
 		<input type="hidden" name="arm_ready" value="<?php echo esc_attr( $filters['arm_ready'] ); ?>">
 		<input type="hidden" name="sync" value="<?php echo esc_attr( $filters['sync'] ); ?>">
+		<input type="hidden" name="ptype" value="<?php echo esc_attr( $filters['ptype'] ); ?>">
 		<div class="tablenav top">
 			<select name="bulk_action">
 				<option value=""><?php esc_html_e( 'Bulk actions…', 'armember-subscription-audit' ); ?></option>
