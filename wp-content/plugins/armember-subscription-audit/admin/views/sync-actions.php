@@ -83,6 +83,18 @@ if ( ! $a ) {
 		$card( '4', __( 'Retry Synchronisation', 'armember-subscription-audit' ), __( 'Re-queues the latest sync job if it failed.', 'armember-subscription-audit' ), 'retry_jobs', __( 'Retry Synchronisation', 'armember-subscription-audit' ), (bool) $can_retry, __( 'Nothing to retry: the latest sync job did not fail.', 'armember-subscription-audit' ), false, '<input type="hidden" name="job_ids[]" value="' . esc_attr( $last_sync ? $last_sync['id'] : 0 ) . '">' );
 		?>
 	</div>
+	<?php if ( Sync_Admin::has_pending_job( $jobs ) ) : ?>
+		<?php /* Visual indicator only (not a completion percentage): the section is re-fetched every 30 s while a job is queued/running. Driven by the script on the member details page. */ ?>
+		<div class="armsa-queue-loader" role="status" aria-live="polite" data-user="<?php echo esc_attr( $uid ); ?>" data-plan="<?php echo esc_attr( $pid ); ?>" data-url="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( Sync_Admin::NONCE ) ); ?>">
+			<span class="armsa-ql-spin" aria-hidden="true"></span>
+			<div class="armsa-ql-body">
+				<strong><?php esc_html_e( 'Synchronisation in progress. Please wait...', 'armember-subscription-audit' ); ?></strong>
+				<span class="armsa-ql-count"><?php esc_html_e( 'Next update in 30 seconds', 'armember-subscription-audit' ); ?></span>
+				<span class="armsa-ql-err" hidden><?php esc_html_e( 'Unable to refresh status. Retrying...', 'armember-subscription-audit' ); ?></span>
+				<div class="armsa-ql-bar" aria-hidden="true"><span></span></div>
+			</div>
+		</div>
+	<?php endif; ?>
 	<?php if ( $jobs ) : ?>
 		<table class="widefat striped armsa-jobs"><thead><tr><th>#</th><th><?php esc_html_e( 'Type', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Status', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Attempts', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Result / error', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Updated', 'armember-subscription-audit' ); ?></th></tr></thead><tbody>
 		<?php foreach ( $jobs as $j ) : ?>

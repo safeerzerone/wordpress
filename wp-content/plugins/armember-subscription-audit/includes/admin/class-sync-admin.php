@@ -26,7 +26,7 @@ final class Sync_Admin {
 	}
 
 	public function register() {
-		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'relink_payments', 'fetch_payments', 'retry_jobs', 'bulk', 'export', 'columns' ) as $a ) {
+		foreach ( array( 'assess_local', 'queue_assess', 'stage', 'discard_staged', 'queue_sync', 'relink_payments', 'fetch_payments', 'retry_jobs', 'refresh_actions', 'bulk', 'export', 'columns' ) as $a ) {
 			add_action( 'admin_post_armsa_' . $a, array( $this, 'handle_' . $a ) );
 		}
 	}
@@ -67,13 +67,8 @@ final class Sync_Admin {
 		set_transient( 'armsa_notice_' . get_current_user_id(), array( $type, $msg ), 120 );
 	}
 
-	/** Re-renders the Sync and Timeline panes so the page can be updated without a reload. */
-	private function panes_html( $user_id ) {
-		$rows = $this->repo->rows_for_user( $user_id );
-		if ( ! $rows ) {
-			return array( 'sync' => '', 'timeline' => '', 'actions' => '', 'gwpay' => '' );
-		}
-		$user    = $rows[0]['user'];
+	/** Per-plan Phase 2 data (last stored assessment or a no-network preview, and the latest jobs). */
+	private function p2_data( array $rows, $user_id ) {
 		$service = $this->service();
 		$p2      = array();
 		foreach ( $rows as $r ) {
@@ -86,6 +81,27 @@ final class Sync_Admin {
 				'jobs'      => Queue::jobs_for( $user_id, $r['plan_id'] ),
 			);
 		}
+		return $p2;
+	}
+
+	/** True when a job list holds a job that is still waiting or running. */
+	public static function has_pending_job( array $jobs ) {
+		foreach ( $jobs as $j ) {
+			if ( in_array( $j['status'], array( 'queued', 'processing' ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Re-renders the Sync and Timeline panes so the page can be updated without a reload. */
+	private function panes_html( $user_id ) {
+		$rows = $this->repo->rows_for_user( $user_id );
+		if ( ! $rows ) {
+			return array( 'sync' => '', 'timeline' => '', 'actions' => '', 'gwpay' => '' );
+		}
+		$user    = $rows[0]['user'];
+		$p2      = $this->p2_data( $rows, $user_id );
 		$timeline = Logger::timeline( $user_id, 0, 300 );
 
 		ob_start();
@@ -154,6 +170,31 @@ final class Sync_Admin {
 	// ---------------------------------------------------------------------------------------
 	// Per-member handlers
 	// ---------------------------------------------------------------------------------------
+
+	/**
+	 * Status poll for the Synchronisation Actions section (queued-job loader). Read-only: re-renders only that section
+	 * and reports whether any job is still queued/processing. Same capability + nonce guard as every other handler.
+	 */
+	public function handle_refresh_actions() {
+		$this->guard();
+		list( $uid ) = $this->ids();
+		$rows = $uid ? $this->repo->rows_for_user( $uid ) : array();
+		if ( ! $rows ) {
+			wp_send_json( array( 'success' => false, 'queued' => false, 'actions' => '' ) );
+		}
+		$user   = $rows[0]['user'];
+		$p2     = $this->p2_data( $rows, $uid );
+		$queued = false;
+		ob_start();
+		foreach ( $rows as $row ) {
+			if ( count( $rows ) > 1 ) {
+				echo '<h2 class="armsa-pane-title">' . esc_html( $row['plan_name'] ) . '</h2>';
+			}
+			$queued = $queued || self::has_pending_job( $p2[ $row['plan_id'] ]['jobs'] );
+			include ARMSA_DIR . 'admin/views/sync-actions.php';
+		}
+		wp_send_json( array( 'success' => true, 'queued' => $queued, 'actions' => ob_get_clean() ) );
+	}
 
 	/** Operation 1 (local): inspects WordPress/ARMember/WooCommerce only – no gateway request, no writes to them. */
 	public function handle_assess_local() {

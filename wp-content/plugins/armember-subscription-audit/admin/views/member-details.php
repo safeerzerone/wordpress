@@ -270,6 +270,63 @@ foreach ( $history as $h ) {
 		setTimeout(function () { if (t.parentNode) { t.remove(); } }, type === 'error' ? 9000 : 6000);
 	}
 	var busy = false;
+
+	// ---- Queued-job loader: while a job is queued/running, re-fetch ONLY the Synchronisation Actions section every 30 s ----
+	// Visual indicator only (countdown + bar are not a completion percentage). One timer, one request at a time.
+	var INTERVAL = 30, poll = { timer: null, left: INTERVAL, fetching: false, failed: false };
+	function qLoader() { return root.querySelector('.armsa-actions-top .armsa-queue-loader'); }
+	function qRender() {
+		var l = qLoader();
+		if (!l) { return; }
+		var c = l.querySelector('.armsa-ql-count'), er = l.querySelector('.armsa-ql-err'), b = l.querySelector('.armsa-ql-bar span');
+		if (c) { c.textContent = poll.fetching ? 'Refreshing status...' : 'Next update in ' + poll.left + ' second' + (poll.left === 1 ? '' : 's'); }
+		if (er) { er.hidden = !poll.failed; }
+		if (b) { b.style.width = Math.round(((INTERVAL - poll.left) / INTERVAL) * 100) + '%'; }
+	}
+	function qStop() {
+		if (poll.timer) { clearInterval(poll.timer); poll.timer = null; }
+		poll.fetching = false; poll.failed = false; poll.left = INTERVAL;
+	}
+	function qReset() { poll.left = INTERVAL; qRender(); }
+	function qRefresh() {
+		var l = qLoader();
+		if (!l || poll.fetching) { return; }
+		poll.fetching = true; qRender();
+		var fd = new FormData();
+		fd.append('action', 'armsa_refresh_actions');
+		fd.append('_wpnonce', l.dataset.nonce);
+		fd.append('user_id', l.dataset.user);
+		fd.append('plan_id', l.dataset.plan);
+		fetch(l.dataset.url, { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.text().then(function (txt) { try { return JSON.parse(txt); } catch (err) { throw new Error('bad response'); } }); })
+			.then(function (d) {
+				if (!d || !d.success || typeof d.actions !== 'string') { throw new Error('bad response'); }
+				var ap = root.querySelector('.armsa-actions-top');
+				if (ap) { ap.innerHTML = d.actions; }
+				poll.failed = false; poll.fetching = false;
+				if (d.queued && qLoader()) { qReset(); } else { qStop(); }
+			})
+			.catch(function () {
+				poll.fetching = false; poll.failed = true; qReset(); // keep the loader; retry after a full interval
+			});
+	}
+	function qTick() {
+		if (!qLoader()) { qStop(); return; }
+		if (poll.fetching || busy) { return; }
+		poll.left -= 1;
+		if (poll.left <= 0) { poll.left = 0; qRender(); qRefresh(); return; }
+		qRender();
+	}
+	/** Start/stop the timer to match the section on screen (also called after every pane replacement). */
+	function qSync() {
+		if (qLoader()) {
+			if (!poll.timer) { poll.left = INTERVAL; poll.failed = false; poll.timer = setInterval(qTick, 1000); }
+			qRender();
+		} else {
+			qStop();
+		}
+	}
+
 	root.addEventListener('submit', function (e) {
 		var form = e.target;
 		var pane = form.closest('.armsa-pane[data-pane="sync"], .armsa-actions-top, .armsa-gwpay-wrap');
@@ -288,7 +345,7 @@ foreach ( $history as $h ) {
 			.then(function (d) {
 				var sp = root.querySelector('.armsa-pane[data-pane="sync"]'), ap = root.querySelector('.armsa-actions-top');
 					if (sp && typeof d.sync === 'string' && d.sync !== '') { sp.innerHTML = d.sync; }
-					if (ap && typeof d.actions === 'string' && d.actions !== '') { ap.innerHTML = d.actions; }
+					if (ap && typeof d.actions === 'string' && d.actions !== '') { ap.innerHTML = d.actions; qSync(); }
 				var gp = root.querySelector('.armsa-gwpay-wrap');
 				if (gp && typeof d.gwpay === 'string' && d.gwpay !== '') { gp.innerHTML = d.gwpay; }
 				var tl = root.querySelector('.armsa-pane[data-pane="timeline"]');
@@ -305,6 +362,7 @@ foreach ( $history as $h ) {
 				pane.removeAttribute('aria-busy');
 			});
 	});
+	qSync(); // a job may already be queued when the page loads
 })();
 </script>
 <style>
@@ -323,6 +381,14 @@ foreach ( $history as $h ) {
 .armsa-gwpay-wrap.armsa-loading::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.6); z-index: 5; cursor: progress; }
 .armsa-gwpay .button.is-loading { position: relative; color: transparent !important; pointer-events: none; }
 @keyframes armsa-spin { to { transform: rotate(360deg); } }
+.armsa-queue-loader { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 10px 14px; background: #f6f7f7; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; border-radius: 4px; }
+.armsa-ql-spin { flex: 0 0 auto; width: 20px; height: 20px; border: 3px solid #c3c4c7; border-top-color: #2271b1; border-radius: 50%; animation: armsa-spin .8s linear infinite; }
+.armsa-ql-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.armsa-ql-count { color: #50575e; font-size: 12px; }
+.armsa-ql-err { color: #996800; font-size: 12px; }
+.armsa-ql-bar { height: 4px; background: #dcdcde; border-radius: 2px; overflow: hidden; }
+.armsa-ql-bar span { display: block; height: 100%; width: 0; background: #2271b1; transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .armsa-ql-spin { animation: none; } .armsa-ql-bar span { transition: none; } }
 .armsa-toasts { position: fixed; top: 44px; right: 20px; z-index: 100000; display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
 .armsa-toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: #fff; border-left: 4px solid #00a32a; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; }
 .armsa-toast-warning { border-left-color: #dba617; }
