@@ -317,9 +317,192 @@ $GLOBALS['t_shared'] = function ( array $ids ) { return in_array( 'I-ABCDEF12345
 $r = run_assess( $pp( $base + array( 'shared_refs' => array( 'I-ABCDEF123456' => array( 19186 ) ), 'staged' => array( 'paypal_profile_id' => array( 'value' => 'I-ABCDEF123456', 'confirmed' => true ) ) ) ), $h );
 unset( $GLOBALS['t_shared'] );
 t( 'PayPal: confirmed profile that another existing member already holds: never linked twice', ! $r['proposals'] && Status::OV_READY !== $r['overall']['status'], $r['overall']['status'] );
-section( 'Unsupported / safety' );
-$r = run_assess( facts( array( 'audit' => array( 'gateway' => 'gocardless', 'gateway_key' => 'gocardless' ) ) ) );
-t( 'GoCardless: Unsupported Payment Model, Needs Review', Status::GW_UNSUPPORTED === $r['gateway']['status'] && Status::OV_REVIEW === $r['overall']['status'] );
+section( 'GoCardless: sequential lookup (Stripe BACS first, then GoCardless)' );
+$gc_facts = function ( array $o = array() ) {
+	// Default: the WooCommerce user meta _gocardless_customer_id is stored (CU1).
+	return facts( array_replace_recursive( array( 'audit' => array( 'gateway' => 'gocardless', 'gateway_key' => 'gocardless', 'mode' => 'manual_subscription' ), 'meta' => array( 'gateway' => 'gocardless' ), 'wc' => array( 'gocardless_customer_id' => 'CU1' ) ), $o ) );
+};
+// Stripe: a successful, empty search (no record) unless a test overrides it.
+$stripe_empty = function () {
+	$h = new Fake_Http();
+	$h->route( '/v1/customers', array( 'ok' => true, 'body' => array( 'data' => array() ) ) );
+	return $h;
+};
+// GoCardless: one route per endpoint; $mandates maps mandate id => scheme.
+$gc_http = function ( array $customers, array $payments, array $mandates = array(), $stripe = null ) use ( $stripe_empty ) {
+	$h = $stripe ? $stripe : $stripe_empty();
+	$h->route( 'gocardless.com/customers', array( 'ok' => true, 'body' => array( 'customers' => $customers ) ) );
+	$h->route( 'gocardless.com/customers/CU1', array( 'ok' => true, 'body' => array( 'customers' => array( 'id' => 'CU1', 'email' => 'm@example.test' ) ) ) );
+	$h->route( 'gocardless.com/payments', array( 'ok' => true, 'body' => array( 'payments' => $payments ) ) );
+	foreach ( $mandates as $id => $scheme ) {
+		$h->route( 'gocardless.com/mandates/' . $id, array( 'ok' => true, 'body' => array( 'mandates' => array( 'id' => $id, 'scheme' => $scheme ) ) ) );
+	}
+	return $h;
+};
+$gc_lookup = function ( array $f, $http, $secrets = null ) {
+	$ad    = new \ARMSA\Adapter_Gocardless();
+	$found = $ad->discover( $f );
+	return $ad->lookup( $f, $found, $http, $secrets ? $secrets : new Fake_Secrets() );
+};
+$pay = function ( $id, $status, $created, array $links = array(), $amt = 1500 ) {
+	return array( 'id' => $id, 'status' => $status, 'created_at' => $created, 'amount' => $amt, 'currency' => 'GBP', 'links' => $links, 'description' => 'Membership' );
+};
+$member = array( array( 'id' => 'CU1', 'email' => 'm@example.test' ) );
+
+// 1. Stripe BACS API error: reported, GoCardless NOT checked (not treated as "no payment").
+$bad = new Fake_Http();
+$bad->route( '/v1/customers', array( 'ok' => false, 'code' => 500, 'error' => 'HTTP 500' ) );
+$gh  = $gc_http( $member, array() );
+$b   = $gc_lookup( $gc_facts(), $bad );
+$gc_calls = array_filter( $bad->calls, function ( $c ) { return false !== strpos( $c[1], 'gocardless' ); } );
+t( 'Stripe error: reported as an error, not a missing payment', '' !== $b['error'] && 'error' === $b['matched_gateway'], $b['error'] );
+t( 'Stripe error: GoCardless is not called', array() === $gc_calls );
+
+// 2. Verified Stripe BACS subscription: matched on Stripe, GoCardless not checked.
+$sh = stripe_ok_http();
+$sh->route( '/v1/customers/cus_1AAA', array( 'ok' => true, 'body' => array( 'id' => 'cus_1AAA', 'email' => 'm@example.test', 'invoice_settings' => array( 'default_payment_method' => 'pm_1AAA' ) ) ) );
+$sh->route( '/v1/payment_methods/pm_1AAA', array( 'ok' => true, 'body' => array( 'id' => 'pm_1AAA', 'type' => 'bacs_debit', 'customer' => 'cus_1AAA' ) ) );
+$sh->route( '/v1/customers', array( 'ok' => true, 'body' => array( 'data' => array( array( 'id' => 'cus_1AAA', 'email' => 'm@example.test' ) ) ) ) );
+$sh->route( 'gocardless.com', array( 'ok' => true, 'body' => array() ) );
+$b  = $gc_lookup( $gc_facts(), $sh );
+$gc_calls = array_filter( $sh->calls, function ( $c ) { return false !== strpos( $c[1], 'gocardless' ); } );
+t( 'Stripe BACS verified: matched Stripe BACS', 'stripe_bacs' === $b['matched_gateway'], $b['matched_gateway'] . ' ' . $b['error'] );
+t( 'Stripe BACS verified: GoCardless not checked', array() === $gc_calls );
+t( 'Stripe BACS verified: steps name the gateway', 0 === strpos( $b['steps'][0]['step'], 'Stripe BACS' ) );
+
+// 3. No Stripe record, one GoCardless customer with a Direct Debit payment (mandate scheme bacs).
+$h  = $gc_http( $member, array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array( 'MD1' => 'bacs' ) );
+$b  = $gc_lookup( $gc_facts(), $h );
+t( 'No Stripe record: proceeds to GoCardless and matches', 'gocardless' === $b['matched_gateway'], $b['matched_gateway'] . ' ' . $b['error'] );
+t( 'GoCardless match: customer id stored as object', 'CU1' === $b['objects']['gocardless_customer_id'] );
+t( 'GoCardless match: ownership verified (exact e-mail, one customer)', 'verified' === $b['ownership'] );
+$dd = $gc_lookup( $gc_facts(), $gc_http( $member, array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array( 'MD1' => 'bacs' ) ) );
+$pay_rows = ( new \ARMSA\Adapter_Gocardless() )->payment_history( $gc_facts(), $dd['objects'], $gc_http( $member, array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array( 'MD1' => 'bacs' ) ), new Fake_Secrets() );
+t( 'Direct Debit identified from the mandate scheme (bacs)', $pay_rows['ok'] && 'Direct Debit (bacs)' === $pay_rows['rows'][0]['kind'] && 'success' === $pay_rows['rows'][0]['status'], json_encode( $pay_rows ) );
+
+// 4. Pay by Bank: no mandate, newest payment pending. Status mapped, kind = Pay by Bank.
+$h  = $gc_http( $member, array(
+	$pay( 'PM2', 'pending_submission', '2026-12-01T10:00:00Z', array() ),
+	$pay( 'PM1', 'paid_out', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ),
+), array( 'MD1' => 'bacs' ) );
+$b  = $gc_lookup( $gc_facts(), $h );
+t( 'Pay by Bank: latest payment is the newest one (PM2, no mandate)', 'PM2' === $b['objects']['gocardless_payment_id'], json_encode( $b['objects'] ) );
+t( 'Pay by Bank: no mandate object is invented for the Pay by Bank payment', ! isset( $b['objects']['gocardless_mandate_id'] ) );
+$pb = ( new \ARMSA\Adapter_Gocardless() )->payment_history( $gc_facts(), $b['objects'], $h, new Fake_Secrets() );
+t( 'Payment history: Pay by Bank row is labelled and pending (not success)', $pb['ok'] && 'Pay by Bank' === $pb['rows'][0]['kind'] && 'pending' === $pb['rows'][0]['status'] && 'success' === $pb['rows'][1]['status'], json_encode( $pb ) );
+
+// 5. Status map: only GoCardless' confirmed states are success.
+$m = function ( $s ) { return \ARMSA\Adapter_Gocardless::map_status( $s ); };
+t( 'status: confirmed and paid_out are success', 'success' === $m( 'confirmed' ) && 'success' === $m( 'paid_out' ) );
+t( 'status: submitted is pending, never success', 'pending' === $m( 'submitted' ) && 'pending' === $m( 'pending_submission' ) );
+t( 'status: failed, cancelled and denied map to failed/cancelled', 'failed' === $m( 'failed' ) && 'cancelled' === $m( 'cancelled' ) && 'cancelled' === $m( 'customer_approval_denied' ) );
+t( 'status: unknown status is never success', 'unknown' === $m( 'something_new' ) );
+
+// 6. No GoCardless customer: manual review, no match.
+$no_id = $gc_facts( array( 'wc' => array( 'gocardless_customer_id' => '' ) ) );
+$b = $gc_lookup( $no_id, $gc_http( array(), array() ) );
+t( 'No GoCardless identifier stored or resolvable: no match, manual review, no e-mail search', 'none' === $b['matched_gateway'] && '' === $b['error'] );
+$nh = $gc_http( array(), array() );
+$gc_lookup( $no_id, $nh );
+t( 'No e-mail filter is ever sent to GoCardless (the customer list is scanned and matched here)', array() === array_filter( $nh->calls, function ( $c ) { return false !== strpos( $c[1], 'gocardless' ) && false !== strpos( $c[1], 'email=' ); } ) );
+$scan_h = $gc_http( array( array( 'id' => 'CU7', 'email' => 'other@example.test' ), array( 'id' => 'CU8', 'email' => 'someone@example.test' ), array( 'id' => 'CU1', 'email' => 'M@example.test ' ) ), array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array( 'MD1' => 'bacs' ) );
+$b = $gc_lookup( $no_id, $scan_h );
+t( 'E-mail scan: exact (case-insensitive) match among many customers is matched and verified', 'gocardless' === $b['matched_gateway'] && 'CU1' === $b['objects']['gocardless_customer_id'] && 'verified' === $b['ownership'], $b['matched_gateway'] . ' ' . $b['error'] );
+
+// 7. Several GoCardless customers referenced by two order mandates: manual review, nothing selected.
+$multi = $gc_facts( array( 'wc' => array( 'gocardless_customer_id' => '', 'order_refs' => array( 'gc_mandates' => array( 'MD1', 'MD2' ) ) ) ) );
+$mh = $gc_http( array(), array(), array( 'MD1' => 'bacs' ) );
+$mh->route( 'gocardless.com/mandates/MD1', array( 'ok' => true, 'body' => array( 'mandates' => array( 'id' => 'MD1', 'scheme' => 'bacs', 'links' => array( 'customer' => 'CU1' ) ) ) ) );
+$mh->route( 'gocardless.com/mandates/MD2', array( 'ok' => true, 'body' => array( 'mandates' => array( 'id' => 'MD2', 'scheme' => 'bacs', 'links' => array( 'customer' => 'CU2' ) ) ) ) );
+$b = $gc_lookup( $multi, $mh );
+t( 'Multiple GoCardless customers from order references: manual review, none selected', 'manual' === $b['matched_gateway'] && empty( $b['objects']['gocardless_customer_id'] ) && 2 === count( $b['candidates'] ) );
+
+// 7b. No stored user meta: a single order mandate resolves the customer, which is then verified by e-mail.
+$viam = $gc_facts( array( 'wc' => array( 'gocardless_customer_id' => '', 'order_refs' => array( 'gc_mandates' => array( 'MD1' ) ) ) ) );
+$vh = $gc_http( array(), array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array() );
+$vh->route( 'gocardless.com/mandates/MD1', array( 'ok' => true, 'body' => array( 'mandates' => array( 'id' => 'MD1', 'scheme' => 'bacs', 'links' => array( 'customer' => 'CU1' ) ) ) ) );
+$b = $gc_lookup( $viam, $vh );
+t( 'Order mandate resolves the customer, verified by exact e-mail', 'gocardless' === $b['matched_gateway'] && 'CU1' === $b['objects']['gocardless_customer_id'] && 'verified' === $b['ownership'], $b['matched_gateway'] . ' ' . $b['error'] );
+
+// 8. Stripe has an unverified e-mail candidate AND GoCardless matches: multiple possible matches ⇒ manual review.
+$cand = new Fake_Http();
+$cand->route( '/v1/customers', array( 'ok' => true, 'body' => array( 'data' => array( array( 'id' => 'cus_OTHER', 'email' => 'other@example.test' ) ) ) ) );
+$h = $gc_http( $member, array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array() ) ), array(), $cand );
+$b = $gc_lookup( $gc_facts(), $h );
+t( 'Stripe candidate plus GoCardless match: manual review, not auto-matched', 'manual' === $b['matched_gateway'], $b['matched_gateway'] );
+
+// 8b. Stored WooCommerce GoCardless customer id (user meta): read by id, no list filter; e-mail must match.
+$stored_facts = $gc_facts( array( 'wc' => array( 'gocardless_customer_id' => 'CU01STORED' ) ) );
+$sh2 = $gc_http( array(), array( $pay( 'PM9', 'confirmed', '2026-11-01T10:00:00Z', array() ) ) );
+$sh2->route( 'gocardless.com/customers/CU01STORED', array( 'ok' => true, 'body' => array( 'customers' => array( 'id' => 'CU01STORED', 'email' => 'm@example.test' ) ) ) );
+$b = $gc_lookup( $stored_facts, $sh2 );
+t( 'Stored customer id: read directly by GET customers/{id}', 'gocardless' === $b['matched_gateway'] && 'CU01STORED' === $b['objects']['gocardless_customer_id'], $b['matched_gateway'] . ' ' . $b['error'] );
+$list_calls = array_filter( $sh2->calls, function ( $c ) { return false !== strpos( $c[1], 'gocardless.com/customers?' ); } );
+t( 'Stored customer id: no e-mail list filter is sent', array() === $list_calls );
+$sh3 = $gc_http( array(), array() );
+$sh3->route( 'gocardless.com/customers/CU01STORED', array( 'ok' => true, 'body' => array( 'customers' => array( 'id' => 'CU01STORED', 'email' => 'someone.else@example.test' ) ) ) );
+$b = $gc_lookup( $stored_facts, $sh3 );
+t( 'Stored customer with a different e-mail: never auto-matched', 'manual' === $b['matched_gateway'] && 'unverified' === $b['ownership'] );
+$sh4 = $gc_http( array(), array() );
+$sh4->route( 'gocardless.com/customers/CU01STORED', array( 'ok' => false, 'code' => 404, 'error' => 'HTTP 404' ) );
+$b = $gc_lookup( $stored_facts, $sh4 );
+t( 'Stored customer id that GoCardless says does not exist: manual review, not a match', 'none' === $b['matched_gateway'] && ! empty( $b['invalid'] ), $b['matched_gateway'] );
+$sh5 = $gc_http( array(), array() );
+$sh5->route( 'gocardless.com/customers/CU01STORED', array( 'ok' => false, 'code' => 400, 'error' => 'HTTP 400: Combination of filters requested is invalid' ) );
+$b = $gc_lookup( $stored_facts, $sh5 );
+t( 'Stored customer lookup HTTP error: reported with the endpoint name, not a match', 'error' === $b['matched_gateway'] && 0 === strpos( $b['error'], 'GET customers/CU01STORED' ), $b['error'] );
+
+// 8c. Payments: the customer filter is refused (400) ⇒ scan all payments and attribute them by customer link or mandate.
+$ps = $gc_http( $member, array() );
+$ps->route( 'gocardless.com/payments?customer=', array( 'ok' => false, 'code' => 400, 'error' => 'HTTP 400: Combination of filters requested is invalid' ) );
+$ps->route( 'gocardless.com/payments?limit=500', array( 'ok' => true, 'body' => array( 'payments' => array(
+	array( 'id' => 'PM1', 'status' => 'confirmed', 'created_at' => '2026-11-01T10:00:00Z', 'amount' => 1500, 'currency' => 'GBP', 'links' => array( 'customer' => 'CU1' ) ),
+	array( 'id' => 'PM2', 'status' => 'confirmed', 'created_at' => '2026-11-15T10:00:00Z', 'amount' => 900, 'currency' => 'GBP', 'links' => array( 'customer' => 'CU9' ) ),
+	array( 'id' => 'PM3', 'status' => 'confirmed', 'created_at' => '2026-12-01T10:00:00Z', 'amount' => 2000, 'currency' => 'GBP', 'links' => array( 'mandate' => 'MD1' ) ),
+	array( 'id' => 'PM4', 'status' => 'confirmed', 'created_at' => '2026-12-05T10:00:00Z', 'amount' => 700, 'currency' => 'GBP', 'links' => array() ),
+) ) ) );
+$ps->route( 'gocardless.com/mandates/MD1', array( 'ok' => true, 'body' => array( 'mandates' => array( 'id' => 'MD1', 'scheme' => 'bacs', 'links' => array( 'customer' => 'CU1' ) ) ) ) );
+$b = $gc_lookup( $gc_facts(), $ps );
+t( 'Payment scan: refused customer filter is replaced by a scan, matched', 'gocardless' === $b['matched_gateway'], $b['matched_gateway'] . ' ' . $b['error'] );
+t( 'Payment scan: only this customer\'s payments are attributed (other customer and unlinked excluded)', 'PM3' === $b['objects']['gocardless_payment_id'] && (bool) array_filter( $b['steps'], function ( $s ) { return false !== strpos( $s['desc'], '2 belong to this customer' ); } ), json_encode( $b['objects'] ) );
+
+// 9. GoCardless not connected: reported as an error.
+$nc = new Fake_Secrets();
+$nc->gocardless = null;
+$b  = $gc_lookup( $gc_facts(), $gc_http( $member, array() ), $nc );
+t( 'GoCardless not connected: reported as an error', 'error' === $b['matched_gateway'] && '' !== $b['error'] );
+
+// 10. Read-only: every GoCardless request is a GET; the client has no write verb.
+$gcv = array();
+$h = $gc_http( $member, array( $pay( 'PM1', 'confirmed', '2026-11-01T10:00:00Z', array( 'mandate' => 'MD1' ) ) ), array( 'MD1' => 'bacs' ) );
+$gc_lookup( $gc_facts(), $h );
+foreach ( $h->calls as $c ) {
+	if ( false !== strpos( $c[1], 'gocardless' ) ) {
+		$gcv[ $c[0] ] = true;
+	}
+}
+t( 'GoCardless: only GET requests are issued', array( 'GET' ) === array_keys( $gcv ) );
+$csrc = file_get_contents( dirname( __DIR__ ) . '/includes/gateways/class-gocardless-client.php' );
+t( 'GoCardless client source contains no POST/PUT/DELETE capability', false === stripos( $csrc, 'post(' ) && false === stripos( $csrc, 'delete' ) && false === stripos( $csrc, 'put(' ) );
+
+// 10b. A GoCardless member is never asked for Stripe customer / subscription ids (no manual input, not required).
+$gcf      = ( new \ARMSA\Adapter_Gocardless() )->fields( $gc_facts() );
+$stripe_required = array();
+foreach ( $gcf as $f ) {
+	if ( ! empty( $f['required'] ) && ( 0 === strpos( $f['key'], 'stripe' ) || 0 === strpos( $f['key'], 'wc_stripe' ) ) ) {
+		$stripe_required[] = $f['key'];
+	}
+	if ( 0 === strpos( $f['key'], 'stripe' ) || 0 === strpos( $f['key'], 'wc_stripe' ) ) {
+		if ( ! empty( $f['editable'] ) ) {
+			$stripe_required[] = 'editable:' . $f['key'];
+		}
+	}
+}
+t( 'GoCardless member: Stripe customer / subscription are never required or editable', array() === $stripe_required, implode( ',', $stripe_required ) );
+
+// 11. Factory: GoCardless-tagged members go to this adapter; other gateways are unchanged.
+t( 'Factory: gocardless member uses the GoCardless adapter', 'gocardless' === \ARMSA\Gateway_Factory::for_facts( $gc_facts() )->id() );
+t( 'Factory: Stripe native member unchanged', 'stripe_native' === \ARMSA\Gateway_Factory::for_facts( facts() )->id() );
 
 $all = array();
 foreach ( array( stripe_ok_http(), $nvp(), $whttp() ) as $h ) {

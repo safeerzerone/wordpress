@@ -166,12 +166,15 @@ final class Collector {
 	}
 
 	private function woocommerce( $user_id ) {
-		$wc = array( 'available' => class_exists( 'WooCommerce' ), 'stripe_customer_id' => '', 'tokens' => array(), 'orders' => 0, 'order_refs' => array( 'customers' => array(), 'sources' => array(), 'mandates' => array(), 'subscriptions' => array() ), 'subscriptions_ext' => class_exists( 'WC_Subscriptions' ) );
+		$wc = array( 'available' => class_exists( 'WooCommerce' ), 'stripe_customer_id' => '', 'tokens' => array(), 'orders' => 0, 'order_refs' => array( 'customers' => array(), 'sources' => array(), 'mandates' => array(), 'subscriptions' => array(), 'gc_mandates' => array(), 'gc_payments' => array() ), 'subscriptions_ext' => class_exists( 'WC_Subscriptions' ) );
 		if ( ! $wc['available'] ) {
 			return $wc;
 		}
 		$cid = get_user_option( '_stripe_customer_id', $user_id ); // WooCommerce Stripe stores it with update_user_option.
 		$wc['stripe_customer_id'] = is_string( $cid ) ? trim( $cid ) : '';
+		// WooCommerce GoCardless gateway stores its customer id as user meta (update_user_meta).
+		$gcid                        = get_user_meta( $user_id, '_gocardless_customer_id', true );
+		$wc['gocardless_customer_id'] = is_string( $gcid ) ? trim( $gcid ) : '';
 		if ( class_exists( 'WC_Payment_Tokens' ) ) {
 			foreach ( \WC_Payment_Tokens::get_customer_tokens( $user_id ) as $token ) {
 				$wc['tokens'][] = array( 'id' => (int) $token->get_id(), 'gateway_id' => (string) $token->get_gateway_id(), 'token' => (string) $token->get_token(), 'type' => (string) $token->get_type() );
@@ -193,7 +196,7 @@ final class Collector {
 				if ( ! $o ) {
 					continue;
 				}
-				foreach ( array( '_stripe_customer_id' => 'customers', '_stripe_source_id' => 'sources', '_stripe_mandate_id' => 'mandates', '_stripe_subscription_id' => 'subscriptions' ) as $mk => $bucket ) {
+				foreach ( array( '_stripe_customer_id' => 'customers', '_stripe_source_id' => 'sources', '_stripe_mandate_id' => 'mandates', '_stripe_subscription_id' => 'subscriptions', '_gocardless_mandate_id' => 'gc_mandates', '_gocardless_payment_id' => 'gc_payments' ) as $mk => $bucket ) {
 					$v = $o->get_meta( $mk );
 					if ( is_string( $v ) && '' !== trim( $v ) ) {
 						$wc['order_refs'][ $bucket ][ trim( $v ) ] = trim( $v );

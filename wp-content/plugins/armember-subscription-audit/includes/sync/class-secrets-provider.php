@@ -42,6 +42,18 @@ final class Secrets_Provider implements Secrets {
 		return is_string( $k ) ? trim( $k ) : '';
 	}
 
+	/** Reuses the access token of the WooCommerce GoCardless gateway (same option it stores). */
+	public function gocardless_connection() {
+		$s = get_option( 'woocommerce_gocardless_settings', array() );
+		if ( ! is_array( $s ) || empty( $s['access_token'] ) || ! is_string( $s['access_token'] ) ) {
+			return null;
+		}
+		return array(
+			'token'   => trim( $s['access_token'] ),
+			'sandbox' => isset( $s['testmode'] ) && 'yes' === $s['testmode'],
+		);
+	}
+
 	public function paypal_nvp() {
 		$o = $this->arm_gateway( 'paypal' );
 		if ( ! $o ) {

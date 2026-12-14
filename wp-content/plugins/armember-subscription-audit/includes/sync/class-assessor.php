@@ -126,7 +126,7 @@ final class Assessor {
 			'missing'    => 'recurring' === $ptype['type'] ? $missing : array(),
 			'candidates' => $gateway['candidates'],
 			'objects'    => $gateway['objects'], // Verified gateway identifiers only (used to read payment history).
-			'lookup'     => array( 'attempted' => $gateway['attempted'], 'error' => $gateway['error'], 'sub_status' => $gateway['sub_status'], 'sub_detail' => $gateway['sub_detail'], 'ownership' => $gateway['ownership'], 'ownership_note' => $gateway['ownership_note'], 'transactions' => isset( $gateway['transactions'] ) ? $gateway['transactions'] : array() ),
+			'lookup'     => array( 'attempted' => $gateway['attempted'], 'error' => $gateway['error'], 'sub_status' => $gateway['sub_status'], 'sub_detail' => $gateway['sub_detail'], 'ownership' => $gateway['ownership'], 'ownership_note' => $gateway['ownership_note'], 'transactions' => isset( $gateway['transactions'] ) ? $gateway['transactions'] : array(), 'matched_gateway' => isset( $gateway['matched_gateway'] ) ? $gateway['matched_gateway'] : '' ),
 			'assessed_at' => time(),
 		);
 	}

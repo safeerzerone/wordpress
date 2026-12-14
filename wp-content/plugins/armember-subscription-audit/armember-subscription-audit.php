@@ -37,6 +37,8 @@ require_once ARMSA_DIR . 'includes/gateways/class-stripe-client.php';
 require_once ARMSA_DIR . 'includes/gateways/class-adapter-stripe-native.php';
 require_once ARMSA_DIR . 'includes/gateways/class-adapter-paypal-native.php';
 require_once ARMSA_DIR . 'includes/gateways/class-adapter-woo-stripe.php';
+require_once ARMSA_DIR . 'includes/gateways/class-gocardless-client.php';
+require_once ARMSA_DIR . 'includes/gateways/class-adapter-gocardless.php';
 require_once ARMSA_DIR . 'includes/gateways/class-adapter-unsupported.php';
 require_once ARMSA_DIR . 'includes/gateways/class-gateway-factory.php';
 require_once ARMSA_DIR . 'includes/sync/class-assessor.php';

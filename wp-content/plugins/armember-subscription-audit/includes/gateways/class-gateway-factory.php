@@ -19,6 +19,7 @@ final class Gateway_Factory {
 			new Adapter_Stripe_Native(),
 			new Adapter_Paypal_Native(),
 			new Adapter_Woo_Stripe(),
+			new Adapter_Gocardless(),
 			new Adapter_Unsupported(),
 		);
 	}

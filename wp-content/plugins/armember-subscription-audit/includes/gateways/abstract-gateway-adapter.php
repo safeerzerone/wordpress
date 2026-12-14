@@ -27,6 +27,8 @@ interface Secrets {
 	public function stripe_key( $scope );
 	/** @return array|null { user, pwd, signature, sandbox:bool } */
 	public function paypal_nvp();
+	/** @return array|null { token:string, sandbox:bool } from the WooCommerce GoCardless connection. */
+	public function gocardless_connection();
 }
 
 abstract class Gateway_Adapter {

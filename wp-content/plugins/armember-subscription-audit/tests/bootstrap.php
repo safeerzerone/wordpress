@@ -14,6 +14,8 @@ require_once $root . 'gateways/class-stripe-client.php';
 require_once $root . 'gateways/class-adapter-stripe-native.php';
 require_once $root . 'gateways/class-adapter-paypal-native.php';
 require_once $root . 'gateways/class-adapter-woo-stripe.php';
+require_once $root . 'gateways/class-gocardless-client.php';
+require_once $root . 'gateways/class-adapter-gocardless.php';
 require_once $root . 'gateways/class-adapter-unsupported.php';
 require_once $root . 'gateways/class-gateway-factory.php';
 require_once $root . 'sync/class-assessor.php';
@@ -52,8 +54,12 @@ final class Fake_Http implements \ARMSA\Http {
 final class Fake_Secrets implements \ARMSA\Secrets {
 	public $stripe = 'sk_test_FAKE';
 	public $paypal = array( 'user' => 'u', 'pwd' => 'p', 'signature' => 's', 'sandbox' => true );
+	public $gocardless = array( 'token' => 'gc_test_FAKE', 'sandbox' => true );
 	public function stripe_key( $scope ) {
 		return $this->stripe;
+	}
+	public function gocardless_connection() {
+		return $this->gocardless;
 	}
 	public function paypal_nvp() {
 		return $this->paypal;
