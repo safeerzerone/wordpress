@@ -1,0 +1,12 @@
+2026-12-16T13:42:49+00:00 DEBUG #5316 - [New Request] CLI 
+2026-12-16T13:42:49+00:00 INFO #5316 - No customers for payment tokens migration.
+2026-12-16T13:42:51+00:00 DEBUG #5316 - GET https://api.woocommerce.com/integrations/ppc/v1/customer/partners/K8SKZ36LQBWXJ/merchant-integrations/
+Response: Array
+(
+    [code] => 404
+    [message] => Not Found
+)
+
+Response Body: {"statusCode":404,"error":"Not Found","message":"Not Found"}
+
+2026-12-16T13:42:51+00:00 WARNING #5316 - [Error] Not Found CONTEXT: {"args":{"method":"GET","headers":{"Authorization":"Bearer token","Content-Type":"application/json"}},"response":{"headers":{},"body":"{"statusCode":404,"error":"Not Found","message":"Not Found"}","response":{"code":404,"message":"Not Found"},"cookies":[],"filename":null,"http_response":{"data":null,"headers":null,"status":null}}}
