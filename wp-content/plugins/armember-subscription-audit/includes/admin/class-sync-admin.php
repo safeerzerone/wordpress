@@ -98,7 +98,7 @@ final class Sync_Admin {
 	private function panes_html( $user_id ) {
 		$rows = $this->repo->rows_for_user( $user_id );
 		if ( ! $rows ) {
-			return array( 'sync' => '', 'timeline' => '', 'actions' => '', 'gwpay' => '' );
+			return array( 'sync' => '', 'timeline' => '', 'actions' => '', 'gwpay' => '', 'badges' => '' );
 		}
 		$user    = $rows[0]['user'];
 		$p2      = $this->p2_data( $rows, $user_id );
@@ -127,10 +127,14 @@ final class Sync_Admin {
 		$gwpay = ob_get_clean();
 
 		ob_start();
+		include ARMSA_DIR . 'admin/views/hero-badges.php';
+		$badges = ob_get_clean();
+
+		ob_start();
 		include ARMSA_DIR . 'admin/views/sync-timeline.php';
 		$tl = ob_get_clean();
 
-		return array( 'sync' => $sync, 'timeline' => $tl, 'actions' => $actions, 'gwpay' => $gwpay );
+		return array( 'sync' => $sync, 'timeline' => $tl, 'actions' => $actions, 'gwpay' => $gwpay, 'badges' => $badges );
 	}
 
 	public static function render_notice() {
@@ -155,6 +159,7 @@ final class Sync_Admin {
 					'timeline' => $panes['timeline'],
 					'actions'  => $panes['actions'],
 					'gwpay'    => $panes['gwpay'],
+					'badges'   => $panes['badges'],
 				)
 			);
 		}
@@ -193,7 +198,9 @@ final class Sync_Admin {
 			$queued = $queued || self::has_pending_job( $p2[ $row['plan_id'] ]['jobs'] );
 			include ARMSA_DIR . 'admin/views/sync-actions.php';
 		}
-		wp_send_json( array( 'success' => true, 'queued' => $queued, 'actions' => ob_get_clean() ) );
+		$actions = ob_get_clean();
+		$panes   = $this->panes_html( $uid );
+		wp_send_json( array( 'success' => true, 'queued' => $queued, 'actions' => $actions, 'gwpay' => $panes['gwpay'], 'badges' => $panes['badges'] ) );
 	}
 
 	/** Operation 1 (local): inspects WordPress/ARMember/WooCommerce only – no gateway request, no writes to them. */

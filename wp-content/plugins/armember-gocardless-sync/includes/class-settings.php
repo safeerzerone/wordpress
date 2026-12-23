@@ -18,7 +18,6 @@ final class Settings {
 	public static function defaults() {
 		return array(
 			'write_enabled'         => 0,          // 0 = review mode: read GoCardless, update only this plugin's tables.
-			'run_time'              => '20:00',    // Site time, HH:MM.
 			'batch_size'            => 20,
 			'match_window_days'     => 10,
 			'amount_tolerance'      => 0.01,
@@ -46,8 +45,6 @@ final class Settings {
 		$out['write_enabled']         = empty( $in['write_enabled'] ) ? 0 : 1;
 		$out['guard_enabled']         = empty( $in['guard_enabled'] ) ? 0 : 1;
 		$out['allow_failure_release'] = empty( $in['allow_failure_release'] ) ? 0 : 1;
-		$time                         = isset( $in['run_time'] ) ? (string) $in['run_time'] : $d['run_time'];
-		$out['run_time']              = preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $time ) ? $time : $d['run_time'];
 		foreach ( array( 'batch_size' => array( 1, 200 ), 'match_window_days' => array( 1, 60 ), 'lookahead_days' => array( 0, 60 ), 'failure_grace_days' => array( 0, 90 ), 'scan_pages' => array( 1, 100 ), 'request_delay_ms' => array( 0, 2000 ), 'log_retention_days' => array( 7, 3650 ) ) as $k => $r ) {
 			$v        = isset( $in[ $k ] ) ? (int) $in[ $k ] : (int) $d[ $k ];
 			$out[ $k ] = max( $r[0], min( $r[1], $v ) );

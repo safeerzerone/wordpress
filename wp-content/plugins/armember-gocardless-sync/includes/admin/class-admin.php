@@ -103,11 +103,7 @@ final class Admin {
 
 	public static function handle_save_settings() {
 		self::guard( 'save_settings' );
-		$old = Settings::get();
-		$new = Settings::save( wp_unslash( $_POST ) );
-		if ( $old['run_time'] !== $new['run_time'] ) {
-			Scheduler::schedule();
-		}
+		Settings::save( wp_unslash( $_POST ) );
 		self::back( 'settings', 'Settings saved.' );
 	}
 
@@ -215,7 +211,7 @@ final class Admin {
 		echo $card( 'Eligible members', $st->count( 'members', 'plan_id > 0' ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $card( 'Payments due today or overdue', $st->count( 'members', 'plan_id > 0 AND next_due_ts > 0 AND next_due_ts <= %d', array( $end ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $card( 'Successful payments', $st->count( 'payments', $ok ) ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo $card( 'Pending payments', $st->count( 'payments', $pend ), 'monitored daily' ); // phpcs:ignore WordPress.Security.EscapeOutput
+		echo $card( 'Pending payments', $st->count( 'payments', $pend ), 'monitored every 10 minutes' ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $card( 'Failed / cancelled / reversed', $st->count( 'payments', $fail ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $card( 'Unmatched transactions', $st->count( 'payments', "cycle_type = 'unmatched'" ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $card( 'Members requiring investigation', $st->count( 'members', "state = 'investigate'" ) ); // phpcs:ignore WordPress.Security.EscapeOutput
@@ -373,7 +369,6 @@ final class Admin {
 		};
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="armgcs_save_settings">' . wp_nonce_field( 'armgcs_save_settings', '_wpnonce', true, false ) . '<table class="form-table">'; // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $c( 'write_enabled', 'Write to ARMember', 'Apply confirmed payments to ARMember (off = review mode).' ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<tr><th>Daily run time</th><td><input name="run_time" value="' . esc_attr( $s['run_time'] ) . '" size="6"> <span class="description">HH:MM, site time</span></td></tr>';
 		echo $n( 'batch_size', 'Members per batch' ) . $n( 'match_window_days', 'Cycle match window (days)', 'A payment is attributed to the nearest due date within this window.' ) . $n( 'amount_tolerance', 'Amount tolerance', 'A differing amount is never applied automatically.', '0.01' ) . $n( 'lookahead_days', 'Flag missing schedule within (days)' ) . $n( 'scan_pages', 'List scan limit (pages of 500)' ) . $n( 'request_delay_ms', 'Delay between API calls (ms)' ) . $n( 'log_retention_days', 'Keep logs (days)' ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo $c( 'guard_enabled', 'Hold ARMember failure cron', 'Stop ARMember from failing/suspending monitored members while payments are processing.' ) . $c( 'allow_failure_release', 'Allow release after confirmed failure', 'After a CONFIRMED GoCardless failure and the grace period, let ARMember\'s normal failure handling run. Off = flag only.' ) . $n( 'failure_grace_days', 'Failure grace (days)' ); // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<tr><th>Payment-method labels</th><td><textarea name="method_labels" rows="3" cols="40">' . esc_textarea( implode( "\n", $s['method_labels'] ) ) . '</textarea><br><span class="description">Treated as GoCardless / Pay by Bank.</span></td></tr>';

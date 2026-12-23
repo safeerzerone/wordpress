@@ -3,13 +3,10 @@
  * Gc_Source implementation: finds the GoCardless customer of a member and that customer's mandates, subscriptions
  * and payments. Read-only.
  *
- * Customer resolution order (stronger identifiers first; e-mail is a last resort and must be exact and unique):
- *   1. customer id already verified in an earlier run,
- *   2. user meta _gocardless_customer_id (set by the WooCommerce GoCardless plugin),
- *   3. WooCommerce orders placed by the member: _gocardless_mandate_id / _gocardless_payment_id -> customer,
- *   4. orders found only by billing e-mail (accepted only when the GoCardless customer e-mail matches),
- *   5. exact e-mail match in the GoCardless customer list (cached scan; the list API has no e-mail filter).
- * Two different customers from strong sources, or several e-mail matches, are returned as "multiple" (manual review).
+ * The customer is matched on the ARMember member's e-mail (the WordPress account e-mail): the GoCardless customer
+ * e-mail must be exactly the same. WooCommerce orders are never used to decide who the customer is.
+ * A customer id verified earlier or kept in user meta only counts while its e-mail still matches; it also picks
+ * between several customers sharing that e-mail. Otherwise several matches are "multiple" (manual review).
  *
  * @package ARMGCS
  */
@@ -41,85 +38,76 @@ final class Gc_Directory implements Gc_Source {
 
 	public function resolve_customer( array $h ) {
 		$email  = strtolower( trim( (string) $h['email'] ) );
-		$strong = array(); // id => via
-		$weak   = array();
-		if ( ! empty( $h['known_customer'] ) ) {
-			$strong[ $h['known_customer'] ] = 'prior_mapping';
-		}
-		if ( ! empty( $h['user_meta_customer'] ) ) {
-			$strong[ $h['user_meta_customer'] ] = isset( $strong[ $h['user_meta_customer'] ] ) ? $strong[ $h['user_meta_customer'] ] : 'user_meta';
-		}
-		$orders = isset( $h['orders'] ) ? $h['orders'] : array();
-		foreach ( array( 'mandates' => 'mandate', 'payments' => 'payment' ) as $bucket => $kind ) {
-			foreach ( isset( $orders[ $bucket ] ) ? $orders[ $bucket ] : array() as $ref => $is_strong ) {
-				$cid = $this->customer_of( $kind, $ref );
-				if ( is_array( $cid ) ) {
-					return $cid; // Technical error.
-				}
-				if ( '' === $cid ) {
-					continue;
-				}
-				if ( $is_strong ) {
-					$strong[ $cid ] = isset( $strong[ $cid ] ) ? $strong[ $cid ] : 'order_' . $kind;
-				} else {
-					$weak[ $cid ] = 'order_' . $kind . '_by_email';
-				}
-			}
-		}
-
-		// Validate every candidate exists; weak ones must also carry the member e-mail.
-		$accepted = array();
-		foreach ( $strong as $cid => $via ) {
-			$c = $this->api->get( 'customers/' . $cid );
-			if ( ! $c['ok'] ) {
-				if ( 404 === (int) $c['code'] ) {
-					continue;
-				}
-				return $this->err( $c['type'], 'GET customers/' . $cid . ': ' . $c['message'] );
-			}
-			$accepted[ $cid ] = $via;
-		}
-		foreach ( $weak as $cid => $via ) {
-			if ( isset( $accepted[ $cid ] ) ) {
-				continue;
-			}
-			$c = $this->api->get( 'customers/' . $cid );
-			if ( ! $c['ok'] ) {
-				if ( 404 === (int) $c['code'] ) {
-					continue;
-				}
-				return $this->err( $c['type'], 'GET customers/' . $cid . ': ' . $c['message'] );
-			}
-			$ce = isset( $c['body']['customers']['email'] ) ? strtolower( trim( (string) $c['body']['customers']['email'] ) ) : '';
-			if ( '' !== $email && $ce === $email ) {
-				$accepted[ $cid ] = $via;
-			}
-		}
-
-		if ( count( $accepted ) > 1 ) {
-			return array( 'status' => 'multiple', 'customer_id' => '', 'via' => '', 'candidates' => array_keys( $accepted ), 'error_type' => '', 'message' => '' );
-		}
-		if ( 1 === count( $accepted ) ) {
-			$cid = key( $accepted );
-			return array( 'status' => 'ok', 'customer_id' => $cid, 'via' => $accepted[ $cid ], 'candidates' => array(), 'error_type' => '', 'message' => '' );
-		}
-
-		// Last resort: exact e-mail in the cached customer list.
+		$none   = array( 'status' => 'none', 'customer_id' => '', 'via' => '', 'candidates' => array(), 'error_type' => '', 'message' => '' );
 		if ( '' === $email ) {
-			return array( 'status' => 'none', 'customer_id' => '', 'via' => '', 'candidates' => array(), 'error_type' => '', 'message' => '' );
+			return $none;
 		}
 		$idx = $this->customer_index();
 		if ( isset( $idx['error'] ) ) {
 			return $this->err( $idx['error']['type'], $idx['error']['message'] );
 		}
 		$ids = isset( $idx['map'][ $email ] ) ? array_values( array_unique( $idx['map'][ $email ] ) ) : array();
-		if ( count( $ids ) > 1 ) {
+
+		// Ids already on record, in order of trust. Read them directly too: they may be newer than the cached list.
+		$known = array();
+		foreach ( array( 'known_customer' => 'prior_mapping', 'user_meta_customer' => 'email' ) as $key => $via ) {
+			$cid = isset( $h[ $key ] ) ? (string) $h[ $key ] : '';
+			if ( '' === $cid || isset( $known[ $cid ] ) ) {
+				continue;
+			}
+			$known[ $cid ] = $via;
+			if ( in_array( $cid, $ids, true ) ) {
+				continue;
+			}
+			$c = $this->customer_email( $cid );
+			if ( is_array( $c ) ) {
+				return $c;
+			}
+			if ( $c === $email ) {
+				$ids[] = $cid;
+			}
+		}
+
+		$preferred = array_values( array_intersect( array_keys( $known ), $ids ) );
+		if ( $preferred || 1 === count( $ids ) ) {
+			$cid = $preferred ? $preferred[0] : $ids[0];
+			$via = isset( $known[ $cid ] ) ? $known[ $cid ] : 'email';
+			return array( 'status' => 'ok', 'customer_id' => (string) $cid, 'via' => $via, 'candidates' => array(), 'error_type' => '', 'message' => '' );
+		}
+		if ( $ids ) {
 			return array( 'status' => 'multiple', 'customer_id' => '', 'via' => '', 'candidates' => $ids, 'error_type' => '', 'message' => '' );
 		}
-		if ( 1 === count( $ids ) ) {
-			return array( 'status' => 'ok', 'customer_id' => $ids[0], 'via' => 'email_scan', 'candidates' => array(), 'error_type' => '', 'message' => '' );
+		return $none;
+	}
+
+	/** @return string|array Lower-cased customer e-mail, '' when unknown, or an error result array. */
+	private function customer_email( $customer_id ) {
+		$c = $this->api->get( 'customers/' . $customer_id );
+		if ( ! $c['ok'] ) {
+			return 404 === (int) $c['code'] ? '' : $this->err( $c['type'], 'GET customers/' . $customer_id . ': ' . $c['message'] );
 		}
-		return array( 'status' => 'none', 'customer_id' => '', 'via' => '', 'candidates' => array(), 'error_type' => '', 'message' => '' );
+		return isset( $c['body']['customers']['email'] ) ? strtolower( trim( (string) $c['body']['customers']['email'] ) ) : '';
+	}
+
+	/**
+	 * The e-mail of the GoCardless customer who made a payment (used to match webhook events).
+	 *
+	 * @return array { email, error_type, message }
+	 */
+	public function payment_email( $payment_id ) {
+		$out = array( 'email' => '', 'error_type' => '', 'message' => '' );
+		$cid = $this->customer_of( 'payment', (string) $payment_id );
+		$ce  = is_string( $cid ) && '' !== $cid ? $this->customer_email( $cid ) : $cid;
+		if ( is_array( $ce ) ) {
+			return array_merge( $out, array( 'error_type' => $ce['error_type'], 'message' => $ce['message'] ) );
+		}
+		// A customer created after the list was cached would be missed by the member sync: refresh the list.
+		$idx = get_transient( 'armgcs_cust_idx' );
+		if ( '' !== $ce && is_array( $idx ) && ( empty( $idx[ $ce ] ) || ! in_array( $cid, $idx[ $ce ], true ) ) ) {
+			delete_transient( 'armgcs_cust_idx' );
+		}
+		$out['email'] = $ce;
+		return $out;
 	}
 
 	/** @return string|array Customer id, '' when unknown, or an error result array. */

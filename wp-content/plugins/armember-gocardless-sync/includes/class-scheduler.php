@@ -1,8 +1,8 @@
 <?php
 /**
- * Daily run (default 8:00 PM site time) processed in Action Scheduler batches.
+ * Full run every 10 minutes, processed in Action Scheduler batches.
  *
- * Flow:   WP-Cron "armgcs_daily"  ->  Scheduler::run_all()  (lock + run row + investigation pass)
+ * Flow:   WP-Cron "armgcs_daily" (name kept from the old daily schedule)  ->  Scheduler::run_all()  (lock + run row + investigation pass)
  *         -> Action Scheduler "armgcs_batch" (phase "priority": pending/flagged/due members first; phase "sweep": every
  *            other eligible member by user id) -> "armgcs_finish".
  * Locking: one run at a time (atomic add_option lock with a TTL), plus a per-member lock so a webhook job, a manual
@@ -26,8 +26,10 @@ final class Scheduler {
 	const MEMBER = 'armgcs_member';
 	const GROUP  = 'armgcs';
 	const LOCK   = 'armgcs_run_lock';
+	const EVERY  = 'armgcs_ten_minutes';
 
 	public static function hooks() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) );
 		add_action( self::DAILY, array( __CLASS__, 'on_daily' ) );
 		add_action( self::BATCH, array( __CLASS__, 'on_batch' ), 10, 3 );
 		add_action( self::FINISH, array( __CLASS__, 'on_finish' ), 10, 1 );
@@ -36,21 +38,15 @@ final class Scheduler {
 
 	// ---- schedule -----------------------------------------------------------------------------------------
 
-	public static function next_run_ts() {
-		$s    = Settings::get();
-		$tz   = wp_timezone();
-		$now  = new \DateTimeImmutable( 'now', $tz );
-		list( $h, $m ) = array_map( 'intval', explode( ':', $s['run_time'] ) );
-		$next = $now->setTime( $h, $m, 0 );
-		if ( $next <= $now ) {
-			$next = $next->modify( '+1 day' );
-		}
-		return $next->getTimestamp();
+	public static function cron_schedules( $schedules ) {
+		$schedules[ self::EVERY ] = array( 'interval' => 600, 'display' => 'Every 10 minutes (GoCardless sync)' );
+		return $schedules;
 	}
 
 	public static function schedule() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) ); // Activation runs before hooks().
 		wp_clear_scheduled_hook( self::DAILY );
-		wp_schedule_event( self::next_run_ts(), 'daily', self::DAILY );
+		wp_schedule_event( time() + 60, self::EVERY, self::DAILY );
 	}
 
 	public static function unschedule() {
@@ -61,6 +57,11 @@ final class Scheduler {
 	}
 
 	public static function on_daily() {
+		// A long run can outlast the interval: leave it to finish without recording a "skipped" run.
+		$lock = get_option( self::LOCK );
+		if ( is_array( $lock ) && time() - (int) $lock['ts'] <= (int) Settings::get()['lock_ttl'] ) {
+			return;
+		}
 		self::run_all( 'cron' );
 	}
 

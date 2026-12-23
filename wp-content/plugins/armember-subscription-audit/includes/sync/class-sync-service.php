@@ -64,8 +64,22 @@ final class Sync_Service {
 		return is_array( $a ) && isset( $a['gateway']['status'], $a['overall']['status'] )
 			&& Status::GW_VERIFIED === $a['gateway']['status']
 			// The gateway API itself must have confirmed the record (not only an administrator / ARMember's own log).
-			&& isset( $a['lookup']['sub_status'] ) && 'active' === $a['lookup']['sub_status']
+			&& self::gateway_confirmed( $a )
 			&& in_array( $a['overall']['status'], array( Status::OV_RENEWAL_OK, Status::OV_LINKED_UNVER ), true );
+	}
+
+	/**
+	 * An active subscription, or for GoCardless (whose payments need no subscription) a customer whose ownership the
+	 * GoCardless API confirmed.
+	 */
+	private static function gateway_confirmed( array $a ) {
+		$sub = isset( $a['lookup']['sub_status'] ) ? $a['lookup']['sub_status'] : '';
+		if ( 'active' === $sub ) {
+			return true;
+		}
+		return 'n/a' === $sub && isset( $a['model'] ) && 'gocardless' === $a['model']
+			&& isset( $a['lookup']['ownership'] ) && 'verified' === $a['lookup']['ownership']
+			&& ! empty( $a['objects']['gocardless_customer_id'] );
 	}
 
 	/** Last fetched gateway payment history for a member/plan (display cache), or null. */

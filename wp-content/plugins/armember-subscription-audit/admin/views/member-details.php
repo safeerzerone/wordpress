@@ -81,14 +81,7 @@ foreach ( $history as $h ) {
 			</p>
 		</div>
 		<div class="armsa-hero-badges">
-			<?php foreach ( $rows as $r ) :
-				$pd  = $p2[ $r['plan_id'] ];
-				$sst = $pd['stored'] ? $pd['stored']['sync_status'] : Status::SYNC_NONE;
-				$ov  = $pd['a'] ? Status::effective_overall( $pd['a']['overall']['status'], $sst ) : Status::OV_NOT_ASSESSED;
-				?>
-				<div class="armsa-hero-plan"><span class="armsa-hero-plan-n"><?php echo esc_html( $r['plan_name'] ); ?></span>
-					<span class="armsa-p2 armsa-p2-<?php echo esc_attr( $ov ); ?>"><?php echo esc_html( Status::label( 'overall', $ov ) ); ?></span></div>
-			<?php endforeach; ?>
+			<?php include ARMSA_DIR . 'admin/views/hero-badges.php'; ?>
 		</div>
 		<div class="armsa-stats">
 			<div class="armsa-stat"><b><?php echo esc_html( count( $rows ) ); ?></b><span><?php esc_html_e( 'Memberships', 'armember-subscription-audit' ); ?></span></div>
@@ -270,6 +263,10 @@ foreach ( $history as $h ) {
 		setTimeout(function () { if (t.parentNode) { t.remove(); } }, type === 'error' ? 9000 : 6000);
 	}
 	var busy = false;
+	function setBadges(html) {
+		var hb = root.querySelector('.armsa-hero-badges');
+		if (hb && html) { hb.innerHTML = html; }
+	}
 
 	// ---- Queued-job loader: while a job is queued/running, re-fetch ONLY the Synchronisation Actions section every 30 s ----
 	// Visual indicator only (countdown + bar are not a completion percentage). One timer, one request at a time.
@@ -303,6 +300,9 @@ foreach ( $history as $h ) {
 				if (!d || !d.success || typeof d.actions !== 'string') { throw new Error('bad response'); }
 				var ap = root.querySelector('.armsa-actions-top');
 				if (ap) { ap.innerHTML = d.actions; }
+				setBadges(d.badges);
+				var gp = root.querySelector('.armsa-gwpay-wrap');
+				if (gp && d.gwpay) { gp.innerHTML = d.gwpay; }
 				poll.failed = false; poll.fetching = false;
 				if (d.queued && qLoader()) { qReset(); } else { qStop(); }
 			})
@@ -348,6 +348,7 @@ foreach ( $history as $h ) {
 					if (ap && typeof d.actions === 'string' && d.actions !== '') { ap.innerHTML = d.actions; qSync(); }
 				var gp = root.querySelector('.armsa-gwpay-wrap');
 				if (gp && typeof d.gwpay === 'string' && d.gwpay !== '') { gp.innerHTML = d.gwpay; }
+				setBadges(d.badges);
 				var tl = root.querySelector('.armsa-pane[data-pane="timeline"]');
 				if (tl && typeof d.timeline === 'string' && d.timeline !== '') { tl.innerHTML = d.timeline; }
 				toast(d.message || 'Done.', d.type || (d.success ? 'success' : 'error'));

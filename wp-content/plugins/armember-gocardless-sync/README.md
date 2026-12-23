@@ -17,7 +17,7 @@ reused), Action Scheduler (ships with WooCommerce).
 | Write to ARMember | **off (review mode)** | GoCardless is read and this plugin's tables are filled; ARMember is not touched. Switch on after checking one run. |
 | Hold ARMember failure cron | on | Monitored members are not failed/suspended by ARMember's 24-hour cron. |
 | Allow release after confirmed failure | **off** | Even a confirmed GoCardless failure only *flags* the member. |
-| Daily run | 20:00 site time | WP-Cron event, work done in Action Scheduler batches. |
+| Full run | every 10 minutes | WP-Cron event, work done in Action Scheduler batches. |
 
 ## Files
 
@@ -38,7 +38,7 @@ includes/class-hints.php              WP/WooCommerce identifiers of a member (us
 includes/class-arm-adapter.php        the only code that touches ARMember
 includes/class-eligibility.php        which members are in scope
 includes/class-failure-guard.php      holds ARMember's failed-payment cron off monitored members
-includes/class-scheduler.php          daily run, batches, locks, member jobs
+includes/class-scheduler.php          scheduled run, batches, locks, member jobs
 includes/class-webhook.php            listens to the WooCommerce GoCardless webhook queue
 includes/admin/class-admin.php        ARMember -> GoCardless Sync
 tests/                                php tests/run-tests.php
@@ -50,10 +50,10 @@ Tables (`{prefix}armgcs_*`): `payments` (mapping; `UNIQUE(gc_payment_id)`), `his
 ## GoCardless integration
 
 * Token and sandbox flag come from `WC_GoCardless_API::get_settings()`; no second connection.
-* Customer, in order: id verified earlier -> user meta `_gocardless_customer_id` -> WooCommerce order
-  `_gocardless_mandate_id` / `_gocardless_payment_id` (orders placed by the member) -> orders found only by billing e-mail
-  (accepted only if the GoCardless e-mail matches) -> exact e-mail in a cached scan of the customer list
-  (the list API refused an e-mail filter). Several candidates, or a customer already linked to another member, go to manual review.
+* Customer: matched on the ARMember (WordPress account) e-mail, which must equal the GoCardless customer e-mail exactly.
+  WooCommerce orders never decide the match. An id verified earlier or in user meta
+  `_gocardless_customer_id` only picks between customers that share the e-mail. Several candidates, or a customer
+  already linked to another member, go to manual review.
 * Mandates, subscriptions and payments are listed with the documented filters; if GoCardless answers HTTP 400
   ("combination of filters") the resource is scanned once, cached, and filtered locally.
 * A mandate alone is not a schedule. Schedule state: `subscription`, `payments_only`, `mandate_only`, `one_off_payments`,
@@ -67,7 +67,7 @@ Tables (`{prefix}armgcs_*`): `payments` (mapping; `UNIQUE(gc_payment_id)`), `his
 
 | GoCardless | ARMember payment log | Effect |
 |---|---|---|
-| pending_customer_approval, pending_submission, submitted | pending | monitored daily, member held from the failure cron, no renewal |
+| pending_customer_approval, pending_submission, submitted | pending | monitored every 10 minutes, member held from the failure cron, no renewal |
 | confirmed, paid_out | success | one counted renewal (or recovery, see below) |
 | failed, customer_approval_denied, charged_back | failed | recorded with GoCardless reason, member flagged, **no** suspension |
 | cancelled | canceled | recorded, member flagged |
@@ -99,9 +99,9 @@ counts the cycle, moves the next due date and suspends the plan. If GoCardless l
 3. The suspension is lifted through ARMember's own function only when: the member is suspended, the member is active
    otherwise, no other synthetic failure is unresolved, and the next due date is in the future. Otherwise the member is flagged.
 
-## Daily run and concurrency
+## Scheduled run and concurrency
 
-`armgcs_daily` (WP-Cron, 20:00 site time) -> `Scheduler::run_all()` takes an atomic lock (`add_option`, 2 h TTL,
+`armgcs_daily` (WP-Cron, every 10 minutes; skipped while a run is still active) -> `Scheduler::run_all()` takes an atomic lock (`add_option`, 2 h TTL,
 a stale lock is superseded and the old run marked `interrupted`) -> Action Scheduler `armgcs_batch`: phase **priority**
 (pending, flagged, errored, due within the look-ahead) then phase **sweep** (every other eligible member by user id,
 keyset pagination, skipping members already checked in this run) -> `armgcs_finish`. A batch stops after ~40 s and

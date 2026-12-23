@@ -20,7 +20,7 @@ final class Plugin {
 		Webhook::hooks();
 		Failure_Guard::hooks();
 		add_action( 'init', function () {
-			if ( ! wp_next_scheduled( Scheduler::DAILY ) ) {
+			if ( wp_get_schedule( Scheduler::DAILY ) !== Scheduler::EVERY ) {
 				Scheduler::schedule();
 			}
 		} );

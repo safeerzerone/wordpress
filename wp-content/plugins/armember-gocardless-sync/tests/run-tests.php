@@ -301,36 +301,43 @@ section( 'GoCardless directory: customer resolution' );
 function dir_with( Fake_Http $h ) {
 	return new Gc_Directory( new Gc_Client( $h, 'tok', true, 0, function () {} ), 5 );
 }
-$GLOBALS['__transients'] = array();
+function who( Fake_Http $h, array $hints, $list = array() ) {
+	$GLOBALS['__transients'] = array();
+	$rows = array();
+	foreach ( $list as $id => $email ) {
+		$rows[] = array( 'id' => $id, 'email' => $email );
+	}
+	$h->route( 'customers?limit=500', array( 'code' => 200, 'body' => array( 'customers' => $rows ) ) );
+	return dir_with( $h )->resolve_customer( array_merge( array( 'email' => 'm@example.test', 'user_meta_customer' => '', 'orders' => array() ), $hints ) );
+}
+function cust( $id, $email ) {
+	$h = new Fake_Http();
+	$h->route( 'customers/' . $id, array( 'code' => 200, 'body' => array( 'customers' => array( 'id' => $id, 'email' => $email ) ) ) );
+	return $h;
+}
 $h = new Fake_Http();
-$h->route( 'customers/CU1', array( 'code' => 200, 'body' => array( 'customers' => array( 'id' => 'CU1', 'email' => 'm@example.test' ) ) ) );
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => 'CU1', 'orders' => array() ) );
-t( 'stored user-meta customer id is used directly', 'ok' === $r['status'] && 'CU1' === $r['customer_id'] && 'user_meta' === $r['via'] );
-$h = new Fake_Http();
-$h->route( 'mandates/MD1', array( 'code' => 200, 'body' => array( 'mandates' => array( 'id' => 'MD1', 'links' => array( 'customer' => 'CU5' ) ) ) ) );
-$h->route( 'customers/CU5', array( 'code' => 200, 'body' => array( 'customers' => array( 'id' => 'CU5', 'email' => 'other@example.test' ) ) ) );
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => '', 'orders' => array( 'mandates' => array( 'MD1' => true ), 'payments' => array() ) ) );
-t( 'an order placed by the member resolves the customer through its mandate (stronger than e-mail)', 'ok' === $r['status'] && 'CU5' === $r['customer_id'] && 'order_mandate' === $r['via'] );
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => '', 'orders' => array( 'mandates' => array( 'MD1' => false ), 'payments' => array() ) ) );
-t( 'an order found only by billing e-mail is rejected when the GoCardless e-mail differs', 'ok' !== $r['status'] );
-$h = new Fake_Http();
-$h->route( 'customers/CU1', array( 'code' => 200, 'body' => array( 'customers' => array( 'id' => 'CU1', 'email' => 'a@x.test' ) ) ) );
-$h->route( 'customers/CU2', array( 'code' => 200, 'body' => array( 'customers' => array( 'id' => 'CU2', 'email' => 'b@x.test' ) ) ) );
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => 'CU1', 'known_customer' => 'CU2', 'orders' => array() ) );
-t( 'two different customers from strong sources: multiple (manual review)', 'multiple' === $r['status'] && 2 === count( $r['candidates'] ) );
-$h = new Fake_Http();
-$h->route( 'api-sandbox.gocardless.com/customers?limit=500', array( 'code' => 200, 'body' => array( 'customers' => array( array( 'id' => 'CU7', 'email' => 'M@Example.test ' ), array( 'id' => 'CU8', 'email' => 'x@y.test' ) ) ) ) );
-$GLOBALS['__transients'] = array();
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => '', 'orders' => array() ) );
-t( 'no stronger identifier: exact e-mail match in the scanned list (no e-mail filter sent)', 'ok' === $r['status'] && 'CU7' === $r['customer_id'] && 'email_scan' === $r['via'] && ! array_filter( $h->calls, function ( $u ) { return false !== strpos( $u, 'email=' ); } ) );
-$h = new Fake_Http();
-$h->route( 'customers?limit=500', array( 'code' => 200, 'body' => array( 'customers' => array( array( 'id' => 'CU7', 'email' => 'm@example.test' ), array( 'id' => 'CU9', 'email' => 'm@example.test' ) ) ) ) );
-$GLOBALS['__transients'] = array();
-t( 'two customers with the same e-mail: multiple, never guessed', 'multiple' === dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => '', 'orders' => array() ) )['status'] );
+$r = who( $h, array(), array( 'CU7' => 'M@Example.test ', 'CU8' => 'x@y.test' ) );
+t( 'exact e-mail match in the scanned list (no e-mail filter sent)', 'ok' === $r['status'] && 'CU7' === $r['customer_id'] && 'email' === $r['via'] && ! array_filter( $h->calls, function ( $u ) { return false !== strpos( $u, 'email=' ); } ) );
+$r = who( new Fake_Http(), array( 'orders' => array( 'payments' => array( 'PM1' => true ) ) ), array( 'CU7' => 'm@example.test' ) );
+t( 'WooCommerce orders do not decide the customer', 'CU7' === $r['customer_id'] );
+$r = who( cust( 'CU1', 'other@example.test' ), array( 'user_meta_customer' => 'CU1' ) );
+t( 'a stored customer id with a different e-mail is rejected', 'none' === $r['status'] );
+$r = who( cust( 'CU1', 'm@example.test' ), array( 'user_meta_customer' => 'CU1' ) );
+t( 'a customer newer than the cached list is found through its stored id', 'CU1' === $r['customer_id'] );
+$two = array( 'CU7' => 'm@example.test', 'CU9' => 'm@example.test' );
+t( 'two customers with the same e-mail: multiple, never guessed', 'multiple' === who( new Fake_Http(), array(), $two )['status'] );
+$r = who( new Fake_Http(), array( 'known_customer' => 'CU9' ), $two );
+t( 'an earlier mapping picks between customers sharing the e-mail', 'CU9' === $r['customer_id'] && 'prior_mapping' === $r['via'] );
 $h = new Fake_Http();
 $h->route( 'customers/CU1', array( 'code' => 500 ) );
-$r = dir_with( $h )->resolve_customer( array( 'email' => 'm@example.test', 'user_meta_customer' => 'CU1', 'orders' => array() ) );
+$r = who( $h, array( 'user_meta_customer' => 'CU1' ) );
 t( 'GoCardless outage while resolving: error, not "none"', 'error' === $r['status'] && 'api_server' === $r['error_type'] );
+$h = cust( 'CU5', 'M@example.test' );
+$h->route( 'payments/PM5', array( 'code' => 200, 'body' => array( 'payments' => array( 'links' => array( 'mandate' => 'MD5' ) ) ) ) );
+$h->route( 'mandates/MD5', array( 'code' => 200, 'body' => array( 'mandates' => array( 'links' => array( 'customer' => 'CU5' ) ) ) ) );
+$GLOBALS['__transients'] = array( 'armgcs_cust_idx' => array() );
+$r = dir_with( $h )->payment_email( 'PM5' );
+t( 'webhook payment resolves to the customer e-mail and drops a stale customer list', 'm@example.test' === $r['email'] && ! isset( $GLOBALS['__transients']['armgcs_cust_idx'] ) );
 
 section( 'GoCardless directory: arrangement (mandates, subscriptions, payments)' );
 $GLOBALS['__transients'] = array();

@@ -544,6 +544,12 @@ t( 'recurring plan still assessed normally', 'recurring' === $r['payment_type'][
 
 require __DIR__ . '/test-writer-and-load.php';
 
+require_once dirname( __DIR__ ) . '/includes/sync/class-sync-service.php';
+$ready = array( 'model' => 'gocardless', 'gateway' => array( 'status' => Status::GW_VERIFIED ), 'overall' => array( 'status' => Status::OV_LINKED_UNVER ), 'lookup' => array( 'sub_status' => 'n/a', 'ownership' => 'verified' ), 'objects' => array( 'gocardless_customer_id' => 'CU1' ) );
+t( 'history: verified GoCardless customer without a subscription is allowed', \ARMSA\Sync_Service::history_ready( $ready ) );
+t( 'history: GoCardless with unproven ownership stays blocked', ! \ARMSA\Sync_Service::history_ready( array_merge( $ready, array( 'lookup' => array( 'sub_status' => 'n/a', 'ownership' => 'unverified' ) ) ) ) );
+t( 'history: another gateway still needs an active subscription', ! \ARMSA\Sync_Service::history_ready( array_merge( $ready, array( 'model' => 'stripe_native' ) ) ) );
+
 echo "\n" . $GLOBALS['t_pass'] . ' passed, ' . count( $GLOBALS['t_fail'] ) . " failed\n";
 if ( $GLOBALS['t_fail'] ) {
 	echo 'Failed: ' . implode( '; ', $GLOBALS['t_fail'] ) . "\n";

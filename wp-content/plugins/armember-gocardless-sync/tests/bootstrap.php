@@ -14,6 +14,10 @@ $GLOBALS['__transients'] = array();
 function get_transient( $k ) {
 	return isset( $GLOBALS['__transients'][ $k ] ) ? $GLOBALS['__transients'][ $k ] : false;
 }
+function delete_transient( $k ) {
+	unset( $GLOBALS['__transients'][ $k ] );
+	return true;
+}
 function set_transient( $k, $v, $t = 0 ) {
 	$GLOBALS['__transients'][ $k ] = $v;
 	return true;

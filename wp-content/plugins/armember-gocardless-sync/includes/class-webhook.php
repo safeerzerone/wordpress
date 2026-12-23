@@ -33,41 +33,50 @@ final class Webhook {
 			}
 			$pid = preg_replace( '/[^A-Za-z0-9]/', '', (string) $e['links']['payment'] );
 			$m   = self::members_for_payment( $pid, $store );
-			if ( ! $m ) {
-				$store->add_audit( array( 'execution_id' => 0, 'user_id' => 0, 'plan_id' => 0, 'gc_payment_id' => $pid, 'result' => 'webhook_event_unmatched', 'error_type' => 'matching', 'message' => 'No ARMember member could be linked to this GoCardless payment event.' ) );
+			if ( ! $m['members'] ) {
+				$store->add_audit( array( 'execution_id' => 0, 'user_id' => 0, 'plan_id' => 0, 'gc_payment_id' => $pid, 'result' => 'webhook_event_unmatched', 'error_type' => $m['error_type'], 'message' => $m['message'] ) );
 				continue;
 			}
-			foreach ( $m as $row ) {
+			foreach ( $m['members'] as $row ) {
 				Scheduler::enqueue_member( $row[0], $row[1], 'webhook' );
 			}
 		}
 	}
 
-	/** @return array[] [ [user_id, plan_id], ... ] */
+	/**
+	 * A payment already synced keeps its member. Otherwise the member is the one whose ARMember (account) e-mail
+	 * equals the GoCardless customer e-mail of the payment.
+	 *
+	 * @return array { members: [ [user_id, plan_id], ... ], error_type, message }
+	 */
 	private static function members_for_payment( $gc_payment_id, Wp_Store $store ) {
+		$out = array( 'members' => array(), 'error_type' => 'matching', 'message' => '' );
 		$row = $store->payment( $gc_payment_id );
 		if ( $row ) {
-			return array( array( (int) $row['user_id'], (int) $row['plan_id'] ) );
+			$out['members'][] = array( (int) $row['user_id'], (int) $row['plan_id'] );
+			return $out;
 		}
-		if ( ! function_exists( 'wc_get_orders' ) ) {
-			return array();
+		$settings = Settings::get();
+		$client   = Gc_Client::from_woocommerce( new Wp_Http(), $settings );
+		if ( ! $client ) {
+			return array_merge( $out, array( 'error_type' => 'auth', 'message' => 'GoCardless is not connected, so the payment could not be matched.' ) );
 		}
-		$ids = wc_get_orders( array( 'limit' => 1, 'return' => 'ids', 'meta_key' => '_gocardless_payment_id', 'meta_value' => $gc_payment_id ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
-		if ( empty( $ids ) ) {
-			return array();
+		$found = ( new Gc_Directory( $client, $settings['scan_pages'] ) )->payment_email( $gc_payment_id );
+		if ( '' !== $found['error_type'] ) {
+			return array_merge( $out, array( 'error_type' => $found['error_type'], 'message' => $found['message'] ) );
 		}
-		$o   = wc_get_order( $ids[0] );
-		$uid = $o ? (int) $o->get_customer_id() : 0;
-		if ( ! $uid && $o && $o->get_billing_email() ) {
-			$u   = get_user_by( 'email', $o->get_billing_email() );
-			$uid = $u ? (int) $u->ID : 0;
+		if ( '' === $found['email'] ) {
+			return array_merge( $out, array( 'message' => 'GoCardless has no customer e-mail for this payment.' ) );
 		}
-		if ( ! $uid ) {
-			return array();
+		$user = get_user_by( 'email', $found['email'] );
+		if ( ! $user ) {
+			return array_merge( $out, array( 'message' => 'No ARMember member has the same e-mail as the GoCardless customer of this payment.' ) );
 		}
-		$out = array();
-		foreach ( Eligibility::plans_for( $uid, Settings::get() ) as $p ) {
-			$out[] = array( $uid, $p['plan_id'] );
+		foreach ( Eligibility::plans_for( (int) $user->ID, $settings ) as $p ) {
+			$out['members'][] = array( (int) $user->ID, $p['plan_id'] );
+		}
+		if ( ! $out['members'] ) {
+			$out['message'] = 'Member #' . (int) $user->ID . ' matches the GoCardless e-mail but has no eligible recurring plan.';
 		}
 		return $out;
 	}
