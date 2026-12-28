@@ -64,6 +64,12 @@ final class Subscription_Audit {
 		return 'other';
 	}
 
+	/** True for the labels members carry for Direct Debit: "Bank Direct Debit", "Bacs Direct Debit", stripe_bacs_debit. */
+	public static function is_direct_debit_label( $value ) {
+		$flat = preg_replace( '/[^a-z0-9]/', '', strtolower( (string) $value ) );
+		return in_array( $flat, array( 'bankdirectdebit', 'bacsdirectdebit', 'stripebacsdebit' ), true );
+	}
+
 	public static function gateway_label( $gateway ) {
 		$labels = array(
 			''           => 'Not configured',

@@ -200,7 +200,7 @@ final class Sync_Admin {
 		}
 		$actions = ob_get_clean();
 		$panes   = $this->panes_html( $uid );
-		wp_send_json( array( 'success' => true, 'queued' => $queued, 'actions' => $actions, 'gwpay' => $panes['gwpay'], 'badges' => $panes['badges'] ) );
+		wp_send_json( array( 'success' => true, 'queued' => $queued, 'actions' => $actions, 'sync' => $queued ? '' : $panes['sync'], 'gwpay' => $panes['gwpay'], 'badges' => $panes['badges'] ) );
 	}
 
 	/** Operation 1 (local): inspects WordPress/ARMember/WooCommerce only – no gateway request, no writes to them. */

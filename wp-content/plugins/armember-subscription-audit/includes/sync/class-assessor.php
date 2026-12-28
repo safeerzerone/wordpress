@@ -379,7 +379,34 @@ final class Assessor {
 				);
 			}
 		}
+		$repair = $this->gateway_repair( $adapter, $facts );
+		if ( $repair ) {
+			$out[] = $repair;
+		}
 		return $out;
+	}
+
+	/**
+	 * Bank Direct Debit member whose ARMember gateway is only the "manual" / empty placeholder (import or admin
+	 * assignment) while the profile says Direct Debit: Sync sets arm_user_gateway=woocommerce. Reached only once the
+	 * gateway lookup is verified. A real gateway value is never replaced.
+	 */
+	private function gateway_repair( Gateway_Adapter $adapter, array $facts ) {
+		$current = Gateway_Adapter::raw_value( $facts, array( 'arm_user_gateway' ) );
+		if ( 'woo_stripe' !== $adapter->id() || empty( $facts['audit']['from_profile'] ) || empty( $facts['has_plan_meta'] )
+			|| ! in_array( strtolower( $current ), array( '', 'manual' ), true )
+			|| 'manual_subscription' !== ( isset( $facts['meta']['mode'] ) ? $facts['meta']['mode'] : '' ) ) {
+			return null;
+		}
+		return array(
+			'field'    => 'arm_gateway',
+			'label'    => 'ARMember gateway (arm_user_gateway)',
+			'path'     => array( 'arm_user_gateway' ),
+			'location' => 'usermeta arm_user_plan_' . $facts['plan_id'] . ' → arm_user_gateway',
+			'current'  => $current,
+			'proposed' => 'woocommerce',
+			'reason'   => 'The member pays by Bank Direct Debit and the Stripe records are verified, but ARMember only holds a placeholder gateway.',
+		);
 	}
 
 	// =========================================================================================
@@ -404,7 +431,10 @@ final class Assessor {
 		};
 		$add( 'ARMember plan meta exists', ! empty( $facts['has_plan_meta'] ), 'arm_user_plan_' . $facts['plan_id'] );
 		$gw_ok = isset( $fields['arm_gateway'] ) && Status::F_VERIFIED === $fields['arm_gateway']['status'];
-		$add( 'Gateway identifier', $gw_ok, $gw_ok ? 'arm_user_gateway is correct for this model.' : 'Expected ' . $exp['label'] . '; found "' . ( isset( $facts['meta']['gateway'] ) ? $facts['meta']['gateway'] : '' ) . '". Not changed automatically.' );
+		$repair = in_array( 'arm_gateway', wp_list_pluck_compat( $props, 'field' ), true );
+		$found  = isset( $facts['meta']['gateway'] ) ? $facts['meta']['gateway'] : '';
+		$add( 'Gateway identifier', $gw_ok || $repair, $gw_ok ? 'arm_user_gateway is correct for this model.' : ( $repair ? 'ARMember holds "' . $found . '"; Sync will set it to woocommerce.' : 'Expected ' . $exp['label'] . '; found "' . $found . '". Not changed automatically.' ) );
+		$gw_ok = $gw_ok || $repair;
 		$mode_ok = isset( $fields['arm_payment_mode'] ) && Status::F_VERIFIED === $fields['arm_payment_mode']['status'];
 		$add( 'Payment mode', $mode_ok, $mode_ok ? 'arm_payment_mode is correct for this model.' : 'Expected ' . $exp['mode'] . '; found "' . ( isset( $facts['meta']['mode'] ) ? $facts['meta']['mode'] : '' ) . '". Never changed to satisfy this check.' );
 		$nd_ok = isset( $fields['arm_next_due'] ) && Status::F_VERIFIED === $fields['arm_next_due']['status'];

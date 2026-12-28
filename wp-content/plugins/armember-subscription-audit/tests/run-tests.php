@@ -226,6 +226,17 @@ t( 'empty customer BACS list but subscription default PaymentMethod is BACS: Pay
 $r = run_assess( $wc(), $whttp( 'cus_SOMEONE_ELSE' ) );
 t( 'WooCommerce token PaymentMethod attached to another Stripe customer: ownership mismatch → invalid', Status::GW_INVALID === $r['gateway']['status'], $r['gateway']['status'] );
 
+$manual = $wc( array( 'audit' => array( 'from_profile' => true ), 'meta' => array( 'gateway' => 'manual', 'raw' => array( 'arm_user_gateway' => 'manual' ) ), 'wc' => array( 'stripe_customer_id' => '', 'tokens' => array() ) ) );
+$r      = run_assess( $manual, $with_customers( $whttp(), array( 'cus_W1' ) ) );
+$paths  = array_map( function ( $p ) { return implode( '.', $p['path'] ); }, $r['proposals'] );
+t( 'Direct Debit member with "manual" ARMember gateway: found by e-mail, ready for sync, gateway set to woocommerce', Status::OV_READY === $r['overall']['status'] && 4 === count( $paths ) && in_array( 'arm_user_gateway', $paths, true ), $r['overall']['status'] . ' ' . implode( ',', $paths ) );
+$manual['audit']['from_profile'] = false;
+$r = run_assess( $manual, $with_customers( $whttp(), array( 'cus_W1' ) ) );
+t( '"manual" gateway without a Direct Debit profile field: not repaired', Status::ARM_INCORRECT === $r['arm']['status'], $r['arm']['status'] );
+$manual['audit']['from_profile'] = true;
+$r = run_assess( $manual, $with_customers( new Fake_Http(), array() ) );
+t( '"manual" gateway but nothing verified in Stripe: nothing proposed', ! $r['proposals'], $r['overall']['status'] );
+
 $r = run_assess( $wc( array( 'meta' => array( 'mode' => 'auto_debit_subscription', 'raw' => array( 'arm_payment_mode' => 'auto_debit_subscription' ) ) ) ), $whttp() );
 t( 'WooCommerce with auto_debit mode: Incorrect Payment Configuration, never auto-fixed', Status::ARM_INCORRECT === $r['arm']['status'] && Status::OV_REVIEW === $r['overall']['status'] && ! Status::syncable( $r['overall']['status'] ), $r['arm']['status'] );
 

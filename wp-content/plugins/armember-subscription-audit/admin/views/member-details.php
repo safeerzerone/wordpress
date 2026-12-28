@@ -121,7 +121,8 @@ foreach ( $history as $h ) {
 				<div class="armsa-tiles">
 					<?php
 					$tile( __( 'Gateway', 'armember-subscription-audit' ), Subscription_Audit::gateway_label( $a['gateway'] ) . ( '' !== $a['gateway'] ? ' (' . $a['gateway'] . ')' : '' ) );
-					$tile( __( 'Payment mode', 'armember-subscription-audit' ), Subscription_Audit::mode_label( $a['mode'] ) );
+					$tile( __( 'Selected payment method', 'armember-subscription-audit' ), $show( $m['selected_payment_method'] ) );
+					$tile( __( 'Payment mode', 'armember-subscription-audit' ),Subscription_Audit::mode_label( $a['mode'] ) );
 					$tile( __( 'Next due payment', 'armember-subscription-audit' ), $ts_date( $m['next_due'] ) );
 					$tile( __( 'Completed recurring', 'armember-subscription-audit' ), $show( $m['completed'] ) );
 					$tile( __( 'Payment cycle', 'armember-subscription-audit' ), $show( $m['cycle'] ) );
@@ -301,6 +302,9 @@ foreach ( $history as $h ) {
 				var ap = root.querySelector('.armsa-actions-top');
 				if (ap) { ap.innerHTML = d.actions; }
 				setBadges(d.badges);
+				// Once the job has finished, replace the Gateway Sync pane so it does not keep the pre-lookup result.
+				var sp = root.querySelector('.armsa-pane[data-pane="sync"]');
+				if (sp && d.sync) { sp.innerHTML = d.sync; }
 				var gp = root.querySelector('.armsa-gwpay-wrap');
 				if (gp && d.gwpay) { gp.innerHTML = d.gwpay; }
 				poll.failed = false; poll.fetching = false;

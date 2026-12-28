@@ -197,6 +197,7 @@ final class Member_Repository {
 
 	/** Recognised gateway key (stripe|woocommerce|paypal|gocardless) from profile fields, or ''. */
 	public function profile_gateway( $user_id ) {
+		$direct_debit = false;
 		foreach ( self::PROFILE_GATEWAY_KEYS as $k ) {
 			$v = get_user_meta( $user_id, $k, true );
 			if ( ! is_scalar( $v ) ) {
@@ -206,8 +207,10 @@ final class Member_Repository {
 			if ( '' !== $key && 'other' !== $key ) {
 				return $key;
 			}
+			$direct_debit = $direct_debit || Subscription_Audit::is_direct_debit_label( $v );
 		}
-		return '';
+		// Direct Debit is the WooCommerce gateway on this site; a field naming the provider (e.g. GoCardless) wins above.
+		return $direct_debit ? 'woocommerce' : '';
 	}
 
 	/** Gateway filter bucket: stripe | woocommerce | paypal | gocardless | other | none. */
