@@ -170,6 +170,9 @@ final class Adapter_Paypal_Native extends Gateway_Adapter {
 				self::step( $b, 'PayPal profile lookup', Status::STEP_FAILED, 'Profile not found in PayPal.', $id, $msg );
 			} else {
 				$b['error'] = 'PayPal error ' . $code . ': ' . $msg;
+				if ( '11546' === $code ) {
+					$b['error'] .= ' This means the API username/password/signature saved in ARMember (' . ( ! empty( $nvp['sandbox'] ) ? 'SANDBOX' : 'LIVE' ) . ' mode) belong to a different PayPal account than the one that receives this subscription.';
+				}
 				self::step( $b, 'PayPal profile lookup', Status::STEP_FAILED, 'PayPal returned an error.', $id, $b['error'] );
 			}
 			return $b;

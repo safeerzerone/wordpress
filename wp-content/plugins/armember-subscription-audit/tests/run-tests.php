@@ -136,7 +136,7 @@ $r = run_assess( $pp(), $h );
 t( 'PayPal outage: Gateway API Error', Status::GW_API_ERROR === $r['gateway']['status'], $r['gateway']['status'] );
 
 $r = run_assess( $pp( array( 'audit' => array( 'gateway' => '', 'from_profile' => true ), 'meta' => array( 'gateway' => '', 'raw' => array( 'arm_user_gateway' => '' ) ) ) ), $nvp() );
-t( 'imported member (ARMember gateway empty, profile says PayPal): Incorrect Payment Configuration, not auto-fixed', Status::ARM_INCORRECT === $r['arm']['status'], $r['arm']['status'] );
+t( 'imported member (ARMember gateway empty, profile says PayPal): gateway=paypal proposed once the profile is verified', in_array( 'arm_gateway', array_column( $r['proposals'], 'field' ), true ), $r['arm']['status'] );
 
 $r = run_assess( facts( array( 'audit' => array( 'gateway' => 'ppcp-gateway', 'gateway_key' => 'paypal', 'from_profile' => false ) ) ) );
 t( 'WooCommerce PayPal Payments gateway id (ppcp-gateway): Unsupported Payment Model', Status::GW_UNSUPPORTED === $r['gateway']['status'], $r['gateway']['status'] );
@@ -236,6 +236,13 @@ t( '"manual" gateway without a Direct Debit profile field: not repaired', Status
 $manual['audit']['from_profile'] = true;
 $r = run_assess( $manual, $with_customers( new Fake_Http(), array() ) );
 t( '"manual" gateway but nothing verified in Stripe: nothing proposed', ! $r['proposals'], $r['overall']['status'] );
+
+$ppm = facts( array( 'audit' => array( 'gateway' => 'paypal', 'gateway_key' => 'paypal', 'from_profile' => true ), 'meta' => array( 'gateway' => 'manual', 'mode' => 'manual_subscription', 'subscr_id' => '', 'raw' => array( 'arm_user_gateway' => 'manual', 'arm_payment_mode' => 'manual_subscription', 'arm_subscr_id' => '', 'arm_stripe' => array( 'customer_id' => '', 'transaction_id' => '' ) ) ), 'staged' => array( 'paypal_profile_id' => array( 'value' => 'I-ABCDEF123456', 'confirmed' => true ) ) ) );
+$pph = new Fake_Http();
+$pph->route( 'api-3t', array( 'ok' => true, 'body' => array( 'ACK' => 'Success', 'STATUS' => 'Active' ) ) );
+$r     = run_assess( $ppm, $pph );
+$paths = array_map( function ( $p ) { return implode( '.', $p['path'] ) . '=' . $p['proposed']; }, $r['proposals'] );
+t( 'PayPal member with "manual" ARMember gateway and verified profile: ready for sync, gateway set to paypal', Status::OV_READY === $r['overall']['status'] && in_array( 'arm_user_gateway=paypal', $paths, true ), $r['overall']['status'] . ' ' . implode( ',', $paths ) );
 
 $r = run_assess( $wc( array( 'meta' => array( 'mode' => 'auto_debit_subscription', 'raw' => array( 'arm_payment_mode' => 'auto_debit_subscription' ) ) ) ), $whttp() );
 t( 'WooCommerce with auto_debit mode: Incorrect Payment Configuration, never auto-fixed', Status::ARM_INCORRECT === $r['arm']['status'] && Status::OV_REVIEW === $r['overall']['status'] && ! Status::syncable( $r['overall']['status'] ), $r['arm']['status'] );

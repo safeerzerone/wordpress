@@ -211,7 +211,7 @@ $overall_k  = $a ? Status::effective_overall( $a['overall']['status'], $sync_sta
 	<?php /* ---------------- D. ARMember updates ---------------- */ ?>
 	<h4><?php esc_html_e( 'D. ARMember Information Update (what Sync would store)', 'armember-subscription-audit' ); ?></h4>
 	<?php if ( empty( $a['proposals'] ) ) : ?>
-		<p class="description"><?php echo esc_html( 'ready_for_sync' === $a['overall']['status'] ? '' : __( 'No ARMember update is proposed. Updates are proposed only when the gateway record is verified, ownership is proven and the ARMember field is empty. Existing values are never overwritten, except a "manual" gateway placeholder on a verified Bank Direct Debit member; payment mode is never changed.', 'armember-subscription-audit' ) ); ?></p>
+		<p class="description"><?php echo esc_html( 'ready_for_sync' === $a['overall']['status'] ? '' : __( 'No ARMember update is proposed. Updates are proposed only when the gateway record is verified, ownership is proven and the ARMember field is empty. Existing values are never overwritten, except a "manual" gateway placeholder on a verified Bank Direct Debit or PayPal member; payment mode is never changed.', 'armember-subscription-audit' ) ); ?></p>
 	<?php else : ?>
 		<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'ARMember location', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Existing value', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Proposed value', 'armember-subscription-audit' ); ?></th><th><?php esc_html_e( 'Why it is required', 'armember-subscription-audit' ); ?></th></tr></thead><tbody>
 		<?php foreach ( $a['proposals'] as $pr ) : ?>

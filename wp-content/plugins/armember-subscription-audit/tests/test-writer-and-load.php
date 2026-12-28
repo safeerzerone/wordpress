@@ -82,7 +82,7 @@ t( 'never overwrites an existing different value', 'sub_OLDER' === $GLOBALS['stu
 $res4 = $w->apply( 10, 5, array( array( 'field' => 'x', 'path' => array( 'arm_payment_mode' ), 'proposed' => 'manual_subscription' ) ), $log );
 t( 'refuses to touch payment mode (path not whitelisted)', 'auto_debit_subscription' === $GLOBALS['stub_meta'][10]['arm_user_plan_5']['arm_payment_mode'] && ! $res4['applied'] );
 $res5 = $w->apply( 10, 5, array( array( 'field' => 'x', 'path' => array( 'arm_user_gateway' ), 'proposed' => 'paypal' ) ), $log );
-t( 'refuses a gateway value other than woocommerce', 'stripe' === $GLOBALS['stub_meta'][10]['arm_user_plan_5']['arm_user_gateway'] && ! $res5['applied'] );
+t( 'does not replace a real gateway with paypal','stripe' === $GLOBALS['stub_meta'][10]['arm_user_plan_5']['arm_user_gateway'] && ! $res5['applied'] );
 $gwp = array( array( 'field' => 'arm_gateway', 'path' => array( 'arm_user_gateway' ), 'proposed' => 'woocommerce' ) );
 $res8 = $w->apply( 10, 5, $gwp, $log );
 t( 'never replaces a real gateway with woocommerce', 'stripe' === $GLOBALS['stub_meta'][10]['arm_user_plan_5']['arm_user_gateway'] && ! $res8['applied'] );

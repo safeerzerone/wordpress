@@ -6,7 +6,7 @@
  * Guarantees: whitelisted paths only, id format re-validated, existing non-empty values are never
  * overwritten, all other keys of the meta array are preserved, the saved result is re-read and verified,
  * payment mode / next-due / counts / payment log are never touched. The gateway is written only over an empty or
- * "manual" placeholder (Bank Direct Debit members), never over a real gateway.
+ * "manual" placeholder (Bank Direct Debit and PayPal members), never over a real gateway.
  *
  * @package ARMSA
  */
@@ -25,7 +25,7 @@ final class Arm_Writer {
 		'arm_stripe.customer_id'         => '/^cus_[A-Za-z0-9]+$/',
 		'arm_stripe.transaction_id'      => '/^sub_(?:sched_)?[A-Za-z0-9]+$/',
 		'arm_paypal.arm_subscr_id'       => '/^I-[A-Z0-9]{8,}$/',
-		'arm_user_gateway'               => '/^woocommerce$/',
+		'arm_user_gateway'               => '/^(?:woocommerce|paypal)$/',
 	);
 
 	/** Values that stand for "no gateway" and so may be replaced, per path. */
