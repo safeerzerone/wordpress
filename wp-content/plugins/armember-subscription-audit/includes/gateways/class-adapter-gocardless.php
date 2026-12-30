@@ -81,7 +81,8 @@ final class Adapter_Gocardless extends Gateway_Adapter {
 			$f['validation']  = 'Checked in step 1 (Stripe BACS). Not required for a GoCardless member.';
 			$stripe[]         = $f;
 		}
-		return array_merge( self::arm_common_fields( 'gocardless', 'manual_subscription|auto_debit_subscription', 'gocardless', 'manual_subscription or auto_debit_subscription' ), $stripe, $rows );
+		// ARMember has no GoCardless gateway of its own, so the "manual" placeholder is not an error for these members.
+		return array_merge( self::arm_common_fields( 'gocardless|manual', 'manual_subscription|auto_debit_subscription', 'gocardless or manual', 'manual_subscription or auto_debit_subscription' ), $stripe, $rows );
 	}
 
 	public function discover( array $facts ) {

@@ -428,6 +428,9 @@ final class Assessor {
 		if ( 'recurring' !== $facts['plan_kind'] && empty( $facts['audit']['is_recurring'] ) ) {
 			return $mk( Status::ARM_MANUAL, 'The plan is not recurring (' . $facts['plan_kind'] . '); no recurring payment configuration is expected.' );
 		}
+		if ( 'gocardless' === $adapter->id() ) {
+			return $mk( Status::ARM_MANUAL, 'This audit only reports on GoCardless members and never syncs them. Use ARMember → GoCardless Sync to record their payments; the ARMember gateway does not need changing here.' );
+		}
 		$add = function ( $label, $ok, $detail ) use ( &$checks ) {
 			$checks[] = array( 'label' => $label, 'status' => $ok ? 'ok' : 'fail', 'detail' => $detail );
 			return $ok;
